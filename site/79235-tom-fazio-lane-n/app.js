@@ -9,6 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { addPlanting } from './plants.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
@@ -38,7 +39,16 @@ scene.environmentIntensity = 1.7;   // sky light weight vs. sun (keeps shade rea
 const camera = new THREE.PerspectiveCamera(50, 1, 0.25, 45000);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+// looking into the low sun, the sky and the sun's glint on the water can overflow to infinity / NaN on phones and tablets;
+// bloom then smears that into a flashing black box. Clamp every pixel to a sane range before any other effect reads it.
+composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv);
+      bool ok = c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 && c.r < 1.0e5 && c.g < 1.0e5 && c.b < 1.0e5;
+      gl_FragColor = ok ? vec4(min(c.rgb, vec3(40.0)), 1.0) : vec4(1.0, 0.95, 0.85, 1.0); }` }));
 // realtime ambient occlusion (ground-truth AO) on everything, instead of the baked maps
+const AO_SKIP = [];   // glow cards (flames, pool lights): never part of the ambient-occlusion pass
 const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
 gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 1.2, scale: 1.0, samples: isTouch ? 10 : 16 });
 gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: isTouch ? 10 : 16 });
@@ -147,7 +157,7 @@ function setSun(hour, day) {
   M.pool.emissiveIntensity = 0.9 * dusk; poolAO.forEach((m) => { m.emissiveIntensity = M.pool.emissiveIntensity; });
   if (trunkLit) trunkLit.emissiveIntensity = 1.3 * dusk; glassAO.forEach((m) => { m.emissiveIntensity = M.glass.emissiveIntensity; });
   if (lampMat) lampMat.emissiveIntensity = 14 * dusk;
-  sconceWash.color.setScalar(0.04 + 1.1 * dusk); WASH.gain.value = 0.04 + 1.1 * dusk; downMat.emissiveIntensity = 1.5 + 9 * dusk; sconceLens.emissiveIntensity = 0.5 + 10 * dusk;
+  sconceWash.color.setScalar(0.04 + 1.1 * dusk); WASH.gain.value = 0.04 + 1.1 * dusk; poolLightMat.color.setScalar(0.05 + 1.0 * dusk); downMat.emissiveIntensity = 1.5 + 9 * dusk; sconceLens.emissiveIntensity = 0.5 + 10 * dusk;
   cloudMat.uniforms.sunDir.value.copy(dir); cloudMat.uniforms.low.value = low; cloudMat.uniforms.day.value = THREE.MathUtils.clamp(s * 3 + 0.15, 0, 1);
   terrainMat.userData.haze.value.setRGB(0.70, 0.74, 0.82).lerp(new THREE.Color(0.86, 0.66, 0.58), low * 0.8).multiplyScalar(0.3 + 0.7 * Math.min(1, s * 4 + 0.2));
 
@@ -271,17 +281,22 @@ varying vec3 vWashP; varying vec3 vWashN;\n` + sh.fragmentShader.replace('#inclu
     totalEmissiveRadiance += vec3(1.0, 0.552, 0.223) * min(wsum, 1.5) * washGain; }`);
 };
 for (const [k, m] of Object.entries(M)) m.name = k;
+// garage doors: one even, dark reflective glazing on every panel (no see-through, so all panes read the same)
+M.garageGlass = new THREE.MeshStandardMaterial({ color: 0x4b5d63, roughness: 0.06, metalness: 0.9, envMap: cubeRT.texture, envMapIntensity: 1.0 });
+// terrace and motor-court paving: warm honed stone, as in the renderings
+M.garageGlass.name = 'glass'; M.paverWarm = M.paver.clone(); M.paverWarm.name = 'paver'; M.paverWarm.color.set(0xe2c9ab);
 const MAT_BY_NAME = {
   wall: M.plaster, smokestack: M.plaster, roof_side: M.white, roof_top: M.white, roof_bottom: M.white,
   roof_metalSlat: M.white, roof_wood: M.wood, roof_grayTile: M.charcoal, wall_grayTile: M.charcoal,
   roof_winTrim: M.trim, win_trim: M.trim, garage: M.trim, roof_winGlass: M.glass, win_glass: M.glass,
-  garageGlass: M.glass, win_glassBlock: M.frosted,
+  garageGlass: M.garageGlass, win_glassBlock: M.frosted,
   tileD: M.paver, tileH: M.paver, carpet: M.paver, concrete: M.concrete, concrete2: M.concrete2,
   poolTile: M.pool, water: M.water, grass: M.grass, dirt: M.gravel, asphalt: M.asphalt,
   granite: M.granite, planter: M.site, fence: M.site, firepit: M.fire,
 };
 // clay review: every built surface is grey clay with the baked AO; glass, lights, pool water, lawn and desert keep their look
 const KEEP_FINISH = ['roof_winGlass', 'win_glass', 'garageGlass', 'win_glassBlock', 'water', 'grass', 'dirt', 'poolTile'];
+const PAVED = ['tileD', 'tileH', 'concrete'];   // ground surfaces shown as paving
 const FINISH_BY_NAME = { ...MAT_BY_NAME };   // what each surface is (paving, wall, fire pit...), kept for placement logic
 for (const k of Object.keys(MAT_BY_NAME)) if (!KEEP_FINISH.includes(k)) MAT_BY_NAME[k] = M.clay;
 
@@ -324,12 +339,13 @@ function onModel(gltf) {
     let root = o; while (root.parent && !PARTS.includes(root.name)) root = root.parent;
     const ao = aoMaps[root.name];
     o.userData.mat = (FINISH_BY_NAME[o.material.name] || M.white).name;
-    const base = MAT_BY_NAME[o.material.name] || M.clay;
+    const base = (root.name === '0_ground' && PAVED.includes(o.material.name)) ? M.paverWarm : (MAT_BY_NAME[o.material.name] || M.clay);
     o.material = base;   // no baked AO: ambient occlusion is computed live (GTAO pass)
     o.castShadow = root.name === '0_wall' || root.name === '0_roof';
     o.receiveShadow = true;
     if (base === M.water) { o.renderOrder = 2; o.castShadow = false; }
-    if (root.name === '0_ground' || root.name === '0_dirt' || root.name === '0_water') groundMeshes.push(o);
+    if (root.name === '0_dirt') { o.visible = false; return; }   // the model's own lumpy site soil: replaced by the graded pad and the real terrain
+    if (root.name === '0_ground' || root.name === '0_water') groundMeshes.push(o);
     if (root.name === '0_wall' || root.name === '0_roof') solidMeshes.push(o);
   });
   scene.add(gltf.scene);
@@ -342,7 +358,7 @@ function onModel(gltf) {
   // interior point lights removed at Cam's request: they made hot spots on the inside walls behind the glass
   addDownlights();
   const PLANTING = false;   // all planting off for now (to be redone)
-  terrainReady.then(() => { removeRoad(); gradeLot(); buildTerrain(); if (!PLANTING) { setSun(hour, day); updateReflections(); needsRender = true; return null; } return fetch('plants.json').then((r) => r.json()); }).then((plants) => {
+  terrainReady.then(() => { removeRoad(); gradeLot(); poolSetup(); buildTerrain(); if (!PLANTING) { setSun(hour, day); updateReflections(); needsRender = true; return null; } return fetch('plants.json').then((r) => r.json()); }).then((plants) => {
     if (!plants) return;
     // thin the plan's merged palm groups (they overcount) and drop anything under a roof or in water
     let keep = 0;
@@ -375,41 +391,133 @@ function gradeLot() {
   const core = new THREE.Box3();
   for (const m of groundMeshes) if (m.userData.mat !== 'asphalt') core.expandByObject(m);
   if (core.isEmpty()) return;
-  const PAD = 45, STEP = 2.5;
+  const PAD = 45, STEP = 1.25;
   const x0 = core.min.x - PAD, z0 = core.min.z - PAD, x1 = core.max.x + PAD, z1 = core.max.z + PAD;
   const nx = Math.ceil((x1 - x0) / STEP) + 1, nz = Math.ceil((z1 - z0) / STEP) + 1, N = nx * nz;
-  const B = new Float32Array(N), D = new Float32Array(N).fill(1e9), WET = new Uint8Array(N);
+  const B = new Float32Array(N), D = new Float32Array(N).fill(1e9), TOP = new Float32Array(N);
+  const WET = new Uint8Array(N), GND = new Uint8Array(N), OCC = new Uint8Array(N);
   const down = new THREE.Vector3(0, -1, 0);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * STEP, z = z0 + j * STEP;
     if (offLot(x, z)) continue;
+    const k = j * nx + i;
     ray.set(new THREE.Vector3(x, 200, z), down); ray.far = 400;
-    const h = ray.intersectObjects(groundMeshes, false).find((q) => q.object.userData.mat !== 'site' && q.object.userData.mat !== 'granite');
-    if (!h) continue;
-    const k = j * nx + i, wet = h.object.userData.mat === 'water' || h.object.userData.mat === 'pool';
-    B[k] = wet ? h.point.y - 1.6 : h.point.y - 0.03; D[k] = 0; WET[k] = wet ? 1 : 0;      // just under the lot's own top surface
+    // balconies, stair flights and roof terraces are floors in the air, not grade: only surfaces near pad level set the ground
+    const hs = ray.intersectObjects(groundMeshes, false).filter((q) => q.object.userData.mat !== 'site' && q.object.userData.mat !== 'granite');
+    const h = hs.find((q) => q.point.y < PAD_Y + 2.6);
+    if (!h && hs.length) OCC[k] = 1;
+    if (h) {
+      const wet = h.object.userData.mat === 'water' || h.object.userData.mat === 'pool';
+      TOP[k] = wet ? h.point.y - 1.6 : h.point.y - 0.03; D[k] = 0; WET[k] = wet ? 1 : 0; GND[k] = 1; OCC[k] = 1;   // just under the lot's own top surface
+    } else if (ray.intersectObjects(solidMeshes, false).length) OCC[k] = 1;                                          // under the building
   }
-  // interior lot cells (all 8 neighbours are lot surfaces): drop the ground well below, so it never shows through steps,
-  // paving or the pool between grid samples; only the outer ring stays just under the edge so the grading meets it
-  const B0 = B.slice();
-  for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const k = j * nx + i; if (D[k] !== 0) continue;
-    let inner = true, lo = B0[k];
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = (j + b) * nx + i + a; if (D[q] !== 0) inner = false; else lo = Math.min(lo, B0[q]); }
-    if (inner) B[k] = lo - 2.0; else if (WET[k]) B[k] = B0[k]; else B[k] = Math.min(B0[k], lo + 0.0) - 0.04;
-  }
-  // distance (m) from every open cell to the nearest lot surface, carrying that surface's height outward
-  for (let pass = 0; pass < 2; pass++) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+  const NB = [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]];
+  const sweep = (fn) => { for (let pass = 0; pass < 2; pass++) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const jj = pass ? nz - 1 - j : j, ii = pass ? nx - 1 - i : i, k = jj * nx + ii;
-    for (const [a, b, w] of [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]]) {
-      const ai = pass ? ii - a : ii + a, bj = pass ? jj - b : jj + b;
-      if (ai < 0 || bj < 0 || ai >= nx || bj >= nz) continue;
-      const q = bj * nx + ai, d = D[q] + w * STEP;
-      if (WET[q] || D[k] === 0) continue;   // never carry the pool floor outward
-      if (d < D[k]) { D[k] = d; B[k] = B0[q] - 0.03; }
+    for (const [a, b, w] of NB) { const ai = pass ? ii - a : ii + a, bj = pass ? jj - b : jj + b;
+      if (ai < 0 || bj < 0 || ai >= nx || bj >= nz) continue; fn(k, bj * nx + ai, w * STEP); } } };
+  const dist = (mask) => { const d = new Float32Array(N); for (let k = 0; k < N; k++) d[k] = mask[k] ? 0 : 1e9; sweep((k, q, w) => { if (d[q] + w < d[k]) d[k] = d[q] + w; }); return d; };
+  // distance (m) from every open cell to the nearest lot surface, carrying that surface's height outward (never the pool floor)
+  const carry = () => sweep((k, q, w) => { if (WET[q] || D[k] === 0) return; const d = D[q] + w; if (d < D[k]) { D[k] = d; TOP[k] = TOP[q]; } });
+  carry();
+  // gaps inside the property (between wings, beside terraces, under the building) are part of the graded pad, not open desert:
+  // close the lot's footprint over gaps up to ~14 m wide and hold those cells at the neighbouring finished level
+  const R = 7, d1 = dist(OCC), out = new Uint8Array(N); for (let k = 0; k < N; k++) out[k] = d1[k] > R ? 1 : 0;
+  const d2 = dist(out);
+  for (let k = 0; k < N; k++) if (!GND[k] && (OCC[k] || d2[k] > R + STEP)) { D[k] = 0; TOP[k] -= OCC[k] ? 0.5 : 0.02; } else if (!GND[k]) D[k] = 1e9;
+  { const T0 = TOP.slice();   // a filled gap takes the lowest finished level beside it, so it never stands proud of a lawn or path
+    for (let j = 2; j < nz - 2; j++) for (let i = 2; i < nx - 2; i++) { const k = j * nx + i; if (GND[k] || D[k] !== 0) continue;
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const q = (j + b) * nx + i + a; if (GND[q] && !WET[q]) TOP[k] = Math.min(TOP[k], T0[q] - 0.02); } } }
+  carry();
+  // lot cells well inside the lot's own surfaces: drop the ground far below so it never shows through steps, paving or the pool;
+  // cells near the lot's edge stay just under it so the grading meets the edge with no gap
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i; B[k] = TOP[k]; if (!GND[k]) continue;
+    let inner = true, lo = TOP[k];
+    for (let b = -3; b <= 3 && inner; b++) for (let a = -3; a <= 3; a++) {
+      const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz || !GND[jj * nx + ii]) { inner = false; break; }
+      if (Math.abs(a) <= 1 && Math.abs(b) <= 1 && !WET[jj * nx + ii]) lo = Math.min(lo, TOP[jj * nx + ii]);
     }
+    if (inner) B[k] = lo - 2.0;
+    else if (!WET[k]) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = (j + b) * nx + i + a; if (q >= 0 && q < N && GND[q] && !WET[q]) lo = Math.min(lo, TOP[q]); } B[k] = lo - 0.02; }
   }
   Object.assign(GR, { ok: true, x0, z0, x1, z1, nx, nz, STEP, B, D });
+  // fine ground inside the property: every graded cell that is not buried gets its own 1.25 m mesh, so planter wells,
+  // gaps between wings and the pad's edges are filled cleanly instead of relying on the coarse desert mesh
+  const pos = [], col = [], uv = [], rk = [], idx = [], vid = new Int32Array(N).fill(-1);
+  const use = (k) => D[k] <= 2.6 && !WET[k] && !(GND[k] && B[k] < TOP[k] - 1);
+  const n2 = (x, z) => Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2) * Math.cos(z * 0.009 - Math.sin(x * 0.005) * 1.7);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (!use(k)) continue;
+    const x = x0 + i * STEP, z = z0 + j * STEP, m = 0.9 + 0.12 * n2(x * 0.7 + 50, z * 0.7); vid[k] = pos.length / 3;
+    pos.push(x, D[k] === 0 ? B[k] : surfaceY(x, z), z); col.push(0.914 * m, 0.788 * m, 0.651 * m); uv.push(x / 7, z / 7); rk.push(0); }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const ks = [j * nx + i, j * nx + i + 1, (j + 1) * nx + i, (j + 1) * nx + i + 1], [a, b, c, d] = ks.map((k) => vid[k]);
+    if (a >= 0 && b >= 0 && c >= 0 && d >= 0 && ks.some((k) => !GND[k])) idx.push(a, c, b, b, c, d); }
+  if (idx.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('rk', new THREE.Float32BufferAttribute(rk, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const padMat = terrainMat.clone(); padMat.onBeforeCompile = terrainMat.onBeforeCompile; padMat.userData = terrainMat.userData;
+    const pad = new THREE.Mesh(g, padMat); pad.receiveShadow = true; pad.name = 'pad'; scene.add(pad);
+  }
+}
+// ---------- pool: footprint mask (keeps the ground out of the water) and underwater lights along the terrace wall ----------
+const POOLMASK = { map: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) }, box: { value: new THREE.Vector4(0, 0, 1, 1) } };
+POOLMASK.map.value.needsUpdate = true;
+const poolLightMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, color: 0x000000 });
+function poolSetup() {
+  const wetMeshes = groundMeshes.filter((m) => m.userData.mat === 'water' || m.userData.mat === 'pool');
+  if (!wetMeshes.length) return;
+  const bb = new THREE.Box3(); wetMeshes.forEach((m) => bb.expandByObject(m)); bb.expandByScalar(1);
+  const S = 0.25, w = Math.ceil((bb.max.x - bb.min.x) / S), h = Math.ceil((bb.max.z - bb.min.z) / S);
+  const data = new Uint8Array(w * h * 4), WY = new Float32Array(w * h), wet = new Uint8Array(w * h), down = new THREE.Vector3(0, -1, 0);
+  const topAt = (x, z) => { ray.set(new THREE.Vector3(x, 200, z), down); ray.far = 400; return ray.intersectObjects(groundMeshes, false).find((q) => q.object.userData.mat !== 'site' && q.object.userData.mat !== 'granite'); };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const hit = topAt(bb.min.x + (i + 0.5) * S, bb.min.z + (j + 0.5) * S), q = j * w + i;
+    if (hit && (hit.object.userData.mat === 'water' || hit.object.userData.mat === 'pool')) { wet[q] = 1; WY[q] = hit.point.y; data[q * 4] = 255; }
+    data[q * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, w, h); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  POOLMASK.map.value = tex; POOLMASK.box.value.set(bb.min.x, bb.min.z, w * S, h * S);
+  // the main pool = the largest connected body of water
+  const lab = new Int32Array(w * h).fill(-1); let bestL = -1, bestN = 0, nl = 0;
+  for (let q0 = 0; q0 < w * h; q0++) { if (!wet[q0] || lab[q0] >= 0) continue; const st = [q0]; lab[q0] = nl; let n = 0;
+    while (st.length) { const q = st.pop(); n++; const i = q % w, j = (q - i) / w;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue; const r = jj * w + ii; if (wet[r] && lab[r] < 0) { lab[r] = nl; st.push(r); } } }
+    if (n > bestN) { bestN = n; bestL = nl; } nl++; }
+  // its edge cells that face paving (the terrace side), each with the direction pointing into the pool
+  const edge = [];
+  for (let j = 2; j < h - 2; j++) for (let i = 2; i < w - 2; i++) { const q = j * w + i; if (lab[q] !== bestL) continue;
+    let nxv = 0, nzv = 0, out = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const r = (j + b) * w + i + a; if (lab[r] === bestL) { nxv += a; nzv += b; } else out++; }
+    if (!out) continue;
+    const L = Math.hypot(nxv, nzv); if (L < 1e-3 || out < 6) continue; nxv /= L; nzv /= L;
+    const x = bb.min.x + (i + 0.5) * S, z = bb.min.z + (j + 0.5) * S, o = topAt(x - nxv * 1.4, z - nzv * 1.4);
+    if (o && ['paver', 'concrete', 'concrete2'].includes(o.object.userData.mat) && o.point.y > WY[q] - 0.2 && o.point.y < WY[q] + 0.6) edge.push({ x, z, nx: nxv, nz: nzv, y: WY[q] });
+  }
+  if (edge.length < 8) return;
+  // order the edge along its long direction and set a light every ~2.4 m
+  let mx = 0, mz = 0; edge.forEach((e) => { mx += e.x; mz += e.z; }); mx /= edge.length; mz /= edge.length;
+  let sxx = 0, sxz = 0, szz = 0; edge.forEach((e) => { sxx += (e.x - mx) ** 2; sxz += (e.x - mx) * (e.z - mz); szz += (e.z - mz) ** 2; });
+  const th = 0.5 * Math.atan2(2 * sxz, sxx - szz), ax = Math.cos(th), az = Math.sin(th);
+  edge.forEach((e) => { e.t = (e.x - mx) * ax + (e.z - mz) * az; }); edge.sort((a, b) => a.t - b.t);
+  const pos = [], uv = [], idx = []; let last = -1e9, count = 0;
+  for (const e of edge) { if (e.t - last < 2.4) continue; last = e.t; count++;
+    const Lb = 3.4, hw = 1.2, sx = -e.nz, sz = e.nx, ox = e.x - e.nx * 0.1, oz = e.z - e.nz * 0.1, y = e.y + 0.012, b = pos.length / 3;
+    pos.push(ox - sx * hw, y, oz - sz * hw, ox + sx * hw, y, oz + sz * hw, ox + e.nx * Lb + sx * hw, y, oz + e.nz * Lb + sz * hw, ox + e.nx * Lb - sx * hw, y, oz + e.nz * Lb - sz * hw);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const W = 128, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g2 = c.getContext('2d'), img = g2.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = 1 - y / (H - 1), u = (x / (W - 1) - 0.5) * 2, spread = 0.1 + 0.75 * Math.pow(v, 0.7);
+    let k = Math.exp(-(u / spread) * (u / spread) * 2.2) * Math.pow(1 - v, 1.5) * (1 - Math.exp(-v * 30)) * 0.9;
+    k += 1.4 * Math.exp(-(u * u + v * v * 6) / 0.004);                       // the fixture itself
+    k *= 1 - Math.abs(u) ** 6; const i = (y * W + x) * 4, a = Math.min(1, k);
+    img.data[i] = 150 + 105 * a; img.data[i + 1] = 225 + 30 * a; img.data[i + 2] = 255; img.data[i + 3] = Math.round(255 * a);
+  }
+  g2.putImageData(img, 0, 0); const lt = new THREE.CanvasTexture(c); lt.colorSpace = THREE.SRGBColorSpace; lt.flipY = false;
+  poolLightMat.map = lt; poolLightMat.needsUpdate = true;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, poolLightMat); mesh.renderOrder = 4; mesh.frustumCulled = false; scene.add(mesh); AO_SKIP.push(mesh);
+  POOLMASK.lights = count;
 }
 function gradeAt(x, z) {   // [edge height, distance to the lot] by bilinear lookup
   const fx = (x - GR.x0) / GR.STEP, fz = (z - GR.z0) / GR.STEP;
@@ -504,8 +612,9 @@ function surfaceY(x, z) {   // finished grade everywhere outside the model's own
   if (GR.ok && x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1) {   // lot: its edges run out to the real ground
     const [by, d] = gradeAt(x, z);
     if (by > -50 && GR.D.length) {
-      const G = THREE.MathUtils.clamp(3 * Math.abs(y - by), 4, 40);
-      y = THREE.MathUtils.lerp(by, y, THREE.MathUtils.smoothstep(d, 0, G));
+      // a level apron around the pad, then a gentle (about 4:1) cut or fill out to the natural ground: no banks against the walls
+      const APRON = 6, G = THREE.MathUtils.clamp(4 * Math.abs(y - by), 6, 36);
+      y = THREE.MathUtils.lerp(by, y, THREE.MathUtils.smoothstep(d, APRON, APRON + G));
     }
   }
   return y;
@@ -563,6 +672,10 @@ terrainMat.userData.haze = { value: new THREE.Color(0.7, 0.74, 0.82) };
       vec4 sandT = texture2D(map, vMapUv);
       diffuseColor.rgb *= mix(sandT.rgb, rock, vRk);`).replace('#include <dithering_fragment>',
       '#include <dithering_fragment>\n float hf = 1.0 - exp(-max(vDist - 400.0, 0.0) / 9000.0);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, hf * 0.62);');
+    // no ground is ever drawn under the pool or the water features (a fine mask of the water's footprint)
+    sh.uniforms.poolMask = POOLMASK.map; sh.uniforms.poolBox = POOLMASK.box;
+    sh.fragmentShader = 'uniform sampler2D poolMask; uniform vec4 poolBox;\n' + sh.fragmentShader.replace('void main() {',
+      'void main() {\n vec2 pm = (vWP.xz - poolBox.xy) / poolBox.zw;\n if (pm.x > 0.0 && pm.x < 1.0 && pm.y > 0.0 && pm.y < 1.0 && texture2D(poolMask, pm).r > 0.5) discard;');
   };
 }
 function terrainElev(az, d) {   // az clockwise from north (rad), d meters; Catmull-Rom between the 16 profiles
@@ -703,29 +816,40 @@ sunGlow.renderOrder = 1; scene.add(sunGlow);
 // the AO pass re-renders the scene for depth and normals; the glow sprite would read there as a solid card in the sky
 // and leave a dark strip, so it is hidden for that pass only (the finished frame still carries the glow)
 { const gtaoRender = gtao.render.bind(gtao);
-  gtao.render = (...a) => { const v = sunGlow.visible; sunGlow.visible = false; try { gtaoRender(...a); } finally { sunGlow.visible = v; } }; }
+  gtao.render = (...a) => { const hid = [sunGlow, ...AO_SKIP].filter((o) => o.visible); hid.forEach((o) => { o.visible = false; }); try { gtaoRender(...a); } finally { hid.forEach((o) => { o.visible = true; }); } }; }
 const sunDir = new THREE.Vector3(0, 1, 0);
 
 // ---------- fire pits: animated flame cards + flickering warm light ----------
 const fires = [];
-const flameVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+const flameVS = `attribute float fs; varying vec2 vUv; varying float vFs; void main(){ vUv = uv; vFs = fs; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const flameFS = `
-  uniform float time, seed; varying vec2 vUv;
+  uniform float time, seed; varying vec2 vUv; varying float vFs;
   float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
     return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
   float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a * n(p); p *= 2.1; a *= 0.5; } return s; }
   void main(){
-    vec2 uv = vUv; float t = time * 1.6 + seed * 10.0;
-    float nz = fbm(vec2(uv.x * 4.0 + seed * 3.0, uv.y * 3.0 - t * 1.9));
-    float x = (uv.x - 0.5) * 2.0 + (nz - 0.5) * 0.7 * uv.y;
-    float body = (1.0 - uv.y * 1.15) - abs(x) * (1.1 + uv.y * 1.6) + (nz - 0.5) * 0.9;
-    float f = clamp(body * 1.6, 0.0, 1.0);
-    vec3 col = mix(vec3(0.9, 0.18, 0.02), vec3(1.0, 0.55, 0.12), smoothstep(0.1, 0.5, f));
-    col = mix(col, vec3(1.0, 0.92, 0.65), smoothstep(0.65, 1.0, f));
-    float a = smoothstep(0.02, 0.3, f) * smoothstep(0.0, 0.06, uv.y);
-    gl_FragColor = vec4(col * 1.7 * a, a);
+    vec2 uv = vUv; float sd = seed + vFs; float t = time * 1.9 + sd * 10.0;
+    float nz = fbm(vec2(uv.x * 3.0 + sd * 3.0, uv.y * 2.6 - t * 1.9));
+    float xr = (uv.x - 0.5) * 2.0;
+    float x = xr + (nz - 0.5) * 1.1 * uv.y;
+    float nz2 = fbm(vec2(uv.x * 7.0 - sd, uv.y * 5.0 - t * 2.6));
+    float body = (1.0 - uv.y * 1.1) - abs(x) * (0.85 + uv.y * 1.1) + (nz - 0.5) * 1.0 + (nz2 - 0.5) * 0.5;
+    float f = clamp(body * 1.7, 0.0, 1.0);
+    vec3 col = mix(vec3(0.85, 0.16, 0.01), vec3(1.0, 0.45, 0.05), smoothstep(0.1, 0.5, f));   // deep orange tips, yellow heart
+    col = mix(col, vec3(1.0, 0.78, 0.3), smoothstep(0.6, 1.0, f));
+    // fade to nothing before the card's edges and top, so the card itself is never visible
+    float edge = smoothstep(1.0, 0.6, abs(xr)) * smoothstep(1.0, 0.7, uv.y) * smoothstep(0.0, 0.05, uv.y);
+    float a = smoothstep(0.05, 0.4, f) * edge;
+    gl_FragColor = vec4(col * 0.45 * a, a);
   }`;
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x2a2523, roughness: 0.95, metalness: 0, flatShading: true });
+rockMat.onBeforeCompile = (sh) => {
+  sh.vertexShader = 'varying float vTop;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>',
+    '#include <beginnormal_vertex>\n vec3 wn = objectNormal;\n #ifdef USE_INSTANCING\n wn = mat3(instanceMatrix) * wn;\n #endif\n vTop = normalize(wn).y;');
+  sh.fragmentShader = 'varying float vTop;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+    '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.35, 0.05) * pow(max(-vTop, 0.0), 2.0) * 0.0;');
+};
 function addFires(root) {
   const box = new THREE.Box3();
   const tops = [];
@@ -741,25 +865,54 @@ function addFires(root) {
   // merge pieces of the same pit, then find the pit's middle from its rim vertices (works for the triangular pit too)
   for (let a = 0; a < tops.length; a++) for (let b = tops.length - 1; b > a; b--)
     if (tops[a].b.clone().expandByScalar(0.3).intersectsBox(tops[b].b)) { tops[a].b.union(tops[b].b); tops[a].pts.push(...tops[b].pts); tops.splice(b, 1); }
+  const fireMeshes = []; root.traverse((o) => { if (o.isMesh && o.userData.mat === 'fire') fireMeshes.push(o); });
+  const rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   for (const [k, t] of tops.entries()) {
-    const sz = t.b.getSize(new THREE.Vector3()), top = t.b.max.y;
-    const rim = t.pts.filter((q) => q.y > top - 0.03), ctr = new THREE.Vector3();
-    rim.forEach((q) => ctr.add(q)); ctr.divideScalar(Math.max(1, rim.length));
-    const L = Math.max(sz.x, sz.z), long = sz.x > sz.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
-    const y = top - 0.12;                       // base of the flames sits down inside the pit
+    const sz = t.b.getSize(new THREE.Vector3()), top = t.b.max.y, L = Math.max(sz.x, sz.z);
+    // map the pit's open bed on a fine grid (works for round, square and triangular pits), with each cell's distance to the rim
+    const S = 0.05, gx = Math.ceil(sz.x / S) + 3, gz = Math.ceil(sz.z / S) + 3, bx = t.b.min.x - S, bz = t.b.min.z - S;
+    const IN = new Uint8Array(gx * gz), BY = new Float32Array(gx * gz), targets = fireMeshes.concat(solidMeshes);
+    const scan = (test) => { let n = 0; for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
+      ray.set(new THREE.Vector3(bx + i * S, top + 0.5, bz + j * S), new THREE.Vector3(0, -1, 0)); ray.far = 1.3;
+      const h = ray.intersectObjects(targets, false)[0]; const q = j * gx + i; IN[q] = h && test(h) ? 1 : 0; if (IN[q]) { BY[q] = h.point.y; n++; } } return n; };
+    if (scan((h) => h.point.y < top - 0.03) < 12) scan((h) => h.object.userData.mat === 'fire');   // recessed bed, else the fire surface itself
+    const DR = new Float32Array(gx * gz); for (let q = 0; q < gx * gz; q++) DR[q] = IN[q] ? 1e9 : 0;
+    for (let pass = 0; pass < 2; pass++) for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
+      const jj = pass ? gz - 1 - j : j, ii = pass ? gx - 1 - i : i, q = jj * gx + ii;
+      for (const [a, b, w] of [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]]) { const ai = pass ? ii - a : ii + a, bj = pass ? jj - b : jj + b;
+        const d = (ai < 0 || bj < 0 || ai >= gx || bj >= gz) ? w * S : DR[bj * gx + ai] + w * S; if (d < DR[q]) DR[q] = d; }
+    }
+    let best = 0, rmax = 0; for (let q = 0; q < gx * gz; q++) if (DR[q] > rmax) { rmax = DR[q]; best = q; }
+    const ctr = new THREE.Vector3(bx + (best % gx) * S, top, bz + Math.floor(best / gx) * S);     // the bed's true middle
+    const cells = []; for (let q = 0; q < gx * gz; q++) if (IN[q]) cells.push(q);
+    const at = (q) => [bx + (q % gx) * S, BY[q], bz + Math.floor(q / gx) * S];
+    // bed of dark lava rock, glowing gas-blue on top
+    const rockCells = cells.filter((q) => DR[q] > 0.05), nR = Math.min(900, Math.round(rockCells.length * 1.1));
+    if (nR) {
+      const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), rockMat, nR), m4 = new THREE.Matrix4(), e = new THREE.Euler(), qq = new THREE.Quaternion(), sc = new THREE.Vector3();
+      for (let n = 0; n < nR; n++) {
+        const q = rockCells[Math.floor(rnd(k * 91 + n * 1.7) * rockCells.length)], [x, y, z] = at(q), r = Math.min(DR[q] - 0.01, 0.03 + 0.03 * rnd(n * 3.1 + k));
+        e.set(rnd(n) * 6.3, rnd(n + 9) * 6.3, rnd(n + 17) * 6.3); qq.setFromEuler(e); sc.set(r * (0.8 + 0.5 * rnd(n + 3)), r * 0.75, r * (0.8 + 0.5 * rnd(n + 5)));
+        m4.compose(new THREE.Vector3(x + (rnd(n + 31) - 0.5) * S, y + r * 0.45 + (n % 2) * 0.035, z + (rnd(n + 37) - 0.5) * S), qq, sc); rocks.setMatrixAt(n, m4);
+      }
+      rocks.castShadow = false; rocks.receiveShadow = true; scene.add(rocks);
+    }
+    // many small flames spread over the bed: tallest in the middle, dying away toward the rim, none touching it
     const mat = new THREE.ShaderMaterial({ uniforms: { time: { value: 0 }, seed: { value: k * 0.37 } }, vertexShader: flameVS, fragmentShader: flameFS,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    // one main flame in the middle, smaller ones beside it, all kept well inside the rim
-    const spread = Math.min(0.45, L * 0.14), main = Math.min(0.95, 0.45 + L * 0.12);
-    const flames = [[0, 0.55, main], [-spread, 0.4, main * 0.7], [spread, 0.4, main * 0.75]];
-    if (L < 1.2) flames.length = 1;
+    const spots = [], order = cells.filter((q) => DR[q] > 0.11).sort((a, b) => rnd(a * 0.37 + k) - rnd(b * 0.37 + k));
+    for (const q of order) { const [x, , z] = at(q); if (spots.length < 46 && !spots.some((p) => Math.hypot(p[0] - x, p[2] - z) < 0.11)) spots.push([...at(q), DR[q]]); }
+    if (!spots.length) spots.push([ctr.x, BY[best], ctr.z, rmax]);
     const parts = [];
-    for (const [o, w, h] of flames) for (const rot of [0, Math.PI / 3, -Math.PI / 3]) {
-      const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0); g.rotateY(rot);
-      g.translate(ctr.x + long.x * o, y, ctr.z + long.z * o); parts.push(g);
-    }
-    const mesh = new THREE.Mesh(mergeGeometries(parts), mat); mesh.renderOrder = 3; scene.add(mesh);
-    const light = new THREE.PointLight(0xff8a3a, 0, 9, 2); light.position.set(ctr.x, top + 0.6, ctr.z); scene.add(light);
+    spots.forEach(([x, y, z, dr], n) => {
+      const c = Math.min(1, dr / Math.max(0.12, rmax)), w = Math.min(0.36, 2 * (dr - 0.02), 0.18 + 0.18 * c) , h = (0.16 + 0.42 * c) * (0.75 + 0.5 * rnd(n * 5.3 + k));
+      for (const rot of [0, Math.PI / 2]) {
+        const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0); g.rotateY(rot + rnd(n + k * 7) * 3.1); g.translate(x, y + 0.07, z);
+        g.setAttribute('fs', new THREE.Float32BufferAttribute(new Array(4).fill(rnd(n * 2.9 + k) * 7), 1)); parts.push(g);
+      }
+    });
+    const mesh = new THREE.Mesh(mergeGeometries(parts), mat); mesh.renderOrder = 3; scene.add(mesh); AO_SKIP.push(mesh);
+    const light = new THREE.PointLight(0xff8a3a, 0, 9, 2); light.position.set(ctr.x, top + 0.45, ctr.z); scene.add(light);
     fires.push({ mat, light, base: 0.5 * (6 + 4 * Math.min(2, L)), ph: k * 1.7, at: ctr.toArray().map((v) => +v.toFixed(2)) });
   }
 }
