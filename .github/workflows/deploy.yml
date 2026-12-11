@@ -1,0 +1,40 @@
+name: Deploy site to Cloudflare Pages
+
+# Same setup as Token's Forest: every push to main that touches site/ uploads site/ to the
+# Cloudflare Pages project "traskvisual" (served at traskvisual.art). Needs the repo secret
+# CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v6
+      # First run only: create the Pages project (fails harmlessly once it exists)
+      - name: Create Pages project
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 25045bce597c815225d60d2d51b0cf1d
+          command: pages project create traskvisual --production-branch=main
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 25045bce597c815225d60d2d51b0cf1d
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy site --project-name=traskvisual --branch=main --commit-dirty=true

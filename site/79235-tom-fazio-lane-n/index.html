@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>79235 Tom Fazio Lane N · La Quinta, CA · 3D</title>
+<meta name="description" content="Interactive 3D model of 79235 Tom Fazio Lane N, The Quarry at La Quinta, California.">
+<style>
+:root{--bg:rgba(14,17,24,.78);--solid:#0e1118;--line:rgba(255,255,255,.14);--text:#f2f2ee;--muted:#a9adb6;--accent:#e8c27a;
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#9db7d6;color:var(--text);overflow:hidden;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  padding:max(14px,env(safe-area-inset-top)) 16px 28px;pointer-events:none;background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
+#title{pointer-events:auto}
+#kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600}
+#name{font-size:21px;font-weight:600;margin-top:2px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+#modes{display:flex;gap:6px;pointer-events:auto;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px;backdrop-filter:blur(8px)}
+#modes button{border:0;background:transparent;color:var(--text);font:600 13px/1 inherit;padding:9px 14px;border-radius:999px;cursor:pointer;min-height:36px}
+#modes button.on{background:var(--accent);color:#141414}
+#views{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px))}
+#views button{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:9px 14px;font:13px/1 inherit;cursor:pointer;backdrop-filter:blur(8px);min-height:38px}
+#views button:hover{border-color:var(--accent)}
+#sun{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);
+  border-radius:14px;padding:12px 14px;backdrop-filter:blur(8px);font-size:13px}
+#sun .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#sun .row b{font-variant-numeric:tabular-nums}
+#sun input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+#sun select{background:#1a1e27;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit}
+#help{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:var(--bg);padding:9px 16px;border-radius:999px;font-size:13px;
+  white-space:nowrap;transition:opacity .6s;pointer-events:none}
+#help.gone{opacity:0}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0e1118;z-index:5;transition:opacity .5s}
+#load.gone{opacity:0;pointer-events:none}
+#load div{font-size:14px;color:var(--muted);text-align:center}
+#bar{width:220px;height:4px;background:#252a35;border-radius:4px;margin-top:10px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#stick{position:fixed;left:24px;bottom:110px;width:120px;height:120px;border-radius:50%;border:1px solid var(--line);background:rgba(14,17,24,.35);display:none;touch-action:none}
+#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(232,194,122,.8)}
+body.walk.touch #stick{display:block}
+@media (max-width:640px){
+  #name{font-size:17px}
+  #sun{left:16px;right:16px;width:auto;bottom:calc(66px + env(safe-area-inset-bottom))}
+  #views{left:0;right:0;max-width:none;bottom:calc(10px + env(safe-area-inset-bottom));flex-wrap:nowrap;overflow-x:auto;padding:0 16px;scrollbar-width:none}
+  #views::-webkit-scrollbar{display:none}
+  #views button{flex:none}
+  #sun{padding:10px 12px}
+  #help{top:auto;bottom:200px;white-space:normal;text-align:center;width:calc(100vw - 40px)}
+  #stick{bottom:200px}
+}
+/* studio credit: slim footer, logo scaled by height only */
+:root{--foot:44px}
+#foot{position:fixed;left:0;right:0;bottom:0;height:calc(var(--foot) + env(safe-area-inset-bottom));padding:0 16px env(safe-area-inset-bottom);
+  display:flex;align-items:center;justify-content:flex-end;gap:10px;background:var(--solid);border-top:1px solid var(--line);z-index:3}
+#foot span{font-size:11px;letter-spacing:.06em;color:var(--muted)}
+#foot img{height:30px;width:auto;display:block}
+#foot a{display:flex;align-items:center;gap:10px;text-decoration:none}
+#views{bottom:calc(var(--foot) + 16px + env(safe-area-inset-bottom))}
+#sun{bottom:calc(var(--foot) + 16px + env(safe-area-inset-bottom))}
+#load .brand{height:28px;width:auto;display:block;margin:28px auto 0;opacity:.9}
+@media (max-width:640px){
+  #foot{justify-content:center}
+  #sun{bottom:calc(var(--foot) + 66px + env(safe-area-inset-bottom))}
+  #views{bottom:calc(var(--foot) + 10px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+ "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/src/index.js"}}
+</script>
+</head>
+<body>
+<div id="load"><div>Loading the house…<div id="bar"><i></i></div><img class="brand" src="/brand/trask-visual-logo-negative.png" alt="Trask Visual"></div></div>
+<canvas id="c"></canvas>
+<header id="top">
+  <div id="title"><div id="kicker">The Quarry at La Quinta</div><div id="name">79235 Tom Fazio Lane N</div></div>
+  <nav id="modes" aria-label="Navigation mode">
+    <button id="m-fly" class="on">Fly</button><button id="m-walk">Walk</button>
+  </nav>
+</header>
+<div id="help">Drag to orbit · right-drag to pan · scroll to zoom</div>
+<nav id="views" aria-label="Viewpoints"></nav>
+<section id="sun" aria-label="Sun">
+  <div class="row"><span>Time of day</span><b id="t-lbl">5:00 PM PST</b></div>
+  <input id="t" type="range" min="5.5" max="19.5" step="0.05" value="17" aria-label="Time of day">
+  <div class="row" style="margin:6px 0 0"><span>Season</span>
+    <select id="season" aria-label="Season"><option value="172">Summer</option><option value="80" selected>Spring / fall</option><option value="355">Winter</option></select></div>
+</section>
+<div id="stick" aria-hidden="true"><i></i></div>
+<footer id="foot"><a href="https://traskvisual.art" aria-label="Visualization by Trask Visual"><span>Visualization by</span><img src="/brand/trask-visual-logo-negative.png" alt="Trask Visual"></a></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
