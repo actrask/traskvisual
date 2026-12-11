@@ -431,8 +431,12 @@ function gradeLot() {
   carry();
   // lot cells well inside the lot's own surfaces: drop the ground far below so it never shows through steps, paving or the pool;
   // cells near the lot's edge stay just under it so the grading meets the edge with no gap
+  // under the pool the ground simply continues at the level beside it (the water's footprint is masked out when drawing),
+  // so it meets the pool shell cleanly instead of diving to the pool floor in steps
+  const TW = TOP.slice(), DW = new Float32Array(N); for (let k = 0; k < N; k++) DW[k] = WET[k] ? 1e9 : 0;
+  sweep((k, q, w) => { if (WET[k] && DW[q] + w < DW[k]) { DW[k] = DW[q] + w; TW[k] = TW[q]; } });
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i; B[k] = TOP[k]; if (!GND[k]) continue;
+    const k = j * nx + i; B[k] = TOP[k]; if (WET[k]) { B[k] = TW[k] - 0.05; continue; } if (!GND[k]) continue;
     let inner = true, lo = TOP[k];
     for (let b = -3; b <= 3 && inner; b++) for (let a = -3; a <= 3; a++) {
       const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz || !GND[jj * nx + ii]) { inner = false; break; }
@@ -445,11 +449,12 @@ function gradeLot() {
   // fine ground inside the property: every graded cell that is not buried gets its own 1.25 m mesh, so planter wells,
   // gaps between wings and the pad's edges are filled cleanly instead of relying on the coarse desert mesh
   const pos = [], col = [], uv = [], rk = [], idx = [], vid = new Int32Array(N).fill(-1);
-  const use = (k) => D[k] <= 2.6 && !WET[k] && !(GND[k] && B[k] < TOP[k] - 1);
+  const padSand = new THREE.Color(0xe9c9a6);
+  const use = (k) => D[k] <= 6.5 && !(GND[k] && !WET[k] && B[k] < TOP[k] - 1);
   const n2 = (x, z) => Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2) * Math.cos(z * 0.009 - Math.sin(x * 0.005) * 1.7);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (!use(k)) continue;
-    const x = x0 + i * STEP, z = z0 + j * STEP, m = 0.9 + 0.12 * n2(x * 0.7 + 50, z * 0.7); vid[k] = pos.length / 3;
-    pos.push(x, D[k] === 0 ? B[k] : surfaceY(x, z), z); col.push(0.914 * m, 0.788 * m, 0.651 * m); uv.push(x / 7, z / 7); rk.push(0); }
+    const x = x0 + i * STEP, z = z0 + j * STEP, m = 1; vid[k] = pos.length / 3;
+    pos.push(x, D[k] === 0 ? B[k] : surfaceY(x, z), z); col.push(padSand.r * m, padSand.g * m, padSand.b * m); uv.push(x / 7, z / 7); rk.push(0); }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const ks = [j * nx + i, j * nx + i + 1, (j + 1) * nx + i, (j + 1) * nx + i + 1], [a, b, c, d] = ks.map((k) => vid[k]);
     if (a >= 0 && b >= 0 && c >= 0 && d >= 0 && ks.some((k) => !GND[k])) idx.push(a, c, b, b, c, d); }
   if (idx.length) {
@@ -457,7 +462,7 @@ function gradeLot() {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('rk', new THREE.Float32BufferAttribute(rk, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
-    const padMat = terrainMat.clone(); padMat.onBeforeCompile = terrainMat.onBeforeCompile; padMat.userData = terrainMat.userData;
+    const padMat = terrainMat;   // the very same material as the desert floor, so the two read as one surface
     const pad = new THREE.Mesh(g, padMat); pad.receiveShadow = true; pad.name = 'pad'; scene.add(pad);
   }
 }
@@ -736,7 +741,10 @@ function buildTerrain() {
   for (const d of radii) for (let a = 0; a < NA; a++) {
     const az = a / NA * Math.PI * 2, east = Math.sin(az) * d, north = Math.cos(az) * d;
     const x = SITE.x - east, z = SITE.z + north;
-    const T = terrainAt(x, z), e = T.e, rid = T.rid, rough = T.rough, y = surfaceY(x, z);
+    const T = terrainAt(x, z), e = T.e, rid = T.rid, rough = T.rough;
+    let y = surfaceY(x, z);
+    // the fine pad mesh covers the property and a few metres around it: keep this coarse mesh well below it there, so the two never overlap
+    if (GR.ok && x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1) y -= 0.5 * (1 - THREE.MathUtils.smoothstep(gradeAt(x, z)[1], 2, 4));
     pos.push(x, y, z); uv.push(x / 7, z / 7);
     // color: sand floor, rock where it climbs, turf on the course, patchy farms/golf on the far valley floor
     const sp = Math.max(6, d * 0.03), slope = Math.hypot(terrainAt(x + sp, z).e - e, terrainAt(x, z + sp).e - e) / sp;
