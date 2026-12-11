@@ -45,7 +45,12 @@ body.walk.touch #stick{display:block}
   #views{left:0;right:0;max-width:none;bottom:calc(10px + env(safe-area-inset-bottom));flex-wrap:nowrap;overflow-x:auto;padding:0 16px;scrollbar-width:none}
   #views::-webkit-scrollbar{display:none}
   #views button{flex:none}
-  #sun{padding:10px 12px}
+  /* phones: the sun control is one slim row (time, slider, season) so the house keeps the screen */
+  #sun{padding:6px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;font-size:12px}
+  #sun .row{display:contents}
+  #sun .row span{display:none}
+  #sun input[type=range]{height:22px}
+  #sun select{padding:3px 4px;font-size:12px}
   #help{top:auto;bottom:200px;white-space:normal;text-align:center;width:calc(100vw - 40px)}
   #stick{bottom:200px}
 }

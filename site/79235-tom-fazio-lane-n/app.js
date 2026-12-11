@@ -395,7 +395,7 @@ function gradeLot() {
   const x0 = core.min.x - PAD, z0 = core.min.z - PAD, x1 = core.max.x + PAD, z1 = core.max.z + PAD;
   const nx = Math.ceil((x1 - x0) / STEP) + 1, nz = Math.ceil((z1 - z0) / STEP) + 1, N = nx * nz;
   const B = new Float32Array(N), D = new Float32Array(N).fill(1e9), TOP = new Float32Array(N);
-  const WET = new Uint8Array(N), GND = new Uint8Array(N), OCC = new Uint8Array(N);
+  const WET = new Uint8Array(N), GND = new Uint8Array(N), OCC = new Uint8Array(N), WYs = new Float32Array(N);
   const down = new THREE.Vector3(0, -1, 0);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * STEP, z = z0 + j * STEP;
@@ -408,7 +408,7 @@ function gradeLot() {
     if (!h && hs.length) OCC[k] = 1;
     if (h) {
       const wet = h.object.userData.mat === 'water' || h.object.userData.mat === 'pool';
-      TOP[k] = wet ? h.point.y - 1.6 : h.point.y - 0.03; D[k] = 0; WET[k] = wet ? 1 : 0; GND[k] = 1; OCC[k] = 1;   // just under the lot's own top surface
+      if (wet) WYs[k] = h.point.y; TOP[k] = wet ? h.point.y - 1.6 : h.point.y - 0.03; D[k] = 0; WET[k] = wet ? 1 : 0; GND[k] = 1; OCC[k] = 1;   // just under the lot's own top surface
     } else if (ray.intersectObjects(solidMeshes, false).length) OCC[k] = 1;                                          // under the building
   }
   const NB = [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]];
@@ -428,6 +428,10 @@ function gradeLot() {
   { const T0 = TOP.slice();   // a filled gap takes the lowest finished level beside it, so it never stands proud of a lawn or path
     for (let j = 2; j < nz - 2; j++) for (let i = 2; i < nx - 2; i++) { const k = j * nx + i; if (GND[k] || D[k] !== 0) continue;
       for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const q = (j + b) * nx + i + a; if (GND[q] && !WET[q]) TOP[k] = Math.min(TOP[k], T0[q] - 0.02); } } }
+  { // open ground beside a stream or pond that sits at grade comes up to the water's edge (no exposed basin wall)
+    const dw = new Float32Array(N), wy = WYs.slice(); for (let k = 0; k < N; k++) dw[k] = WET[k] ? 0 : 1e9;
+    sweep((k, q, w) => { if (dw[q] + w < dw[k]) { dw[k] = dw[q] + w; wy[k] = wy[q]; } });
+    for (let k = 0; k < N; k++) if (!GND[k] && D[k] === 0 && !OCC[k] && dw[k] <= 3 && wy[k] - 0.03 > TOP[k] && wy[k] - TOP[k] < 0.5) TOP[k] = wy[k] - 0.03; }
   carry();
   // lot cells well inside the lot's own surfaces: drop the ground far below so it never shows through steps, paving or the pool;
   // cells near the lot's edge stay just under it so the grading meets the edge with no gap
@@ -680,7 +684,7 @@ terrainMat.userData.haze = { value: new THREE.Color(0.7, 0.74, 0.82) };
     // no ground is ever drawn under the pool or the water features (a fine mask of the water's footprint)
     sh.uniforms.poolMask = POOLMASK.map; sh.uniforms.poolBox = POOLMASK.box;
     sh.fragmentShader = 'uniform sampler2D poolMask; uniform vec4 poolBox;\n' + sh.fragmentShader.replace('void main() {',
-      'void main() {\n vec2 pm = (vWP.xz - poolBox.xy) / poolBox.zw;\n if (pm.x > 0.0 && pm.x < 1.0 && pm.y > 0.0 && pm.y < 1.0 && texture2D(poolMask, pm).r > 0.5) discard;');
+      'void main() {\n vec2 pm = (vWP.xz - poolBox.xy) / poolBox.zw;\n if (pm.x > 0.0 && pm.x < 1.0 && pm.y > 0.0 && pm.y < 1.0 && texture2D(poolMask, pm).r > 0.9) discard;');
   };
 }
 function terrainElev(az, d) {   // az clockwise from north (rad), d meters; Catmull-Rom between the 16 profiles
@@ -851,6 +855,7 @@ const flameFS = `
     float a = smoothstep(0.05, 0.4, f) * edge;
     gl_FragColor = vec4(col * 0.45 * a, a);
   }`;
+const bedMat = new THREE.MeshStandardMaterial({ color: 0x141211, roughness: 1, metalness: 0 });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x2a2523, roughness: 0.95, metalness: 0, flatShading: true });
 rockMat.onBeforeCompile = (sh) => {
   sh.vertexShader = 'varying float vTop;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>',
@@ -868,22 +873,40 @@ function addFires(root) {
     const p = o.geometry.attributes.position, idx = o.geometry.index, v = new THREE.Vector3();
     const pts = []; for (let i = 0; i < p.count; i++) pts.push(v.fromBufferAttribute(p, i).clone().applyMatrix4(o.matrixWorld));
     // cluster vertices that sit within 2.5 m of each other
-    for (const q of pts) { let c = tops.find((t) => t.c.distanceTo(q) < 2.5 && Math.abs(t.c.y - q.y) < 0.5); if (!c) { c = { c: q.clone(), b: new THREE.Box3(), pts: [] }; tops.push(c); } c.b.expandByPoint(q); c.pts.push(q); }
+    // one mesh can hold every pit's bed: split it into connected pieces (vertices welded by position); pieces of one pit merge below
+    const key = (q) => `${Math.round(q.x * 100)},${Math.round(q.y * 100)},${Math.round(q.z * 100)}`, par = new Map();
+    const find = (a) => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };
+    pts.forEach((q) => { const kq = key(q); if (!par.has(kq)) par.set(kq, kq); });
+    const nT = (idx ? idx.count : p.count) / 3, vi = (n) => (idx ? idx.getX(n) : n);
+    for (let n = 0; n < nT; n++) { const a = find(key(pts[vi(n * 3)])); par.set(find(key(pts[vi(n * 3 + 1)])), a); par.set(find(key(pts[vi(n * 3 + 2)])), a); }
+    const groups = new Map(); pts.forEach((q) => { const r = find(key(q)); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(q); });
+    for (const g of groups.values()) tops.push({ c: g[0].clone(), b: new THREE.Box3().setFromPoints(g), pts: g });
   });
   // merge pieces of the same pit, then find the pit's middle from its rim vertices (works for the triangular pit too)
   for (let a = 0; a < tops.length; a++) for (let b = tops.length - 1; b > a; b--)
     if (tops[a].b.clone().expandByScalar(0.3).intersectsBox(tops[b].b)) { tops[a].b.union(tops[b].b); tops[a].pts.push(...tops[b].pts); tops.splice(b, 1); }
-  const fireMeshes = []; root.traverse((o) => { if (o.isMesh && o.userData.mat === 'fire') fireMeshes.push(o); });
+  const fireMeshes = []; root.traverse((o) => { if (o.isMesh && o.userData.mat === 'fire') { fireMeshes.push(o); o.material = bedMat; o.visible = false; } });   // the model's sloped bed is replaced by a level, filled one
   const rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   for (const [k, t] of tops.entries()) {
     const sz = t.b.getSize(new THREE.Vector3()), top = t.b.max.y, L = Math.max(sz.x, sz.z);
     // map the pit's open bed on a fine grid (works for round, square and triangular pits), with each cell's distance to the rim
-    const S = 0.05, gx = Math.ceil(sz.x / S) + 3, gz = Math.ceil(sz.z / S) + 3, bx = t.b.min.x - S, bz = t.b.min.z - S;
-    const IN = new Uint8Array(gx * gz), BY = new Float32Array(gx * gz), targets = fireMeshes.concat(solidMeshes);
+    const S = 0.05, gx = Math.ceil(sz.x / S) + 7, gz = Math.ceil(sz.z / S) + 7, bx = t.b.min.x - 3 * S, bz = t.b.min.z - 3 * S;
+    const IN = new Uint8Array(gx * gz), BY = new Float32Array(gx * gz), targets = fireMeshes.concat(solidMeshes, groundMeshes.filter((m) => m.userData.mat !== 'water'));
     const scan = (test) => { let n = 0; for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
       ray.set(new THREE.Vector3(bx + i * S, top + 0.5, bz + j * S), new THREE.Vector3(0, -1, 0)); ray.far = 1.3;
       const h = ray.intersectObjects(targets, false)[0]; const q = j * gx + i; IN[q] = h && test(h) ? 1 : 0; if (IN[q]) { BY[q] = h.point.y; n++; } } return n; };
-    if (scan((h) => h.point.y < top - 0.03) < 12) scan((h) => h.object.userData.mat === 'fire');   // recessed bed, else the fire surface itself
+    if (scan((h) => h.object.userData.mat === 'fire') < 12) scan((h) => h.point.y < top - 0.005);   // the pit's bed surface (else anything below the rim)
+    let rimY = -1e9; for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) { if (IN[j * gx + i]) continue;      // the rim = the highest surface right beside the bed
+      let near = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < gx && jj < gz && IN[jj * gx + ii]) near = true; }
+      if (!near) continue; ray.set(new THREE.Vector3(bx + i * S, top + 0.5, bz + j * S), new THREE.Vector3(0, -1, 0)); ray.far = 1.3;
+      const h = ray.intersectObjects(targets, false)[0]; if (h) rimY = Math.max(rimY, h.point.y); }
+    const lvl = (rimY > top - 0.3 ? Math.max(rimY, top) : top) - 0.025;
+    // the whole opening is filled level, just below the rim, whatever the shape of the pit's floor underneath
+    { const fy = lvl, fp = [], fi = [];
+      for (let q = 0; q < gx * gz; q++) { if (!IN[q]) continue; BY[q] = lvl; const x = bx + (q % gx) * S, z = bz + Math.floor(q / gx) * S, b = fp.length / 3, hs = S * 0.5;
+        fp.push(x - hs, fy, z - hs, x + hs, fy, z - hs, x + hs, fy, z + hs, x - hs, fy, z + hs); fi.push(b, b + 2, b + 1, b, b + 3, b + 2); }
+      if (fi.length) { const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setIndex(fi); fg.computeVertexNormals();
+        const fill = new THREE.Mesh(fg, bedMat); fill.receiveShadow = true; scene.add(fill); } }
     const DR = new Float32Array(gx * gz); for (let q = 0; q < gx * gz; q++) DR[q] = IN[q] ? 1e9 : 0;
     for (let pass = 0; pass < 2; pass++) for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
       const jj = pass ? gz - 1 - j : j, ii = pass ? gx - 1 - i : i, q = jj * gx + ii;
@@ -895,7 +918,7 @@ function addFires(root) {
     const cells = []; for (let q = 0; q < gx * gz; q++) if (IN[q]) cells.push(q);
     const at = (q) => [bx + (q % gx) * S, BY[q], bz + Math.floor(q / gx) * S];
     // bed of dark lava rock, glowing gas-blue on top
-    const rockCells = cells.filter((q) => DR[q] > 0.05), nR = Math.min(900, Math.round(rockCells.length * 1.1));
+    const rockCells = cells.filter((q) => DR[q] > 0.05), nR = Math.min(1600, Math.round(rockCells.length * 1.1));
     if (nR) {
       const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), rockMat, nR), m4 = new THREE.Matrix4(), e = new THREE.Euler(), qq = new THREE.Quaternion(), sc = new THREE.Vector3();
       for (let n = 0; n < nR; n++) {
@@ -909,7 +932,7 @@ function addFires(root) {
     const mat = new THREE.ShaderMaterial({ uniforms: { time: { value: 0 }, seed: { value: k * 0.37 } }, vertexShader: flameVS, fragmentShader: flameFS,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const spots = [], order = cells.filter((q) => DR[q] > 0.11).sort((a, b) => rnd(a * 0.37 + k) - rnd(b * 0.37 + k));
-    for (const q of order) { const [x, , z] = at(q); if (spots.length < 46 && !spots.some((p) => Math.hypot(p[0] - x, p[2] - z) < 0.11)) spots.push([...at(q), DR[q]]); }
+    for (const q of order) { const [x, , z] = at(q); if (spots.length < 70 && !spots.some((p) => Math.hypot(p[0] - x, p[2] - z) < 0.11)) spots.push([...at(q), DR[q]]); }
     if (!spots.length) spots.push([ctr.x, BY[best], ctr.z, rmax]);
     const parts = [];
     spots.forEach(([x, y, z, dr], n) => {
