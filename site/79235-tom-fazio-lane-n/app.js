@@ -679,6 +679,10 @@ function sunTexture() {
 }
 const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTexture(), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
 sunGlow.renderOrder = 1; scene.add(sunGlow);
+// the AO pass re-renders the scene for depth and normals; the glow sprite would read there as a solid card in the sky
+// and leave a dark strip, so it is hidden for that pass only (the finished frame still carries the glow)
+{ const gtaoRender = gtao.render.bind(gtao);
+  gtao.render = (...a) => { const v = sunGlow.visible; sunGlow.visible = false; try { gtaoRender(...a); } finally { sunGlow.visible = v; } }; }
 const sunDir = new THREE.Vector3(0, 1, 0);
 
 // ---------- fire pits: animated flame cards + flickering warm light ----------
