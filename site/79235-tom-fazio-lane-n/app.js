@@ -147,7 +147,7 @@ function setSun(hour, day) {
   M.pool.emissiveIntensity = 0.9 * dusk; poolAO.forEach((m) => { m.emissiveIntensity = M.pool.emissiveIntensity; });
   if (trunkLit) trunkLit.emissiveIntensity = 1.3 * dusk; glassAO.forEach((m) => { m.emissiveIntensity = M.glass.emissiveIntensity; });
   if (lampMat) lampMat.emissiveIntensity = 14 * dusk;
-  sconceWash.color.setScalar(0.04 + 1.1 * dusk); downMat.emissiveIntensity = 1.5 + 9 * dusk; sconceLens.emissiveIntensity = 0.5 + 10 * dusk;
+  sconceWash.color.setScalar(0.04 + 1.1 * dusk); WASH.gain.value = 0.04 + 1.1 * dusk; downMat.emissiveIntensity = 1.5 + 9 * dusk; sconceLens.emissiveIntensity = 0.5 + 10 * dusk;
   cloudMat.uniforms.sunDir.value.copy(dir); cloudMat.uniforms.low.value = low; cloudMat.uniforms.day.value = THREE.MathUtils.clamp(s * 3 + 0.15, 0, 1);
   terrainMat.userData.haze.value.setRGB(0.70, 0.74, 0.82).lerp(new THREE.Color(0.86, 0.66, 0.58), low * 0.8).multiplyScalar(0.3 + 0.7 * Math.min(1, s * 4 + 0.2));
 
@@ -249,6 +249,27 @@ M.water = new THREE.MeshPhysicalMaterial({
 });
 
 M.clay = new THREE.MeshStandardMaterial({ color: 0xbdbcb8, roughness: 0.62, metalness: 0, envMapIntensity: 0.9 });   // grey clay, soft broad spec
+// sconce wall-washes are painted into the clay itself: each fixture lights only wall surfaces that face it and sit on its wall
+// plane, so the glow stops at wall ends, parapets and corners instead of floating past them like a card would
+const WASH_MAX = 32;
+const WASH = { map: { value: null }, p: { value: Array.from({ length: WASH_MAX }, () => new THREE.Vector3()) },
+  n: { value: Array.from({ length: WASH_MAX }, () => new THREE.Vector3()) }, count: { value: 0 }, gain: { value: 0 } };
+M.clay.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, { washMap: WASH.map, washP: WASH.p, washN: WASH.n, washCount: WASH.count, washGain: WASH.gain });
+  sh.vertexShader = 'varying vec3 vWashP;\nvarying vec3 vWashN;\n' + sh.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n vWashP = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vWashN = normalize(mat3(modelMatrix) * objectNormal);');
+  sh.fragmentShader = `uniform sampler2D washMap; uniform vec3 washP[${WASH_MAX}]; uniform vec3 washN[${WASH_MAX}]; uniform int washCount; uniform float washGain;
+varying vec3 vWashP; varying vec3 vWashN;\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { vec3 wn = normalize(vWashN); float wsum = 0.0;
+    for (int i = 0; i < ${WASH_MAX}; i++) { if (i >= washCount) break;
+      vec3 d = vWashP - washP[i];
+      if (abs(dot(d, washN[i])) > 0.06 || dot(wn, washN[i]) < 0.8) continue;      // only the wall the fixture is mounted on
+      vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), washN[i]));
+      vec2 wuv = vec2(dot(d, side) / 1.6 + 0.5, d.y / 4.4 + 0.38);                 // same beam footprint as before: 1.6 m wide, 4.4 m tall
+      if (wuv.x < 0.0 || wuv.x > 1.0 || wuv.y < 0.0 || wuv.y > 1.0) continue;
+      wsum += texture2D(washMap, wuv).a; }
+    totalEmissiveRadiance += vec3(1.0, 0.552, 0.223) * min(wsum, 1.5) * washGain; }`);
+};
 for (const [k, m] of Object.entries(M)) m.name = k;
 const MAT_BY_NAME = {
   wall: M.plaster, smokestack: M.plaster, roof_side: M.white, roof_top: M.white, roof_bottom: M.white,
@@ -318,7 +339,7 @@ function onModel(gltf) {
   addFires(gltf.scene);
   addSculpture();
   addSconces();
-  addRoomLights();
+  // interior point lights removed at Cam's request: they made hot spots on the inside walls behind the glass
   addDownlights();
   const PLANTING = false;   // all planting off for now (to be redone)
   terrainReady.then(() => { removeRoad(); gradeLot(); buildTerrain(); if (!PLANTING) { setSun(hour, day); updateReflections(); needsRender = true; return null; } return fetch('plants.json').then((r) => r.json()); }).then((plants) => {
@@ -846,7 +867,8 @@ function addSconces() {
   };
   mk(body, sconceBody, 0.0).castShadow = true;
   mk(lens, sconceLens, 0.0);
-  mk(plane, sconceWash, 0.025).renderOrder = 2;
+  WASH.map.value = sconceWash.map; WASH.count.value = Math.min(WASH_MAX, spots.length);
+  spots.slice(0, WASH_MAX).forEach((s, i) => { WASH.p.value[i].copy(s.p); WASH.n.value[i].copy(s.n); });
 }
 
 // ---------- entry sculpture: brushed stainless ribbons against the charcoal wall ----------
