@@ -15,13 +15,36 @@ main{display:flex;flex-direction:column;align-items:center;gap:36px;padding:24px
 main img{height:clamp(64px,12vw,112px);width:auto;display:block}
 a{color:#0B0B0C;font-size:15px;letter-spacing:.04em;text-decoration:none;border-bottom:1px solid #FB790E;padding-bottom:2px}
 a:hover,a:focus-visible{color:#FB790E}
+#burger{position:fixed;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));width:44px;height:44px;padding:0;border:0;background:none;color:inherit;cursor:pointer;
+  display:grid;place-content:center;gap:6px;z-index:3}
+#burger i{display:block;width:24px;height:2px;background:currentColor;transition:transform .2s,opacity .2s}
+#burger[aria-expanded=true] i:nth-child(1){transform:translateY(8px) rotate(45deg)}
+#burger[aria-expanded=true] i:nth-child(2){opacity:0}
+#burger[aria-expanded=true] i:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+#burger:focus-visible{outline:2px solid #FB790E;outline-offset:2px}
+#menu{position:fixed;top:0;right:0;height:100%;width:min(320px,86vw);padding:calc(84px + env(safe-area-inset-top)) 32px 32px;background:#fff;
+  border-left:1px solid rgba(11,11,12,.12);transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s;z-index:2}
+#menu.open{transform:none;visibility:visible}
+#menu h2{margin:0 0 22px;font-size:12px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:#FB790E}
+#menu ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+#menu a{font-size:18px}
 @media (prefers-color-scheme:dark){
   body{background:#0B0B0C;color:#fff}
   a{color:#fff}
+  #menu{background:#0B0B0C;border-left-color:rgba(255,255,255,.14)}
 }
+@media (prefers-reduced-motion:reduce){#menu,#burger i{transition:none}}
 </style>
 </head>
 <body>
+<button id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
+<nav id="menu" aria-label="Working ideas">
+  <h2>Working ideas</h2>
+  <ul>
+    <li><a href="https://tokensforest.com">Token&rsquo;s Forest</a></li>
+    <li><a href="https://claude.ai/artifact/SLHaXkM9goxnqrtNfrTqmh">ACTrack</a></li>
+  </ul>
+</nav>
 <main>
   <picture>
     <source srcset="/brand/trask-visual-logo-negative.png" media="(prefers-color-scheme: dark)">
@@ -29,5 +52,12 @@ a:hover,a:focus-visible{color:#FB790E}
   </picture>
   <a href="mailto:andrew@traskvisual.art">andrew@traskvisual.art</a>
 </main>
+<script>
+const b = document.getElementById('burger'), m = document.getElementById('menu');
+const set = (open) => { m.classList.toggle('open', open); b.setAttribute('aria-expanded', open); };
+b.addEventListener('click', () => set(!m.classList.contains('open')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+document.addEventListener('click', (e) => { if (!m.contains(e.target) && !b.contains(e.target)) set(false); });
+</script>
 </body>
 </html>
