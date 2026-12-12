@@ -25,9 +25,12 @@ a:hover,a:focus-visible{color:#FB790E}
 #menu{position:fixed;top:0;right:0;height:100%;width:min(320px,86vw);padding:calc(84px + env(safe-area-inset-top)) 32px 32px;background:#fff;
   border-left:1px solid rgba(11,11,12,.12);transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s;z-index:2}
 #menu.open{transform:none;visibility:visible}
-#menu h2{margin:0 0 22px;font-size:12px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:#FB790E}
-#menu ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px;align-items:flex-start}
-#menu a{font-size:18px}
+#menu h2{margin:0 0 26px;font-size:20px;font-weight:600;letter-spacing:.02em}
+#menu h3{margin:0 0 14px;font-size:11px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:#FB790E}
+#menu ul{list-style:none;margin:0 0 30px;padding:0;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+#menu p{margin:7px 0 0;font-size:13px;line-height:1.4;opacity:.62}
+#menu a{font-size:17px}
+#menu{overflow-y:auto}
 @media (prefers-color-scheme:dark){
   body{background:#0B0B0C;color:#fff}
   a{color:#fff}
@@ -40,11 +43,19 @@ a:hover,a:focus-visible{color:#FB790E}
 <button id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 <nav id="menu" aria-label="Working ideas">
   <h2>Working ideas</h2>
+  <h3>3D worlds</h3>
   <ul>
-    <li><a target="_blank" rel="noopener" href="https://tokensforest.com">Token&rsquo;s Forest</a></li>
-    <li><a target="_blank" rel="noopener" href="/actrack">ACTrack</a></li>
-    <li><a target="_blank" rel="noopener" href="/xar-and-driver/">Xar and Driver</a></li>
-    <li><a target="_blank" rel="noopener" href="/passenger/">Passenger</a></li>
+    <li><a target="_blank" rel="noopener" href="https://tokensforest.com">Token&rsquo;s Forest</a><p>A living forest with two characters who roam on their own</p></li>
+    <li><a target="_blank" rel="noopener" href="/actrack">ACTrack</a><p>A driving and crash simulator that runs in your browser</p></li>
+  </ul>
+  <h3>Magazines from 2176</h3>
+  <ul>
+    <li><a target="_blank" rel="noopener" href="/xar-and-driver/">Xar and Driver</a><p>The enthusiast magazine for people who still drive themselves</p></li>
+    <li><a target="_blank" rel="noopener" href="/passenger/">Passenger</a><p>The mainstream magazine for everyone who rides</p></li>
+  </ul>
+  <h3>BeamNG mods</h3>
+  <ul>
+    <li><a target="_blank" rel="noopener" href="https://www.patreon.com/cw/FullSpecCertified">Full Spec Certified</a><p>Real cars rebuilt to factory spec for BeamNG.drive, on Patreon</p></li>
   </ul>
 </nav>
 <main>
