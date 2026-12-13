@@ -1,0 +1,28 @@
+// Read-only numbers for the private dashboard at /stats/. The dashboard link carries a key; only its SHA-256 lives here.
+const KEY_HASH = '075704156b5bd1dd70b3375eab14566ac0f45629aa663460bc4c8e0f29619f33';
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export async function onRequestGet({ request, env }) {
+  const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const ok = key && hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))) === KEY_HASH;
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  if (!ok) return json({ error: 'unauthorized' }, 401);
+  if (!env.DB) return json({ error: 'database not connected' }, 503);
+  const q = new URL(request.url).searchParams;
+  const days = Math.min(3650, Math.max(1, +q.get('days') || 30)), tzo = Math.max(-840, Math.min(840, +q.get('tzo') || 0));
+  const bots = q.get('bots') === '1', since = Date.now() - days * 864e5;
+  const W = `ts >= ?1 ${bots ? '' : 'AND bot = 0'}`, db = env.DB;
+  const all = async (sql, ...b) => { try { return (await db.prepare(sql).bind(since, ...b).all()).results; } catch (e) { if (/no such table/i.test(e.message)) return []; throw e; } };
+  const place = `COALESCE(city, '') AS city, COALESCE(region, '') AS region, COALESCE(country, '') AS country`;
+  const [totals, byDay, byPath, byPlace, byRef, byNet, byDevice, recent] = await Promise.all([
+    all(`SELECT COUNT(*) AS views, COUNT(DISTINCT vid) AS visitors, COUNT(DISTINCT COALESCE(city,'') || '|' || COALESCE(region,'') || '|' || COALESCE(country,'')) AS places FROM hits WHERE ${W}`),
+    all(`SELECT strftime('%Y-%m-%d', ts / 1000 + ?2 * 60, 'unixepoch') AS day, COUNT(*) AS views, COUNT(DISTINCT vid) AS visitors FROM hits WHERE ${W} GROUP BY day ORDER BY day`, tzo),
+    all(`SELECT path, COUNT(*) AS views, COUNT(DISTINCT vid) AS visitors FROM hits WHERE ${W} GROUP BY path ORDER BY views DESC LIMIT 50`),
+    all(`SELECT ${place}, AVG(lat) AS lat, AVG(lon) AS lon, COUNT(*) AS views, COUNT(DISTINCT vid) AS visitors, MAX(ts) AS last FROM hits WHERE ${W} GROUP BY city, region, country ORDER BY views DESC LIMIT 300`),
+    all(`SELECT COALESCE(ref, 'Direct / none') AS ref, COUNT(*) AS views FROM hits WHERE ${W} GROUP BY ref ORDER BY views DESC LIMIT 30`),
+    all(`SELECT COALESCE(net, 'Unknown') AS net, COUNT(*) AS views, COUNT(DISTINCT vid) AS visitors FROM hits WHERE ${W} GROUP BY net ORDER BY views DESC LIMIT 30`),
+    all(`SELECT device, COUNT(*) AS views FROM hits WHERE ${W} GROUP BY device ORDER BY views DESC`),
+    all(`SELECT ts, path, ${place}, postal, net, ref, device, browser, os, vid, bot FROM hits WHERE ${W} ORDER BY ts DESC LIMIT 300`),
+  ]);
+  return json({ days, totals: totals[0] || { views: 0, visitors: 0, places: 0 }, byDay, byPath, byPlace, byRef, byNet, byDevice, recent });
+}

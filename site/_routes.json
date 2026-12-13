@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/brand/*",
+    "/79235-tom-fazio-lane-n/tex/*",
+    "/79235-tom-fazio-lane-n/house.b64.txt",
+    "/79235-tom-fazio-lane-n/app.js",
+    "/79235-tom-fazio-lane-n/plants.js",
+    "/79235-tom-fazio-lane-n/plants.json",
+    "/79235-tom-fazio-lane-n/terrain.json",
+    "/xar-and-driver/images/*",
+    "/xar-and-driver/sept-dec-2176/images/*",
+    "/passenger/images/*"
+  ]
+}

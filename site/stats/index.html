@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Trask Visual · Traffic</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#0B0B0C;--mute:#6b6b70;--line:rgba(11,11,12,.12);--brand:#FB790E;--bar:#e56a05}
+@media (prefers-color-scheme:dark){:root{--bg:#0B0B0C;--card:#161618;--ink:#f3f2ef;--mute:#9a9aa0;--line:rgba(255,255,255,.14);--bar:#FB790E}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:1180px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px 60px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:14px}
+h1{margin:0;font-size:20px;font-weight:600;letter-spacing:.01em}
+h1 span{color:var(--brand)}
+#when{color:var(--mute);font-size:13px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;font-size:13px;padding:8px 13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label.chk{display:inline-flex;gap:7px;align-items:center;font-size:13px;color:var(--mute);padding:6px 4px;cursor:pointer}
+button.link{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:8px 12px;border-radius:9px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi,.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.kpi{padding:13px 14px}
+.kpi b{display:block;font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpi span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{padding:14px;min-width:0}
+.card.wide{grid-column:1/-1}
+h2{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--brand)}
+#map{height:380px;border-radius:8px;background:var(--bg);z-index:0}
+#chart{width:100%;height:170px;display:block}
+#chart rect.b{fill:var(--bar)}
+#chart rect.hit{fill:transparent}
+#chart rect.hit:hover + rect.b, #chart g:hover rect.b{opacity:.75}
+#chart text{fill:var(--mute);font-size:10px}
+#chart line{stroke:var(--line)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:6px 9px;border-radius:7px;display:none;z-index:9;white-space:nowrap}
+.scroll{overflow:auto;max-height:420px;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
+td.wrap{white-space:normal;word-break:break-word}
+td small{color:var(--mute)}
+.empty{color:var(--mute);padding:18px 0;font-size:13px}
+#msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:10px 0;display:none}
+.leaflet-container{font:inherit}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}#map{height:300px}.kpi b{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1><span>Trask Visual</span> · Traffic</h1><div id="when"></div></header>
+  <div class="filters">
+    <div class="seg" role="group" aria-label="Date range">
+      <button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" aria-pressed="true">30 days</button><button data-d="90">90 days</button><button data-d="3650">All</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="bots"> Include bots and link previews</label>
+    <button class="link" id="ignore"></button>
+    <button class="link" id="reload">Refresh</button>
+  </div>
+  <div id="msg"></div>
+  <div id="body">
+    <div class="kpis">
+      <div class="kpi"><b id="k-views">–</b><span>Page views</span></div>
+      <div class="kpi"><b id="k-vis">–</b><span>Visitors</span></div>
+      <div class="kpi"><b id="k-places">–</b><span>Places</span></div>
+      <div class="kpi"><b id="k-top">–</b><span>Top page</span></div>
+    </div>
+    <div class="grid">
+      <div class="card wide"><h2>Where visitors are</h2><div id="map"></div></div>
+      <div class="card wide"><h2>Views per day</h2><svg id="chart" role="img" aria-label="Views per day"></svg></div>
+      <div class="card"><h2>Places</h2><div class="scroll" id="t-places"></div></div>
+      <div class="card"><h2>Pages</h2><div class="scroll" id="t-pages"></div></div>
+      <div class="card"><h2>Came from</h2><div class="scroll" id="t-refs"></div></div>
+      <div class="card"><h2>Networks</h2><div class="scroll" id="t-nets"></div></div>
+      <div class="card wide"><h2>Recent visits</h2><div class="scroll" id="t-recent"></div></div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+// the key arrives after # in the link (never sent to any server as part of the address), then lives on this device only
+let key = location.hash.slice(1) || store.get('tv_stats_key') || '';
+if (location.hash.length > 1) { store.set('tv_stats_key', key); history.replaceState(null, '', location.pathname); }
+let days = 30, map, layer;
+const nf = new Intl.NumberFormat('en-US');
+const placeName = (r) => [r.city, r.region && r.region !== r.city ? r.region : '', r.country].filter(Boolean).join(', ') || 'Unknown';
+const ago = (ts) => { const m = (Date.now() - ts) / 6e4; return m < 1 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' d ago'; };
+const when = (ts) => new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const pageName = (p) => ({ '/': 'Home', '/79235-tom-fazio-lane-n/': '79235 Tom Fazio Lane N', '/xar-and-driver/': 'Xar and Driver, Jan–Apr 2177', '/xar-and-driver/sept-dec-2176/': 'Xar and Driver, Sept–Dec 2176', '/passenger/': 'Passenger', '/actrack': 'ACTrack (link)' }[p.endsWith('/') || p === '/actrack' ? p : p + '/'] || p);
+
+function table(el, cols, rows) {
+  if (!rows.length) { $(el).innerHTML = '<div class="empty">Nothing yet for this range.</div>'; return; }
+  $(el).innerHTML = '<table><thead><tr>' + cols.map((c) => `<th class="${c.n ? 'n' : ''}">${c.h}</th>`).join('') + '</tr></thead><tbody>' +
+    rows.map((r) => '<tr>' + cols.map((c) => `<td class="${c.n ? 'n' : ''}${c.wrap ? ' wrap' : ''}">${c.f(r)}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+}
+
+function chart(byDay) {
+  const svg = $('chart'), W = svg.clientWidth || 600, H = 170, padB = 20, padT = 14, tip = $('tip');
+  const end = new Date(); end.setHours(0, 0, 0, 0);
+  const n = Math.min(days, 90, Math.max(7, byDay.length ? Math.round((end - new Date(byDay[0].day + 'T00:00')) / 864e5) + 1 : 7));
+  const m = new Map(byDay.map((d) => [d.day, d])), rows = [];
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(end - i * 864e5), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); rows.push({ k, d, ...(m.get(k) || { views: 0, visitors: 0 }) }); }
+  const max = Math.max(1, ...rows.map((r) => r.views)), step = W / n, bw = Math.max(2, Math.min(28, step - 2));
+  let s = `<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}"/><text x="0" y="10">${nf.format(max)} max</text>`;
+  rows.forEach((r, i) => { const h = r.views ? Math.max(3, (H - padB - padT) * r.views / max) : 0, x = i * step + (step - bw) / 2;
+    s += `<g data-i="${i}"><rect class="hit" x="${i * step}" y="0" width="${step}" height="${H - padB}"/>` + (h ? `<rect class="b" x="${x}" y="${H - padB - h}" width="${bw}" height="${h}" rx="${Math.min(4, bw / 2)}"/>` : '') + '</g>';
+    if (i === 0 || i === n - 1 || (n > 14 && i === Math.floor(n / 2))) s += `<text x="${i === n - 1 ? W : i === 0 ? 0 : x + bw / 2}" y="${H - 5}" text-anchor="${i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${r.d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</text>`; });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+  const show = (e) => { const g = e.target.closest('g[data-i]'); if (!g) { tip.style.display = 'none'; return; } const r = rows[+g.dataset.i];
+    tip.textContent = `${r.d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}: ${nf.format(r.views)} views, ${nf.format(r.visitors)} visitors`;
+    tip.style.display = 'block'; const x = Math.min(innerWidth - tip.offsetWidth - 8, Math.max(8, e.clientX - tip.offsetWidth / 2)); tip.style.left = x + 'px'; tip.style.top = (e.clientY - 38) + 'px'; };
+  svg.onpointermove = show; svg.onpointerdown = show; svg.onpointerleave = () => { tip.style.display = 'none'; };
+}
+
+function drawMap(places) {
+  if (!window.L) { $('map').innerHTML = '<div class="empty">The map could not load. The Places table has the same information.</div>'; return; }
+  if (!map) { map = L.map('map', { worldCopyJump: true, scrollWheelZoom: false, attributionControl: true }).setView([37, -96], 4);
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { maxZoom: 12, subdomains: 'abcd', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
+    layer = L.layerGroup().addTo(map); }
+  layer.clearLayers();
+  const pts = places.filter((p) => p.lat != null && p.lon != null), max = Math.max(1, ...pts.map((p) => p.views));
+  pts.forEach((p) => L.circleMarker([p.lat, p.lon], { radius: 6 + 16 * Math.sqrt(p.views / max), color: '#fff', weight: 2, fillColor: '#FB790E', fillOpacity: .85 })
+    .bindPopup(`<b>${esc(placeName(p))}</b><br>${nf.format(p.views)} views · ${nf.format(p.visitors)} visitors<br>Last: ${esc(ago(p.last))}`).addTo(layer));
+  if (pts.length) map.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lon])).pad(0.3), { maxZoom: 9 });
+  setTimeout(() => map.invalidateSize(), 50);
+}
+
+async function load() {
+  const msg = $('msg'); msg.style.display = 'none';
+  if (!key) { $('body').style.display = 'none'; msg.style.display = 'block'; msg.textContent = 'This dashboard is private. Open it with your full dashboard link.'; return; }
+  let r; try { r = await fetch(`/api/stats?days=${days}&bots=${$('bots').checked ? 1 : 0}&tzo=${-new Date().getTimezoneOffset()}`, { headers: { authorization: 'Bearer ' + key }, cache: 'no-store' }); }
+  catch { msg.style.display = 'block'; msg.textContent = 'Could not reach the site. Check your connection and tap Refresh.'; return; }
+  if (r.status === 401) { $('body').style.display = 'none'; msg.style.display = 'block'; msg.textContent = 'That dashboard link is not valid. Open it with your full dashboard link.'; return; }
+  if (!r.ok) { msg.style.display = 'block'; msg.textContent = 'The data could not be loaded (error ' + r.status + '). Tap Refresh to try again.'; return; }
+  const d = await r.json(); window.__last = d; $('body').style.display = '';
+  $('k-views').textContent = nf.format(d.totals.views); $('k-vis').textContent = nf.format(d.totals.visitors); $('k-places').textContent = nf.format(d.totals.places);
+  $('k-top').textContent = d.byPath[0] ? pageName(d.byPath[0].path) : '–'; $('k-top').title = $('k-top').textContent;
+  $('when').textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  chart(d.byDay); drawMap(d.byPlace);
+  table('t-places', [{ h: 'Place', f: (x) => esc(placeName(x)), wrap: 1 }, { h: 'Views', n: 1, f: (x) => nf.format(x.views) }, { h: 'Visitors', n: 1, f: (x) => nf.format(x.visitors) }, { h: 'Last', n: 1, f: (x) => esc(ago(x.last)) }], d.byPlace);
+  table('t-pages', [{ h: 'Page', f: (x) => esc(pageName(x.path)) + (pageName(x.path) !== x.path ? `<br><small>${esc(x.path)}</small>` : ''), wrap: 1 }, { h: 'Views', n: 1, f: (x) => nf.format(x.views) }, { h: 'Visitors', n: 1, f: (x) => nf.format(x.visitors) }], d.byPath);
+  table('t-refs', [{ h: 'Source', f: (x) => esc(x.ref), wrap: 1 }, { h: 'Views', n: 1, f: (x) => nf.format(x.views) }], d.byRef);
+  table('t-nets', [{ h: 'Internet provider or company network', f: (x) => esc(x.net), wrap: 1 }, { h: 'Views', n: 1, f: (x) => nf.format(x.views) }, { h: 'Visitors', n: 1, f: (x) => nf.format(x.visitors) }], d.byNet);
+  table('t-recent', [{ h: 'When', f: (x) => esc(when(x.ts)) }, { h: 'Page', f: (x) => esc(pageName(x.path)) }, { h: 'Place', f: (x) => esc(placeName(x)) + (x.postal ? ` <small>${esc(x.postal)}</small>` : '') },
+    { h: 'Network', f: (x) => esc(x.net || '') }, { h: 'Device', f: (x) => esc([x.device, x.os, x.browser].filter(Boolean).join(' · ')) + (x.bot ? ' <small>bot</small>' : '') }, { h: 'Came from', f: (x) => esc(x.ref || '') }, { h: 'Visitor', f: (x) => `<small>${esc(x.vid || '')}</small>` }], d.recent);
+}
+
+document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => { days = +b.dataset.d; document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); load(); });
+$('bots').onchange = load; $('reload').onclick = load;
+const ignored = () => /(?:^|;\s*)tv_ignore=1/.test(document.cookie);
+const paint = () => { $('ignore').textContent = ignored() ? 'This device is not counted (tap to count it)' : "Don't count this device"; };
+$('ignore').onclick = () => { document.cookie = ignored() ? 'tv_ignore=; path=/; max-age=0; Secure; SameSite=Lax' : 'tv_ignore=1; path=/; max-age=63072000; Secure; SameSite=Lax'; paint(); };
+paint(); load(); addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (window.__last) chart(window.__last.byDay); }, 300); });
+</script>
+</body>
+</html>
