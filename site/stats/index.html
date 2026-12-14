@@ -51,6 +51,8 @@ td small{color:var(--mute)}
 .empty{color:var(--mute);padding:18px 0;font-size:13px}
 #msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:10px 0;display:none}
 .leaflet-container{font:inherit}
+.leaflet-tile-pane{filter:grayscale(.85) contrast(.95)}
+@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.85) contrast(.9)}}
 @media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}#map{height:300px}.kpi b{font-size:22px}}
 </style>
 </head>
@@ -126,8 +128,7 @@ function chart(byDay) {
 function drawMap(places) {
   if (!window.L) { $('map').innerHTML = '<div class="empty">The map could not load. The Places table has the same information.</div>'; return; }
   if (!map) { map = L.map('map', { worldCopyJump: true, scrollWheelZoom: false, attributionControl: true }).setView([37, -96], 4);
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { maxZoom: 12, subdomains: 'abcd', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 12, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
     layer = L.layerGroup().addTo(map); }
   layer.clearLayers();
   const pts = places.filter((p) => p.lat != null && p.lon != null), max = Math.max(1, ...pts.map((p) => p.views));
