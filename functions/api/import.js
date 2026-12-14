@@ -6,9 +6,10 @@ const sha = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEncod
 
 export async function onRequestPost({ request, env }) {
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-  const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!key || (await sha(key)) !== KEY_HASH) return json({ error: 'unauthorized' }, 401);
-  const db = env.DB, body = await request.json();
+  let body = {}; try { body = JSON.parse(await request.text()); } catch {}
+  const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || body.key;
+  if (!key || (await sha(String(key))) !== KEY_HASH) return json({ error: 'unauthorized' }, 401);
+  const db = env.DB;
   try { await db.prepare('ALTER TABLE hits ADD COLUMN pb REAL').run(); } catch {}
   if (body.reset) await db.prepare("DELETE FROM hits WHERE colo = 'import'").run();
   const s = (v) => (typeof v === 'string' && v ? v.slice(0, 200) : null), n = (v) => (Number.isFinite(+v) && v != null && v !== '' ? +v : null);
