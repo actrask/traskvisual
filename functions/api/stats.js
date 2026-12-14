@@ -11,7 +11,10 @@ export async function onRequestGet({ request, env }) {
   const q = new URL(request.url).searchParams;
   const days = Math.min(3650, Math.max(1, +q.get('days') || 30)), tzo = Math.max(-840, Math.min(840, +q.get('tzo') || 0));
   const bots = q.get('bots') === '1', since = Date.now() - days * 864e5;
-  const W = `ts >= ?1 ${bots ? '' : 'AND bot = 0'}`, db = env.DB;
+  // visits from server farms are automated even when they claim to be a phone
+  const DC = '(' + ['tencent','alibaba','aliyun','huawei cloud','amazon','aws','google cloud','google llc','microsoft','digitalocean','ovh','hetzner','linode','akamai','vultr','constant company','oracle','contabo','scaleway','leaseweb','m247','datacamp','hosting','datacenter','data center','colocation','server','cloud','vps','anthropic','openai','bytedance','baidu']
+    .map((k) => `lower(coalesce(net,'')) LIKE '%${k}%'`).join(' OR ') + ')';
+  const W = `ts >= ?1 ${bots ? '' : `AND bot = 0 AND NOT ${DC}`}`, db = env.DB;
   const all = async (sql, ...b) => { try { return (await db.prepare(sql).bind(since, ...b).all()).results; } catch (e) { if (/no such table/i.test(e.message)) return []; throw e; } };
   const place = `COALESCE(city, '') AS city, COALESCE(region, '') AS region, COALESCE(country, '') AS country`;
   const [totals, byDay, byPath, byPlace, byRef, byNet, byDevice, recent] = await Promise.all([
@@ -22,7 +25,7 @@ export async function onRequestGet({ request, env }) {
     all(`SELECT COALESCE(ref, 'Direct / none') AS ref, COUNT(*) AS views FROM hits WHERE ${W} GROUP BY ref ORDER BY views DESC LIMIT 30`),
     all(`SELECT COALESCE(net, 'Unknown') AS net, COUNT(*) AS views, COUNT(DISTINCT vid) AS visitors FROM hits WHERE ${W} GROUP BY net ORDER BY views DESC LIMIT 30`),
     all(`SELECT device, COUNT(*) AS views FROM hits WHERE ${W} GROUP BY device ORDER BY views DESC`),
-    all(`SELECT ts, path, ${place}, postal, net, ref, device, browser, os, vid, bot FROM hits WHERE ${W} ORDER BY ts DESC LIMIT 300`),
+    all(`SELECT ts, path, ${place}, postal, net, ref, device, browser, os, vid, CASE WHEN bot = 1 OR ${DC} THEN 1 ELSE 0 END AS bot FROM hits WHERE ${W} ORDER BY ts DESC LIMIT 300`),
   ]);
   return json({ days, totals: totals[0] || { views: 0, visitors: 0, places: 0 }, byDay, byPath, byPlace, byRef, byNet, byDevice, recent });
 }
