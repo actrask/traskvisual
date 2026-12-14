@@ -33,7 +33,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-
 .card{padding:14px;min-width:0}
 .card.wide{grid-column:1/-1}
 h2{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--brand)}
-#map{height:380px;border-radius:8px;background:var(--bg);z-index:0}
+#legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:0 0 10px}#legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;border:1.5px solid #fff;box-shadow:0 0 0 1px var(--line)}.note{color:var(--mute);font-size:12px;margin:8px 0 0}
+#map{height:440px;border-radius:8px;background:var(--bg);z-index:0}
 #chart{width:100%;height:170px;display:block}
 #chart rect.b{fill:var(--bar)}
 #chart rect.hit{fill:transparent}
@@ -76,7 +77,7 @@ td small{color:var(--mute)}
       <div class="kpi"><b id="k-top">–</b><span>Top page</span></div>
     </div>
     <div class="grid">
-      <div class="card wide"><h2>Where visitors are</h2><div id="map"></div></div>
+      <div class="card wide"><h2>Where visitors are</h2><div id="legend"></div><div id="map"></div><p class="note">Every hit is on the map, bots included. The tables and totals leave bots out unless you check the box. Tap a dot for details.</p></div>
       <div class="card wide"><h2>Views per day</h2><svg id="chart" role="img" aria-label="Views per day"></svg></div>
       <div class="card"><h2>Places</h2><div class="scroll" id="t-places"></div></div>
       <div class="card"><h2>Pages</h2><div class="scroll" id="t-pages"></div></div>
@@ -132,8 +133,15 @@ function drawMap(places) {
     layer = L.layerGroup().addTo(map); }
   layer.clearLayers();
   const pts = places.filter((p) => p.lat != null && p.lon != null), max = Math.max(1, ...pts.map((p) => p.views));
-  pts.forEach((p) => L.circleMarker([p.lat, p.lon], { radius: 6 + 16 * Math.sqrt(p.views / max), color: '#fff', weight: 2, fillColor: '#FB790E', fillOpacity: .85 })
-    .bindPopup(`<b>${esc(placeName(p))}</b><br>${nf.format(p.views)} views · ${nf.format(p.visitors)} visitors<br>Last: ${esc(ago(p.last))}`).addTo(layer));
+  const C = { person: '#2a78d6', unsure: '#e0a100', bot: '#d64545' }, T = { person: 'Likely a person', unsure: 'Unsure', bot: 'Likely a bot' }, order = { bot: 0, unsure: 1, person: 2 };
+  const off = { person: [0, 0], unsure: [9, -7], bot: [-9, -7] }, multi = {};
+  pts.forEach((p) => { const k = p.city + '|' + p.region + '|' + p.country; (multi[k] ||= []).push(p); });
+  [...pts].sort((a, b) => order[a.cls] - order[b.cls] || b.views - a.views).forEach((p) => {
+    const m = L.circleMarker([p.lat, p.lon], { radius: 5 + 13 * Math.sqrt(p.views / max), color: '#fff', weight: 2, fillColor: C[p.cls], fillOpacity: .88 });
+    if (multi[p.city + '|' + p.region + '|' + p.country].length > 1) { const o = off[p.cls]; m.on('add', () => { m._path && (m._path.style.transform = `translate(${o[0]}px,${o[1]}px)`); }); }
+    m.bindPopup(`<b>${esc(placeName(p))}</b><br>${T[p.cls]} (${Math.round(p.pb * 100)}% bot)<br>${nf.format(p.views)} views · ${nf.format(p.visitors)} visitors<br>${esc(p.net || '')}<br>Last: ${esc(ago(p.last))}`).addTo(layer); });
+  const tot = (c) => nf.format(pts.filter((p) => p.cls === c).reduce((a, p) => a + p.views, 0));
+  $('legend').innerHTML = ['person', 'unsure', 'bot'].map((c) => `<span><i style="background:${C[c]}"></i>${T[c]} · ${tot(c)} views</span>`).join('');
   if (pts.length) map.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lon])).pad(0.3), { maxZoom: 9 });
   setTimeout(() => map.invalidateSize(), 50);
 }
@@ -149,7 +157,7 @@ async function load() {
   $('k-views').textContent = nf.format(d.totals.views); $('k-vis').textContent = nf.format(d.totals.visitors); $('k-places').textContent = nf.format(d.totals.places);
   $('k-top').textContent = d.byPath[0] ? pageName(d.byPath[0].path) : '–'; $('k-top').title = $('k-top').textContent;
   $('when').textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  chart(d.byDay); drawMap(d.byPlace);
+  chart(d.byDay); drawMap(d.byPoint || []);
   table('t-places', [{ h: 'Place', f: (x) => esc(placeName(x)), wrap: 1 }, { h: 'Views', n: 1, f: (x) => nf.format(x.views) }, { h: 'Visitors', n: 1, f: (x) => nf.format(x.visitors) }, { h: 'Last', n: 1, f: (x) => esc(ago(x.last)) }], d.byPlace);
   table('t-pages', [{ h: 'Page', f: (x) => esc(pageName(x.path)) + (pageName(x.path) !== x.path ? `<br><small>${esc(x.path)}</small>` : ''), wrap: 1 }, { h: 'Views', n: 1, f: (x) => nf.format(x.views) }, { h: 'Visitors', n: 1, f: (x) => nf.format(x.visitors) }], d.byPath);
   table('t-refs', [{ h: 'Source', f: (x) => esc(x.ref), wrap: 1 }, { h: 'Views', n: 1, f: (x) => nf.format(x.views) }], d.byRef);
