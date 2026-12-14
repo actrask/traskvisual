@@ -12,7 +12,7 @@ export async function onRequestGet({ request, env }) {
   const days = Math.min(3650, Math.max(1, +q.get('days') || 30)), tzo = Math.max(-840, Math.min(840, +q.get('tzo') || 0));
   const bots = q.get('bots') === '1', since = Date.now() - days * 864e5;
   // visits from server farms are automated even when they claim to be a phone
-  const DC = '(' + ['tencent','alibaba','aliyun','huawei cloud','amazon','aws','google cloud','google llc','microsoft','digitalocean','ovh','hetzner','linode','akamai','vultr','constant company','oracle','contabo','scaleway','leaseweb','m247','datacamp','hosting','datacenter','data center','colocation','server','cloud','vps','anthropic','openai','bytedance','baidu']
+  const DC = '(' + ['tencent','alibaba','aliyun','huawei cloud','amazon','aws','google cloud','google llc','microsoft','digitalocean','ovh','hetzner','linode','akamai','vultr','constant company','oracle','contabo','scaleway','leaseweb','m247','datacamp','hosting','datacenter','data center','colocation','server','cloud','vps','anthropic','openai','driftnet','censys','shodan','cloudflare','internet measurement','research','scan','bytedance','baidu']
     .map((k) => `lower(coalesce(net,'')) LIKE '%${k}%'`).join(' OR ') + ')';
   const W = `ts >= ?1 ${bots ? '' : `AND bot = 0 AND NOT ${DC}`}`, db = env.DB;
   const all = async (sql, ...b) => { try { return (await db.prepare(sql).bind(since, ...b).all()).results; } catch (e) { if (/no such table/i.test(e.message)) return []; throw e; } };
