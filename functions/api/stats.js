@@ -17,7 +17,22 @@ export async function onRequestGet({ request, env }) {
   const db = env.DB;
   try { await db.prepare('ALTER TABLE hits ADD COLUMN pb REAL').run(); } catch {}   // bot probability; already there after the first run
   // 0 = a person, 1 = a bot. Imported history carries its own score; live hits are scored from the browser string and the network.
-  const P = `(CASE WHEN pb IS NOT NULL THEN pb WHEN bot = 1 THEN 0.97 WHEN ${DC} THEN 0.9 ELSE 0.15 END)`;
+  const like = (words) => '(' + words.map((k) => `lower(coalesce(net,'')) LIKE '%${k}%'`).join(' OR ') + ')';
+  // home, office and cellular providers: the only networks that count as "a person" on their own
+  const RES = like(['comcast','charter','spectrum','at&t','verizon','t-mobile','cox ','frontier','centurylink','lumen','telekom','vodafone','orange','telefonica','british telecom','sky uk','virgin media','rogers','bell canada','telus','shaw','optimum','altice','mediacom','windstream','sprint','cellco','sbc','time warner','road runner','mobile','wireless','telecom','broadband','cable','fiber','fibre','communications','starlink','suddenlink','grande','astound','rcn','consolidated','cellular','university','school','college']);
+  const RELAY = like(['cloudflare','akamai','fastly','apple','icloud']);   // Apple Private Relay exits through these
+  const P = `(CASE
+    WHEN pb IS NOT NULL AND pb >= 0.2 THEN pb
+    WHEN pb IS NOT NULL AND os = 'Linux' THEN 0.5
+    WHEN pb IS NOT NULL AND ${RES} THEN pb
+    WHEN pb IS NOT NULL AND ${DC} THEN 0.8
+    WHEN pb IS NOT NULL THEN 0.45
+    WHEN bot = 1 THEN 0.97
+    WHEN ${RELAY} AND os IN ('iOS','macOS') AND browser = 'Safari' THEN 0.25
+    WHEN ${DC} THEN 0.9
+    WHEN os = 'Linux' THEN 0.5
+    WHEN ${RES} THEN 0.15
+    ELSE 0.45 END)`;
   const W = `ts >= ?1 ${bots ? '' : `AND ${P} < 0.7`}`;
   const all = async (sql, ...b) => { try { return (await db.prepare(sql).bind(since, ...b).all()).results; } catch (e) { if (/no such table/i.test(e.message)) return []; throw e; } };
   const place = `COALESCE(city, '') AS city, COALESCE(region, '') AS region, COALESCE(country, '') AS country`;
