@@ -57,7 +57,7 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
 #note.on{display:block}
 #note b{display:block;margin-bottom:6px;color:#101114;font:800 12px/1.2 Archivo,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase}
 </style>
-<style id="ndcss">.nd{display:inline-block;height:.74em;width:.56em;vertical-align:-.015em;margin-right:.05em;fill:none;stroke:currentColor;stroke-width:9;overflow:visible}</style></head>
+<style id="ndcss">.nd{display:inline-block;height:.76em;width:.57em;vertical-align:-.02em;margin-right:.06em;fill:none;stroke:currentColor;stroke-width:5.5;stroke-linecap:round;overflow:visible}</style></head>
 <body>
 <div id="stage" role="group" aria-label="Magazine pages. Tap or press the right arrow for the next page.">
 <section class="sheet" id="p0" data-w="825" data-name="Cover" aria-label="Cover"><div class="pg" style="background:#d8c9ae"><img src="images/cabin.jpg" alt="The inside of a pod: a lounge seat, a blanket, shoes kicked off" style="position:absolute;left:0px;top:-70px;width:825px;height:1238px;object-fit:cover;object-position:50% 50%;"><div style="position:absolute;left:0;right:0;bottom:0;height:300px;background:linear-gradient(0deg,rgba(30,22,12,.6),rgba(30,22,12,0))"></div><div style="position:absolute;left:38px;top:40px;font-family:Fraunces,Georgia,serif;font-weight:500;font-size:158px;line-height:1;letter-spacing:-5px;color:#2b2318">Passenger</div><div style="position:absolute;left:46px;top:246px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:13px;font-weight:800;letter-spacing:2.6px;color:#2b2318">VOL. 112 &nbsp;&middot;&nbsp; ASLEEP</div><p style="position:absolute;left:46px;bottom:44px;width:300px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:13px;line-height:17px;font-weight:700;letter-spacing:.4px;color:#fff">590 miles across Michigan with our eyes closed.</p></div></section>
@@ -117,7 +117,7 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
 <div id="hint">Tap or swipe to turn pages.<br>Tap the left edge or swipe right to go back.</div>
 <div id="bar">
 <button id="prev" type="button" aria-label="Previous page">Back</button>
-<span style="display:inline-flex;align-items:baseline"><span id="count" aria-live="polite">1 / 1</span><span id="ver">v14 &middot; Dec 15</span></span>
+<span style="display:inline-flex;align-items:baseline"><span id="count" aria-live="polite">1 / 1</span><span id="ver">v15 &middot; Dec 15</span></span>
 <button id="full" type="button" aria-label="Toggle full screen">Full screen</button>
 </div>
 </div>
@@ -207,5 +207,5 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
   setTimeout(function(){hint.classList.add('fade');},3000);   // the hint fades by itself after 3 seconds
 })();
 </script>
-<script id="ndjs">(function(){function f(){document.querySelectorAll("svg.nd").forEach(function(e){var w=parseInt(getComputedStyle(e).fontWeight)||400,k=Math.max(6,Math.min(15,9+(w-400)*0.0125));e.style.strokeWidth=k})}if(document.readyState!="loading")f();else document.addEventListener("DOMContentLoaded",f);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f)})()</script></body>
+<script id="ndjs">(function(){function f(){document.querySelectorAll("svg.nd").forEach(function(e){var h=e.getBoundingClientRect().height||10;e.style.strokeWidth=Math.max(5.5,Math.min(11,72/h))})}if(document.readyState!="loading")f();else document.addEventListener("DOMContentLoaded",f);addEventListener("resize",f);addEventListener("load",f);setTimeout(f,1200);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f)})()</script></body>
 </html>

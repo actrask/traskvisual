@@ -61,7 +61,7 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
 #note.on{display:block}
 #note b{display:block;margin-bottom:6px;color:#101114;font:800 12px/1.2 Archivo,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase}
 </style>
-<style id="ndcss">.nd{display:inline-block;height:.74em;width:.56em;vertical-align:-.015em;margin-right:.05em;fill:none;stroke:currentColor;stroke-width:9;overflow:visible}</style></head>
+<style id="ndcss">.nd{display:inline-block;height:.76em;width:.57em;vertical-align:-.02em;margin-right:.06em;fill:none;stroke:currentColor;stroke-width:5.5;stroke-linecap:round;overflow:visible}</style></head>
 <body>
 <div id="stage" role="group" aria-label="Magazine pages. Tap or press the right arrow for the next page.">
 <section class="sheet" id="p0" data-w="825" data-name="Cover" aria-label="Cover"><div class="pg  " style="background:#fff"><div style="position:absolute;left:0;top:0;width:825px;height:292px;background:#fff"></div><div style="position:absolute;left:44px;top:22px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:2.4px">VOL. 113 &nbsp;&middot;&nbsp; JULY 2177</div><div style="position:absolute;left:36px;top:34px;font-family:Fraunces,Georgia,serif;font-weight:500;font-size:164px;line-height:1;letter-spacing:-5px;color:#141414">Passenger</div><div style="position:absolute;left:46px;top:228px;font-family:'Bodoni Moda','Didot',Georgia,serif;font-weight:900;font-size:19px;line-height:20px;letter-spacing:.3px">The<br>Away<br>Issue</div><img src="images/cover.jpg" alt="A sleeping hand hangs off a pod bed; through the window, a turquoise lake" style="position:absolute;left:0px;top:292px;width:825px;height:808px;object-fit:cover;object-position:50% 62%;"></div></section>
@@ -174,7 +174,7 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
 <div id="hint">Tap or swipe to turn pages.<br>Tap the left edge or swipe right to go back.</div>
 <div id="bar">
 <button id="prev" type="button" aria-label="Previous page">Back</button>
-<span style="display:inline-flex;align-items:baseline"><span id="count" aria-live="polite">1 / 1</span><span id="ver">v4 &middot; Dec 15</span></span>
+<span style="display:inline-flex;align-items:baseline"><span id="count" aria-live="polite">1 / 1</span><span id="ver">v5 &middot; Dec 15</span></span>
 <button id="full" type="button" aria-label="Toggle full screen">Full screen</button>
 </div>
 </div>
@@ -264,5 +264,5 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
   setTimeout(function(){hint.classList.add('fade');},3000);   // the hint fades by itself after 3 seconds
 })();
 </script>
-<script id="ndjs">(function(){function f(){document.querySelectorAll("svg.nd").forEach(function(e){var w=parseInt(getComputedStyle(e).fontWeight)||400,k=Math.max(6,Math.min(15,9+(w-400)*0.0125));e.style.strokeWidth=k})}if(document.readyState!="loading")f();else document.addEventListener("DOMContentLoaded",f);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f)})()</script></body>
+<script id="ndjs">(function(){function f(){document.querySelectorAll("svg.nd").forEach(function(e){var h=e.getBoundingClientRect().height||10;e.style.strokeWidth=Math.max(5.5,Math.min(11,72/h))})}if(document.readyState!="loading")f();else document.addEventListener("DOMContentLoaded",f);addEventListener("resize",f);addEventListener("load",f);setTimeout(f,1200);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f)})()</script></body>
 </html>
