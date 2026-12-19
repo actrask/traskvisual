@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Flop Hop</title>
-<meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides, walls you climb by holding grab, bars you grab to ride over spike beds, saw bars, spiked hammers, rolling boulders and exploding barrels. The bunny has sixteen breakable joints; limbs dislocate, tear off and can be stitched back on. An Edginess setting chooses between a PG plush-toy mode, where stuffing flies instead of blood, and two cartoon-gore modes. Big moments trigger a slow-motion instant replay. Touch or keyboard; similar to Happy Wheels.">
+<meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides, walls you climb by holding grab, bars you grab to ride over spike beds, saw bars, swinging hammers, rolling boulders and exploding barrels. A family mode has no gore at all: hazards bonk the bunny dizzy with a few stars and spike beds send it back to the last flag. Two optional cartoon-gore modes let limbs dislocate, tear off and be stitched back on. Big moments trigger a slow-motion instant replay. Touch or keyboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Bangers&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -86,6 +86,7 @@ body.edgy #vcr{display:block}
 body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body:has(#rp[style*="block"]) #btns, body:has(#rp[style*="block"]) #pad, body:has(#rp[style*="block"]) #keys{visibility:hidden}
 #fps{position:fixed;right:12px;top:max(60px,calc(env(safe-area-inset-top) + 52px));z-index:6;border:0;background:var(--panel);border-radius:999px;padding:3px 10px;font:600 13px/1.3 'Baloo 2',system-ui,sans-serif;color:var(--mint);min-width:64px;text-align:center;white-space:nowrap}
 #fps.off{opacity:0}
+body.pg #dollBox{display:none}
 #dollBox{position:fixed;right:12px;top:max(90px,calc(env(safe-area-inset-top) + 82px));z-index:5;pointer-events:none;text-align:center;background:var(--panel);border-radius:14px;padding:6px 8px 4px}
 #doll{width:58px;height:89px;display:block;margin:0 auto}
 #doll .ok{fill:#f59ac4;stroke:#7a2c55;stroke-width:1.5}
@@ -127,7 +128,7 @@ body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1457">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1457</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1500">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1500</span></div>
 </aside>
 
 <script>
@@ -164,7 +165,7 @@ const $ = id => document.getElementById(id);
 // ---------- tunables ----------
 const DEF = {edge:1, limbK:55, limbD:3.2, earK:34, upright:120, hover:1, speed:5.5, jump:7.5, gravity:16};
 const SPEC = [
-  ['edge','Edginess (0 PG plush toy · 1 gross · 2 disgusting)',0,2,1],
+  ['edge','Edginess (0 family · 1 gross · 2 disgusting)',0,2,1],
   ['limbK','Limb stiffness',0,150,1],
   ['limbD','Limb damping',0,10,0.1],
   ['earK','Ear stiffness',0,60,1],
@@ -185,15 +186,15 @@ $('sliders').innerHTML = SPEC.map(([k,l,a,b,s])=>
 const syncSliders = ()=>SPEC.forEach(([k])=>{ $('t_'+k).value=P[k]; $('v_'+k).textContent=(+P[k]).toFixed(k==='limbD'||k==='hover'?2:1).replace(/\.0+$/,''); });
 syncSliders();
 SPEC.forEach(([k])=>$('t_'+k).addEventListener('input',e=>{P[k]=+e.target.value; syncSliders(); saveP(); applyGravity(); edgy();}));
-// PG mode: the bunny is a plush toy. Same game, but stuffing comes out instead of blood, and there are no bones or eyeballs.
+// PG (family) mode: nothing comes off and nothing comes out. Hazards bonk the bunny dizzy for a moment; big spike beds send it back to the last flag.
 const PGLOCK = location.hash==='#pg';
 if(PGLOCK){ P.edge=0; for(const id of ['t_edge']){ const el=$(id); el.style.display='none'; el.previousElementSibling.style.display='none'; } }
 const pg = ()=>PGLOCK || P.edge<=0;
 const failWord = ()=>pg()?'Retries ':'Deaths ';
-const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
+const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261219-1457'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261219-1500'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -557,13 +558,14 @@ function pdJoint(j,k,d,boost=1){
   j.parent.body.applyTorqueImpulse(tq.negate(),true);
 }
 
-let crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
+let dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
 const grabT={armL:null,armR:null};
 function releaseGrabs(){ for(const n in grabs) if(grabs[n]){ world.removeImpulseJoint(grabs[n],true); grabs[n]=null; grabT[n]=null; } }
 const solidGrab = ()=>['armL','armR'].some(n=>grabs[n]&&grabT[n]&&!grabT[n].isDynamic());
 function control(){
   const legs = legsLeft();
-  const flop = inp.flop || dead;
+  dizzy-=DT;
+  const flop = inp.flop || dead || dizzy>0;
   const jp = inp.jump && !prevJump; prevJump = inp.jump;
   grabCD-=DT; jumpCD-=DT;
   const tp=V(T.body.translation()), tv=V(T.body.linvel()), tq=Q(T.body.rotation());
@@ -802,9 +804,9 @@ function emit(x,y,z,vx,vy,vz,size,life,kind,color){
   aBlood.setX(i,kind===0?1:0); aBlood.needsUpdate=true;
 }
 function blood(pos,n,speed,dir){
-  if(pg()){ // stuffing: light tufts that drift and bounce, and leave no mark
-    for(let k=0;k<Math.ceil(n*0.5);k++){ const d=new THREE.Vector3(rnd(-1,1),rnd(0,1),rnd(-1,1)).normalize().multiplyScalar(speed*rnd(0.2,0.7)); if(dir) d.addScaledVector(dir,speed*0.5);
-      emit(pos.x,pos.y,pos.z,d.x,d.y+1.2,d.z,rnd(0.035,0.075),rnd(0.9,1.8),1,pick([0xffffff,0xfff6ee,0xffe9f2,0xf7f0ff])); }
+  if(pg()){ // family mode: a few stars
+    for(let k=0;k<Math.min(8,Math.ceil(n*0.3));k++){ const d=new THREE.Vector3(rnd(-1,1),rnd(0.3,1),rnd(-1,1)).normalize().multiplyScalar(rnd(1.5,3.5));
+      emit(pos.x,pos.y,pos.z,d.x,d.y+1.5,d.z,rnd(0.04,0.07),rnd(0.6,1.1),1,pick([0xffe45c,0xfff3a6,0xffffff,0xffc93c])); }
     return; }
   n=Math.round(n*(P.edge>=2?1.8:1));
   for(let k=0;k<n;k++){
@@ -863,13 +865,9 @@ function popText(){} // small sound-effect words are off; see hype() for the big
 
 // --- dislocation, dismemberment, reattaching ---
 const gush=[];
-const fluffM=new THREE.MeshStandardMaterial({color:0xfffaf4,roughness:1}), WORN=new THREE.Color(0xd9c9d2);
 const meatM=new THREE.MeshStandardMaterial({color:0xb0102a,roughness:0.3}), boneM=new THREE.MeshStandardMaterial({color:0xfff6e0,roughness:0.5});
 function addStump(part,local,jr){
   const g=new THREE.Group(), d=local.clone().normalize(); g.scale.setScalar(/^(tip|foot|tail|ear|fore|shin)/.test(jr.child.name)?0.7:1);
-  if(pg()){ // a torn seam with stuffing poking out
-    for(let i=0;i<4;i++){ const f=new THREE.Mesh(new THREE.SphereGeometry(rnd(0.05,0.075),8,6),fluffM); f.position.copy(local).divideScalar(g.scale.x).addScaledVector(d,0.03+i*0.012).add(new THREE.Vector3(rnd(-.04,.04),rnd(-.04,.04),rnd(-.04,.04))); g.add(f); }
-    g.userData.born=stepN; part.mesh.add(g); part.stumps.push(g); jr.stumps.push({part,g}); return; }
   const meat=new THREE.Mesh(new THREE.SphereGeometry(0.09,10,8),meatM); meat.position.copy(local).divideScalar(g.scale.x); g.add(meat);
   const bone=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,0.16,6),boneM);
   bone.position.copy(local).divideScalar(g.scale.x).addScaledVector(d,0.07); bone.quaternion.setFromUnitVectors(Y,d); g.add(bone);
@@ -882,7 +880,9 @@ function clearGrabOn(body){
 }
 const socket = jr => V(jr.parent.body.translation()).add(jr.la.clone().applyQuaternion(Q(jr.parent.body.rotation())));
 function chain(part){ const out=[part]; for(let i=0;i<out.length;i++) for(const j of B.joints) if(j.parent===out[i] && !j.broken) out.push(j.child); return out; }
-function loosen(jr){
+let bonkCD=0, pgRespawn=false;
+function bonk(pos,big){ if(bonkCD>0) return; bonkCD=0.8; dizzy=big?1.6:1.1; blood(pos,20,3); tone(.18,520,180,.4,'triangle'); noise(.08,700,300,.3); shake=Math.max(shake,big?0.4:0.2); chaos(big?2.5:1.6); }
+function loosen(jr){ if(pg()) return;
   if(jr.loose||jr.broken) return; jr.loose=true; dollDirty=true;
   const at=socket(jr);
   blood(at,14,2.5);
@@ -890,6 +890,7 @@ function loosen(jr){
   popText(at,pick(['CRACK!','KRIK!','DISLOCATED!','SPROING!'])); sfx.snap(); shake=Math.max(shake,0.15);
 }
 function detach(part){
+  if(pg()) return false;
   const jr=jointOf(part); if(!jr||jr.broken) return false;
   { const gk=/^(arm|fore)/.test(part.name)?'arm'+part.name.slice(-1):null; if(gk&&grabs[gk]){ world.removeImpulseJoint(grabs[gk],true); grabs[gk]=null; } }
   world.removeImpulseJoint(jr.joint,true); jr.broken=true; jr.loose=false; jr.tDet=0; dollDirty=true; limbsLost++;
@@ -946,6 +947,7 @@ function popEye(){
   blood(pos,14,2.5,fwd); popText(pos,pick(['BLOINK!','POIT!','SPROING!'])); sfx.pop();
 }
 function gib(){
+  if(pg()){ bonk(V(B.parts.head.body.translation()),true); return; }
   for(const j of B.joints) if(!j.broken) detach(j.child);
   blood(V(T.body.translation()),70,7);
   chaos(5); shake=1; die('gib');
@@ -1033,7 +1035,7 @@ function record(){
   for(let i=0;i<B.list.length;i++) f.g[i]=B.list[i].grate;
   for(let i=0;i<PN;i++){ const o=i*4; if(plife[i]>0){ f.p[o]=px[i]; f.p[o+1]=py[i]; f.p[o+2]=pz[i]; f.p[o+3]=psz[i]; } else f.p[o+3]=0; }
 }
-const BIGPG=['BOINK!','WHOOPS!','OOF!','KABLOOEY!','UH OH!','STUFFING EVERYWHERE!'];
+const BIGPG=['BOINK!','WHOOPS!','OOF!','KABLOOEY!','UH OH!','BONK!'];
 const BIG=['KABLOOEY!','CARNAGE!','OH NO!','SPLORCH!','YIKES!','BUNNY DOWN!'];
 const chaosLog=[]; let replayCD=0, pending=null, replay=null;
 function hype(word){ const el=document.createElement('span'); el.className='pop'; el.textContent=word;
@@ -1094,11 +1096,18 @@ addEventListener('pointerdown',skipReplay,true); addEventListener('keydown',skip
 // --- spikes work like a cheese grater: anything low over them is ground down, faster the faster it is dragged ---
 let grindSnd=0;
 function applyGrate(p,g){ p.mesh.scale.set(p.scale0[0]*(1-0.3*g),p.scale0[1]*(1-0.55*g),p.scale0[2]*(1-0.3*g));
-  if(pg()) p.mesh.material.color.copy(p.base).lerp(WORN,Math.min(0.7,g));
+  if(pg()) p.mesh.material.color.copy(p.base);
   else p.mesh.material.color.copy(p.base).lerp(BLOODC,g>0?Math.min(0.9,0.3+g):Math.min(0.85,p.dmg)); }
 function spikeCheck(){
   if(grace>0) return;
-  grindSnd-=DT; const plush=pg();
+  if(pg()){ // family mode: small spike patches bounce you, the big beds send you back to the last flag
+    const t=T.body.translation(), low=t.y-gy(t.x)<1.25;
+    if(low && !dead && !pgRespawn) for(const z of spikeZones) if(t.x>z.x0 && t.x<z.x1 && t.z>z.z0-0.3 && t.z<z.z1+0.3){
+      if(z.x1-z.x0>3){ blood(V(t),30,3); tone(.25,500,160,.4,'triangle'); pgRespawn=true; }
+      else if(bonkCD<=0){ launch(6.5); bonk(V(B.parts.head.body.translation()),false); }
+      break; }
+    return; }
+  grindSnd-=DT; const plush=false;
   for(const p of B.list){
     if(p.grate>=1) continue;
     const t=p.body.translation(); let over=false;
@@ -1159,6 +1168,7 @@ function handleEvents(){
     hitPart(p,dv); }
 }
 function hitPart(p,dv){
+  if(pg()){ maxImp[p.name]=Math.max(maxImp[p.name]||0,dv); if(grace<=0 && dv>7) bonk(V(B.parts.head.body.translation()),dv>12); return; }
   const key=keyOf(p.name);
   maxImp[p.name]=Math.max(maxImp[p.name]||0,dv);
   if(grace>0) return;
@@ -1198,10 +1208,11 @@ function repairBunny(){
   }
   for(const p of B.list){ p.stumps.forEach(s=>p.mesh.remove(s)); p.stumps.length=0; p.dmg=0; p.grate=0; p.mesh.scale.set(...(p.scale0||(p.scale0=[1,1,1]))); p.mesh.material.color.copy(p.base); }
   for(const e of B.eyes){ e.popped=false; e.e.visible=e.h.visible=true; }
-  gush.length=0; chaosLog.length=0; dead=false; deadT=0; helplessT=0; grace=0.8; dollDirty=true;
+  gush.length=0; chaosLog.length=0; dizzy=0; dead=false; deadT=0; helplessT=0; grace=0.8; dollDirty=true;
 }
 function updateGore(dt){
-  grace=Math.max(0,grace-dt); replayCD-=dt;
+  grace=Math.max(0,grace-dt); replayCD-=dt; bonkCD-=dt;
+  if(pgRespawn){ pgRespawn=false; respawn(false); }
   updateParticles(dt);
   tryReattach(dt);
   updateDoll();
@@ -1295,7 +1306,7 @@ function frame(now){
 }
 function showWin(){
   const last=level===levels.length-1;
-  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')}<br>${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br><button id="again">${last?'Back to level 1':'Next level'}</button>`;
+  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')}<br>${pg()?'':`${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br>`}<button id="again">${last?'Back to level 1':'Next level'}</button>`;
   $('msg').style.display='grid';
   $('again').onclick=()=>{ $('msg').style.display='none'; setLevel((level+1)%levels.length); };
 }
