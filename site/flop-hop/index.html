@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Flop Hop</title>
-<meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides you steer down, walls you climb by holding grab, bars you grab to ride over spike beds that grind you down like a cheese grater, saw bars, spiked hammers, rolling boulders and exploding barrels. The bunny has sixteen breakable joints (elbows, knees, ankles, ears, tail): hits dislocate them, more hits tear limbs off, and you can crawl back and stitch them on. Big moments trigger a slow-motion instant replay. Touch or keyboard; similar to Happy Wheels.">
+<meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides, walls you climb by holding grab, bars you grab to ride over spike beds, saw bars, swinging hammers, rolling boulders and exploding barrels. A family mode has no gore at all: hazards bonk the bunny dizzy with a few stars and spike beds send it back to the last flag. Two optional cartoon-gore modes let limbs dislocate, tear off and be stitched back on. Big moments trigger a slow-motion instant replay. Touch or keyboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Bangers&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -21,6 +21,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <style>
 #hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:8px;pointer-events:none;z-index:5}
 @media (max-width:520px){#hud h1{display:none}}
+#hud h1 small{font-size:.62em;font-weight:600;color:var(--mint);text-shadow:none;white-space:nowrap}
 #hud h1{margin:0;font-size:clamp(20px,6vw,26px);white-space:nowrap;line-height:1;font-weight:800;color:var(--pink);text-shadow:0 2px 0 #7a2c55}
 .chip{white-space:nowrap;background:var(--panel);border-radius:999px;padding:4px 12px;font-size:15px;font-weight:600}
 #hud .sp{flex:1}
@@ -31,7 +32,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 #msg button{pointer-events:auto;margin-top:12px;border:0;border-radius:999px;background:var(--pink);color:#3a0f26;font-weight:800;padding:10px 22px;font-size:17px}
 </style>
 <div id="hud">
-  <h1>Flop Hop</h1>
+  <h1>Flop Hop <small id="modeT"></small></h1>
   <span class="chip" id="lvl">Level 1</span>
   <span class="chip" id="time">0.0s</span>
   <span class="chip" id="fails">Deaths 0</span>
@@ -68,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <style>
 #vhs{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55));}
 body.edgy #vhs{display:block}
-#vcr{position:fixed;left:14px;top:max(62px,calc(env(safe-area-inset-top) + 54px));font:22px/1 'VT323',monospace;color:#e8f6ff;text-shadow:2px 0 #ff2a6d,-2px 0 #05d9e8;z-index:9;pointer-events:none;display:none}
+#vcr{position:fixed;left:14px;top:max(110px,calc(env(safe-area-inset-top) + 102px));font:22px/1 'VT323',monospace;color:#e8f6ff;text-shadow:2px 0 #ff2a6d,-2px 0 #05d9e8;z-index:9;pointer-events:none;display:none}
 body.edgy #vcr{display:block}
 @keyframes flick{50%{opacity:.85}}
 #pops{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
@@ -83,9 +84,12 @@ body.edgy #vcr{display:block}
 #rpW{position:absolute;left:50%;bottom:9%;transform:translateX(-50%) rotate(-4deg);font:clamp(40px,12vw,84px)/1 'Bangers',Impact,sans-serif;color:#fff35c;-webkit-text-stroke:2px #1a0610;text-shadow:5px 5px 0 #1a0610;white-space:nowrap}
 #rp i{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);font:20px/1 'VT323',monospace;font-style:normal;color:#fff;opacity:.8}
 @keyframes blink{50%{opacity:.35}}
-body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body:has(#rp[style*="block"]) #btns, body:has(#rp[style*="block"]) #pad, body:has(#rp[style*="block"]) #keys{visibility:hidden}
+body:has(#rp[style*="block"]) #modeB, body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body:has(#rp[style*="block"]) #btns, body:has(#rp[style*="block"]) #pad, body:has(#rp[style*="block"]) #keys{visibility:hidden}
+#modeB{position:fixed;left:12px;top:max(60px,calc(env(safe-area-inset-top) + 52px));z-index:10;border:2px solid var(--mint);background:var(--panel);border-radius:999px;padding:7px 14px;min-height:40px;font:800 15px/1 'Baloo 2',system-ui,sans-serif;color:var(--mint);white-space:nowrap}
+body.pg #modeB{background:var(--mint);color:#0d3a31}
 #fps{position:fixed;right:12px;top:max(60px,calc(env(safe-area-inset-top) + 52px));z-index:6;border:0;background:var(--panel);border-radius:999px;padding:3px 10px;font:600 13px/1.3 'Baloo 2',system-ui,sans-serif;color:var(--mint);min-width:64px;text-align:center;white-space:nowrap}
 #fps.off{opacity:0}
+body.pg #dollBox{display:none}
 #dollBox{position:fixed;right:12px;top:max(90px,calc(env(safe-area-inset-top) + 82px));z-index:5;pointer-events:none;text-align:center;background:var(--panel);border-radius:14px;padding:6px 8px 4px}
 #doll{width:58px;height:89px;display:block;margin:0 auto}
 #doll .ok{fill:#f59ac4;stroke:#7a2c55;stroke-width:1.5}
@@ -94,6 +98,7 @@ body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body
 #lost{font-size:12px;font-weight:600;white-space:nowrap}
 </style>
 <div id="rp"><span id="rpT">◀◀ INSTANT REPLAY</span><b id="rpW"></b><i>tap to skip</i></div>
+<button id="modeB" aria-label="Switch between the regular and family versions">PG: off</button>
 <button id="fps" aria-label="Frame rate, tap to hide or show">-- fps</button>
 <div id="dollBox" aria-label="Body status"><svg id="doll" viewBox="0 0 60 92">
 <ellipse id="d_tipL" class="ok" cx="22" cy="6" rx="3.4" ry="5.5"/><ellipse id="d_earL" class="ok" cx="23" cy="15" rx="3.8" ry="5"/>
@@ -127,7 +132,7 @@ body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1439">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1439</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1510">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1510</span></div>
 </aside>
 
 <script>
@@ -164,7 +169,7 @@ const $ = id => document.getElementById(id);
 // ---------- tunables ----------
 const DEF = {edge:1, limbK:55, limbD:3.2, earK:34, upright:120, hover:1, speed:5.5, jump:7.5, gravity:16};
 const SPEC = [
-  ['edge','Edginess (0 clean · 1 gross · 2 disgusting)',0,2,1],
+  ['edge','Edginess (0 family · 1 gross · 2 disgusting)',0,2,1],
   ['limbK','Limb stiffness',0,150,1],
   ['limbD','Limb damping',0,10,0.1],
   ['earK','Ear stiffness',0,60,1],
@@ -185,10 +190,20 @@ $('sliders').innerHTML = SPEC.map(([k,l,a,b,s])=>
 const syncSliders = ()=>SPEC.forEach(([k])=>{ $('t_'+k).value=P[k]; $('v_'+k).textContent=(+P[k]).toFixed(k==='limbD'||k==='hover'?2:1).replace(/\.0+$/,''); });
 syncSliders();
 SPEC.forEach(([k])=>$('t_'+k).addEventListener('input',e=>{P[k]=+e.target.value; syncSliders(); saveP(); applyGravity(); edgy();}));
-const edgy=()=>document.body.classList.toggle('edgy',P.edge>0); edgy();
+// PG (family) mode: nothing comes off and nothing comes out. Hazards bonk the bunny dizzy for a moment; big spike beds send it back to the last flag.
+const sharp=[], soft=[]; // props shown only in the regular version / only in the family version
+const PGLOCK = location.hash==='#pg';
+if(PGLOCK){ P.edge=0; for(const id of ['t_edge']){ const el=$(id); el.style.display='none'; el.previousElementSibling.style.display='none'; } }
+const pg = ()=>PGLOCK || P.edge<=0;
+// one-tap switch between the regular and family versions; a #pg link stays locked to family and hides the switch
+if(PGLOCK) $('modeB').style.display='none';
+$('modeB').onclick=()=>{ if(pg()) P.edge=P.edgeLast||1; else { P.edgeLast=P.edge; P.edge=0; }
+  syncSliders(); saveP(); edgy(); try{ respawn(true); if(pg()){ for(let i=0;i<SN;i++) sMesh.setMatrixAt(i,zero); sMesh.instanceMatrix.needsUpdate=true; for(let i=0;i<PN;i++) plife[i]=Math.min(plife[i],0.01); } }catch(e){} }; // back to the last flag in one piece, so no half-shredded bunny carries over
+const failWord = ()=>pg()?'Retries ':'Deaths ';
+const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261219-1439'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261219-1510'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -250,7 +265,7 @@ const hazardBodies=new Set();
 let lx=-6, ly=0, lv=-1; const X0=lx;
 const to=(dx,dy,kind='g')=>{ segs.push({ax:lx,ay:ly,bx:lx+dx,by:ly+dy,kind,lv}); lx+=dx; ly+=dy; };
 const at=(fn,dx=0,...a)=>{ const x=lx+dx, l=lv; later.push(()=>fn(x,...a,l)); };
-const S=(dx,lines,dy=0)=>at(sign,dx,lines,dy);
+const S=(dx,lines,dy=0)=>at((x,ls,d)=>sign(x,ls,d),dx,lines,dy);
 const flat=l=>to(l,0), ramp=(l,dy)=>to(l,dy);
 const stairsUp=(n,run=0.6,rise=0.35)=>{ for(let i=0;i<n;i++){ to(0,rise); to(run,0); } };
 const stairsDown=(n,run=0.6,rise=0.35)=>{ for(let i=0;i<n;i++){ to(run,0); to(0,-rise); } };
@@ -265,7 +280,7 @@ const finish=()=>{ flat(9); at(goal,-2.5); };
 
 // Level 1: the tour
 begin(); flat(8); S(-2.2,['SLIDE!','STEER ↑ ↓']);
-slide(12,5); at(crateWall,1.6); flat(6); wall(); flat(7); at(saw,-3.4);
+slide(12,5); at(crateWall,1.6); flat(6); wall(); flat(7); at(saw,-2.5);
 stairsUp(10); at(hammer,1.6,0); flat(5); at(checkpoint,-3.2); S(-1,['STEER AROUND','THE SPIKES']);
 at(spikesAt,3.6,1.2,-W,0); at(spikesAt,12.2,1.2,0,W); slide(16,7); at(barrel,1.6,-1.9); at(barrel,1.6,1.9); at(checkpoint,2.6);
 flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(3); wall(); flat(3.5);
@@ -334,7 +349,7 @@ const slideCols = new Set();
   for(let x=X0+0.2;x<X1;x+=1.6) for(const z of [-W,W]){ LM.makeTranslation(x,gy(x)+0.38,z); posts.setMatrixAt(n++,LM); }
   posts.count=n; posts.castShadow=true; scene.add(posts);
 }
-function sign(x,lines,dy=0){
+function sign(x,lines,dy=0,alt=false){
   const cv=document.createElement('canvas'); cv.width=512; cv.height=224; const c=cv.getContext('2d');
   c.fillStyle='#16242d'; c.fillRect(0,0,512,224); c.strokeStyle='#ff2bd6'; c.lineWidth=12; c.strokeRect(6,6,500,212);
   c.fillStyle='#fff35c'; c.textAlign='center'; c.textBaseline='middle';
@@ -343,6 +358,8 @@ function sign(x,lines,dy=0){
   const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.14),new THREE.MeshBasicMaterial({map:tx}));
   m.position.set(x,gy(x)+2.7+dy,-W+0.05); scene.add(m);
+  if(alt) return m;
+  if(lines.join(' ').includes('SPIKES')){ sharp.push(m); soft.push(sign(x,lines.map(t=>t.replace('SPIKES','JELLY')),dy,true)); }
   for(const dx of [-1,1]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.2+dy,6),M.pole); p.position.set(x+dx,gy(x)+(2.2+dy)/2,-W+0.04); scene.add(p); }
 }
 function checkpoint(x,l){ checkpoints.push({x, lv:l, pos:new THREE.Vector3(x+1,gy(x+1)+1.2,0)});
@@ -371,22 +388,26 @@ function kin(x,y,z,mesh,colliders){
 function crateWall(x){ for(let r=0;r<2;r++) for(let k=0;k<6;k++) crateSpots.push([x, gy(x)+0.5+r*1.0, -2.5+k*1.0, 0.48]); }
 function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.push([x+dx*0.95, gy(x)+0.45, z*0.95, 0.43]); barrel(x,0); }
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
-// spinning saw bar
+const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
+// spinning bar: saw blades in the regular version, padded bumpers in the family version
 function saw(x){ const g=new THREE.Group();
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,1.2,20),M.side));
   const bar=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.35,0.35),M.bar); bar.position.y=0.55; g.add(bar);
   [-2.8,2.8].forEach(bx=>{ const sw=new THREE.Group(); sw.position.set(bx,0.55,0);
     sw.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.06,24),M.pole));
     for(let i=0;i<14;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,4),M.pole); const a=i/14*Math.PI*2; t.position.set(Math.cos(a)*0.62,0,Math.sin(a)*0.62); t.rotation.set(0,-a,-Math.PI/2); sw.add(t);}
-    saws.push(sw); g.add(sw); });
+    saws.push(sw); g.add(sw); sharp.push(sw);
+    const pad=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),padM); pad.position.set(bx,0.55,0); g.add(pad); soft.push(pad); });
   const b=kin(x,gy(x),0,g,[RAPIER.ColliderDesc.cylinder(0.6,0.35),RAPIER.ColliderDesc.cuboid(2.8,0.175,0.175).setTranslation(0,0.55,0)]);
   spinners.push({body:b,ph:spinners.length*1.1}); hazardBodies.add(b.handle); }
 // spiked hammer swinging across the track
 function hammer(x,ph){ const HY=gy(x)+5.3, g=new THREE.Group();
   const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4.6,10),M.pole); arm.position.y=-2.3; g.add(arm);
   const head=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,1.6,20),M.bar); head.rotation.z=Math.PI/2; head.position.y=-4.6; g.add(head);
+  const hs=new THREE.Group(); g.add(hs); sharp.push(hs);
   for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; for(const sx of [-0.45,0.45]){ const sp=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.45,6),M.pole);
-    sp.position.set(sx,-4.6+Math.sin(a)*0.72,Math.cos(a)*0.72); sp.rotation.x=a; g.add(sp);} }
+    sp.position.set(sx,-4.6+Math.sin(a)*0.72,Math.cos(a)*0.72); sp.rotation.x=a; hs.add(sp);} }
+  for(const sx of [-0.8,0.8]){ const cap=new THREE.Mesh(new THREE.SphereGeometry(0.56,16,12),padM); cap.scale.x=0.45; cap.position.set(sx,-4.6,0); g.add(cap); soft.push(cap); }
   const b=kin(x,HY,0,g,[RAPIER.ColliderDesc.cylinder(0.8,0.55).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)).setTranslation(0,-4.6,0)]);
   hammers.push({body:b,ph}); hazardBodies.add(b.handle);
   const post=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,3.6),M.side); post.position.set(x,HY,-1.6); scene.add(post);
@@ -398,7 +419,11 @@ function spikes(x0,x1,z0,z1){
   const nx=Math.max(2,Math.round((x1-x0)/0.24)), nz=Math.max(2,Math.round((z1-z0)/0.24));
   const cones=new THREE.InstancedMesh(new THREE.ConeGeometry(0.09,0.36,5),M.pole,nx*nz); let n=0; const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1);
   for(let i=0;i<nx;i++) for(let k=0;k<nz;k++){ const x=x0+(i+0.5)*(x1-x0)/nx; LM.compose(v.set(x,gy(x)+0.17,z0+(k+0.5)*(z1-z0)/nz),q,s1); cones.setMatrixAt(n++,LM); }
-  cones.castShadow=true; scene.add(cones);
+  cones.castShadow=true; scene.add(cones); sharp.push(cones);
+  { const jx=Math.max(1,Math.round((x1-x0)/0.5)), jz=Math.max(1,Math.round((z1-z0)/0.5)), s2=new THREE.Vector3();
+    const jelly=new THREE.InstancedMesh(new THREE.SphereGeometry(0.27,12,6,0,Math.PI*2,0,Math.PI/2),jellyM,jx*jz); let k2=0;
+    for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),q,s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
+    scene.add(jelly); soft.push(jelly); }
   const plate=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,0.04,z1-z0),M.side); plate.position.set(xm,gy(xm)+0.02,(z0+z1)/2); plate.quaternion.copy(q); scene.add(plate);
 }
 function spikesAt(x,len,z0,z1){ spikes(x,x+len,z0,z1); }
@@ -432,6 +457,7 @@ function boulderTick(t){
 }
 function clearBoulders(){ for(const b of boulders) removeBody(b.body,b.mesh); boulders.length=0; for(const Z of boulderZones){ Z.n=0; } }
 for(const f of later) f();
+edgy(); // show the right set of props for the current mode
 
 // ---------- bunny ----------
 const B = {parts:{}, list:[], joints:[], colliders:new Set(), eyes:[]};
@@ -552,13 +578,14 @@ function pdJoint(j,k,d,boost=1){
   j.parent.body.applyTorqueImpulse(tq.negate(),true);
 }
 
-let crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
+let dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
 const grabT={armL:null,armR:null};
 function releaseGrabs(){ for(const n in grabs) if(grabs[n]){ world.removeImpulseJoint(grabs[n],true); grabs[n]=null; grabT[n]=null; } }
 const solidGrab = ()=>['armL','armR'].some(n=>grabs[n]&&grabT[n]&&!grabT[n].isDynamic());
 function control(){
   const legs = legsLeft();
-  const flop = inp.flop || dead;
+  dizzy-=DT;
+  const flop = inp.flop || dead || dizzy>0;
   const jp = inp.jump && !prevJump; prevJump = inp.jump;
   grabCD-=DT; jumpCD-=DT;
   const tp=V(T.body.translation()), tv=V(T.body.linvel()), tq=Q(T.body.rotation());
@@ -714,7 +741,7 @@ function tone(dur,f0,f1,gain,type='sine'){ if(!ac||muted) return; const t=ac.cur
   const g=ac.createGain(); g.gain.setValueAtTime(gain,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur); }
 const sfx = {
-  splat(){ const n=performance.now(); if(n-lastSnd<70) return; lastSnd=n; noise(.35,2400,160,.7); tone(.25,170,45,.5); },
+  splat(){ const n=performance.now(); if(n-lastSnd<70) return; lastSnd=n; if(pg()){ noise(.12,900,300,.35); tone(.12,420,180,.25); return; } noise(.35,2400,160,.7); tone(.25,170,45,.5); },
   snap(){ noise(.07,3500,1500,.6,'highpass'); tone(.06,700,200,.25,'square'); },
   pop(){ tone(.16,1400,220,.45); },
   slurp(){ tone(.25,200,900,.35,'sawtooth'); noise(.2,600,2400,.3,'bandpass',3); },
@@ -797,7 +824,10 @@ function emit(x,y,z,vx,vy,vz,size,life,kind,color){
   aBlood.setX(i,kind===0?1:0); aBlood.needsUpdate=true;
 }
 function blood(pos,n,speed,dir){
-  if(P.edge<=0) return;
+  if(pg()){ // family mode: a few stars
+    for(let k=0;k<Math.min(8,Math.ceil(n*0.3));k++){ const d=new THREE.Vector3(rnd(-1,1),rnd(0.3,1),rnd(-1,1)).normalize().multiplyScalar(rnd(1.5,3.5));
+      emit(pos.x,pos.y,pos.z,d.x,d.y+1.5,d.z,rnd(0.04,0.07),rnd(0.6,1.1),1,pick([0xffe45c,0xfff3a6,0xffffff,0xffc93c])); }
+    return; }
   n=Math.round(n*(P.edge>=2?1.8:1));
   for(let k=0;k<n;k++){
     const d=new THREE.Vector3(rnd(-1,1),rnd(-0.2,1),rnd(-1,1)).normalize().multiplyScalar(speed*rnd(0.3,1));
@@ -870,14 +900,17 @@ function clearGrabOn(body){
 }
 const socket = jr => V(jr.parent.body.translation()).add(jr.la.clone().applyQuaternion(Q(jr.parent.body.rotation())));
 function chain(part){ const out=[part]; for(let i=0;i<out.length;i++) for(const j of B.joints) if(j.parent===out[i] && !j.broken) out.push(j.child); return out; }
-function loosen(jr){
+let bonkCD=0, pgRespawn=false;
+function bonk(pos,big){ if(bonkCD>0) return; bonkCD=0.8; dizzy=big?1.6:1.1; blood(pos,20,3); tone(.18,520,180,.4,'triangle'); noise(.08,700,300,.3); shake=Math.max(shake,big?0.4:0.2); chaos(big?2.5:1.6); }
+function loosen(jr){ if(pg()) return;
   if(jr.loose||jr.broken) return; jr.loose=true; dollDirty=true;
   const at=socket(jr);
   blood(at,14,2.5);
-  if(P.edge>0) gush.push({jr,part:jr.parent,local:jr.la.clone(),t:1.4,tt:0,drip:true});
+  if(!pg()) gush.push({jr,part:jr.parent,local:jr.la.clone(),t:1.4,tt:0,drip:true});
   popText(at,pick(['CRACK!','KRIK!','DISLOCATED!','SPROING!'])); sfx.snap(); shake=Math.max(shake,0.15);
 }
 function detach(part){
+  if(pg()) return false;
   const jr=jointOf(part); if(!jr||jr.broken) return false;
   { const gk=/^(arm|fore)/.test(part.name)?'arm'+part.name.slice(-1):null; if(gk&&grabs[gk]){ world.removeImpulseJoint(grabs[gk],true); grabs[gk]=null; } }
   world.removeImpulseJoint(jr.joint,true); jr.broken=true; jr.loose=false; jr.tDet=0; dollDirty=true; limbsLost++;
@@ -885,7 +918,8 @@ function detach(part){
   const pq=Q(jr.parent.body.rotation());
   const anchor=socket(jr), dir=jr.la.clone().normalize().applyQuaternion(pq);
   blood(anchor,45,5,dir);
-  if(P.edge>0){ addStump(jr.parent,jr.la,jr); addStump(part,jr.lb,jr);
+  addStump(jr.parent,jr.la,jr); addStump(part,jr.lb,jr);
+  if(!pg()){
     gush.push({jr,part:jr.parent,local:jr.la.clone(),t:2.8,tt:0},{jr,part,local:jr.lb.clone(),t:1.5,tt:0}); }
   const m=part.body.mass();
   part.body.applyImpulse({x:dir.x*3*m,y:(dir.y*3+2.5)*m,z:dir.z*3*m},true);
@@ -933,6 +967,7 @@ function popEye(){
   blood(pos,14,2.5,fwd); popText(pos,pick(['BLOINK!','POIT!','SPROING!'])); sfx.pop();
 }
 function gib(){
+  if(pg()){ bonk(V(B.parts.head.body.translation()),true); return; }
   for(const j of B.joints) if(!j.broken) detach(j.child);
   blood(V(T.body.translation()),70,7);
   chaos(5); shake=1; die('gib');
@@ -995,7 +1030,7 @@ function explode(pos,power=1){
   const R=4.5;
   world.forEachRigidBody(b=>{ if(!b.isDynamic()) return; const d=V(b.translation()).sub(pos), L=d.length(); if(L>R) return;
     d.normalize(); d.y+=0.7; d.normalize(); const f=(1-L/R)*15*power; b.applyImpulse({x:d.x*f*b.mass(),y:d.y*f*b.mass(),z:d.z*f*b.mass()},true); });
-  if(P.edge>0 && !dead){
+  if(!dead){
     const reach=P.edge>=2?1.25:1;
     const td=V(T.body.translation()).distanceTo(pos);
     if(td<1.3*reach) gib();
@@ -1020,6 +1055,7 @@ function record(){
   for(let i=0;i<B.list.length;i++) f.g[i]=B.list[i].grate;
   for(let i=0;i<PN;i++){ const o=i*4; if(plife[i]>0){ f.p[o]=px[i]; f.p[o+1]=py[i]; f.p[o+2]=pz[i]; f.p[o+3]=psz[i]; } else f.p[o+3]=0; }
 }
+const BIGPG=['BOINK!','WHOOPS!','OOF!','KABLOOEY!','UH OH!','BONK!'];
 const BIG=['KABLOOEY!','CARNAGE!','OH NO!','SPLORCH!','YIKES!','BUNNY DOWN!'];
 const chaosLog=[]; let replayCD=0, pending=null, replay=null;
 function hype(word){ const el=document.createElement('span'); el.className='pop'; el.textContent=word;
@@ -1027,7 +1063,7 @@ function hype(word){ const el=document.createElement('span'); el.className='pop'
   $('pops').appendChild(el); setTimeout(()=>el.remove(),950); }
 function chaos(pts){
   chaosLog.push([goreClock,pts]); while(chaosLog.length&&chaosLog[0][0]<goreClock-1.2) chaosLog.shift();
-  if(chaosLog.reduce((a,c)=>a+c[1],0)>=4 && !pending && !replay && replayCD<=0 && P.edge>0){ pending={step:stepN,word:pick(BIG)}; hype(pending.word); }
+  if(chaosLog.reduce((a,c)=>a+c[1],0)>=4 && !pending && !replay && replayCD<=0){ pending={step:stepN,word:pick(pg()?BIGPG:BIG)}; hype(pending.word); }
 }
 function startReplay(){
   const from=pending.step-45, frames=rec.filter(f=>f.step>=from && f.step<=stepN).sort((a,b)=>a.step-b.step);
@@ -1080,10 +1116,18 @@ addEventListener('pointerdown',skipReplay,true); addEventListener('keydown',skip
 // --- spikes work like a cheese grater: anything low over them is ground down, faster the faster it is dragged ---
 let grindSnd=0;
 function applyGrate(p,g){ p.mesh.scale.set(p.scale0[0]*(1-0.3*g),p.scale0[1]*(1-0.55*g),p.scale0[2]*(1-0.3*g));
-  p.mesh.material.color.copy(p.base).lerp(BLOODC,g>0?Math.min(0.9,0.3+g):Math.min(0.85,p.dmg)); }
+  if(pg()) p.mesh.material.color.copy(p.base);
+  else p.mesh.material.color.copy(p.base).lerp(BLOODC,g>0?Math.min(0.9,0.3+g):Math.min(0.85,p.dmg)); }
 function spikeCheck(){
-  if(P.edge<=0 || grace>0) return;
-  grindSnd-=DT;
+  if(grace>0) return;
+  if(pg()){ // family mode: small spike patches bounce you, the big beds send you back to the last flag
+    const t=T.body.translation(), low=t.y-gy(t.x)<1.25;
+    if(low && !dead && !pgRespawn) for(const z of spikeZones) if(t.x>z.x0 && t.x<z.x1 && t.z>z.z0-0.3 && t.z<z.z1+0.3){
+      if(z.x1-z.x0>3){ blood(V(t),30,3); tone(.25,500,160,.4,'triangle'); pgRespawn=true; }
+      else if(bonkCD<=0){ launch(6.5); bonk(V(B.parts.head.body.translation()),false); }
+      break; }
+    return; }
+  grindSnd-=DT; const plush=false;
   for(const p of B.list){
     if(p.grate>=1) continue;
     const t=p.body.translation(); let over=false;
@@ -1096,9 +1140,9 @@ function spikeCheck(){
     p.body.applyImpulse({x:-v.x*0.05*m,y:0,z:-v.z*0.05*m},true); // the grater drags on whatever it is chewing
     // shavings of fur and meat fly back off the spikes, and a smear is left along the direction of travel
     const n=1+Math.floor(Math.min(3,sp*0.4));
-    for(let k=0;k<n;k++) emit(t.x+rnd(-.08,.08),gyy+0.2,t.z+rnd(-.08,.08),-v.x*0.3+rnd(-1.2,1.2),rnd(1,3.5),-v.z*0.3+rnd(-1.2,1.2),rnd(0.02,0.045),rnd(0.6,1.3),1,pick([0xf59ac4,0xffd3e6,0x8e0616,0xb0102a,0x7a0010]));
-    emit(t.x,gyy+0.25,t.z,v.x*0.4+rnd(-.8,.8),rnd(0.5,2.5),v.z*0.4+rnd(-.8,.8),rnd(0.03,0.06),rnd(1,1.8),0,pick([0x7a0010,0x8e0616,0x9a0a1c]));
-    if(Math.random()<0.35) splat(t.x,gyy+0.05,t.z,rnd(0.05,0.1),gslope(t.x),v.x,v.z,false);
+    for(let k=0;k<n;k++) emit(t.x+rnd(-.08,.08),gyy+0.2,t.z+rnd(-.08,.08),-v.x*0.3+rnd(-1.2,1.2),rnd(1,3.5),-v.z*0.3+rnd(-1.2,1.2),rnd(0.02,0.045),rnd(0.6,1.3),1,pick(plush?[0xf59ac4,0xffd3e6,0xffffff,0xfff6ee]:[0xf59ac4,0xffd3e6,0x8e0616,0xb0102a,0x7a0010]));
+    if(!plush) emit(t.x,gyy+0.25,t.z,v.x*0.4+rnd(-.8,.8),rnd(0.5,2.5),v.z*0.4+rnd(-.8,.8),rnd(0.03,0.06),rnd(1,1.8),0,pick([0x7a0010,0x8e0616,0x9a0a1c]));
+    if(!plush && Math.random()<0.35) splat(t.x,gyy+0.05,t.z,rnd(0.05,0.1),gslope(t.x),v.x,v.z,false);
     if(grindSnd<=0){ grindSnd=0.09; noise(.12,900+sp*120,500,.35,'bandpass',4); shake=Math.max(shake,0.06); }
     if(p===T){ if(g>=1) gib(); }
     else if(jr && !jr.broken){ if(g>=1) detach(p); else if(g>0.45 && g0<=0.45) loosen(jr); }
@@ -1139,15 +1183,16 @@ function handleEvents(){
   if(!launched) for(const [p,hz] of touched){ if(!p.pv) continue; const v=p.body.linvel();
     let dv=Math.hypot(v.x-p.pv[0],v.y-p.pv[1],v.z-p.pv[2])*hz.mul;
     if(hz.min){ if(goreClock>(spikeCD.get(p)||0)){ dv=Math.max(dv,hz.min); spikeCD.set(p,goreClock+hz.cd); blood(V(p.body.translation()),6,2); } }
-    if(hz.mul>1 && dv>3 && P.edge>0) blood(V(p.body.translation()),8,3);
+    if(hz.mul>1 && dv>3) blood(V(p.body.translation()),8,3);
     if(hz===GROUND && /^(foot|shin)/.test(p.name)) dv*=0.5;
     hitPart(p,dv); }
 }
 function hitPart(p,dv){
+  if(pg()){ maxImp[p.name]=Math.max(maxImp[p.name]||0,dv); if(grace<=0 && dv>7) bonk(V(B.parts.head.body.translation()),dv>12); return; }
   const key=keyOf(p.name);
   maxImp[p.name]=Math.max(maxImp[p.name]||0,dv);
-  if(grace>0 || P.edge<=0) return;
-  if(dv>4){ p.dmg+=dv*0.03; p.mesh.material.color.copy(p.base).lerp(BLOODC,Math.min(0.85,p.dmg)); }
+  if(grace>0) return;
+  if(dv>4 && !pg()){ p.dmg+=dv*0.03; p.mesh.material.color.copy(p.base).lerp(BLOODC,Math.min(0.85,p.dmg)); }
   const now=performance.now();
   if(dv>5 && (partCD.get(p)||0)<now){ partCD.set(p,now+150); blood(V(p.body.translation()),Math.min(22,dv*1.4),2.5);
     if(dv>7){ popText(V(p.body.translation()),pick(['SPLAT!','SQUELCH!','GLORP!','SPLUT!','THWACK!'])); sfx.splat(); } }
@@ -1156,7 +1201,7 @@ function hitPart(p,dv){
   const th=TH[key]*gm();
   if(dv>th || (jr.loose && dv>th*0.5)) detach(p);
   else if(dv>th*0.55) loosen(jr);
-  if(key==='head' && !jr.broken && dv>TH.eye*gm()) popEye();
+  if(key==='head' && !jr.broken && dv>TH.eye*gm() && !pg()) popEye();
 }
 function hitProp(pr,F,other){
   if(!pr.alive) return;
@@ -1183,10 +1228,11 @@ function repairBunny(){
   }
   for(const p of B.list){ p.stumps.forEach(s=>p.mesh.remove(s)); p.stumps.length=0; p.dmg=0; p.grate=0; p.mesh.scale.set(...(p.scale0||(p.scale0=[1,1,1]))); p.mesh.material.color.copy(p.base); }
   for(const e of B.eyes){ e.popped=false; e.e.visible=e.h.visible=true; }
-  gush.length=0; chaosLog.length=0; dead=false; deadT=0; helplessT=0; grace=0.8; dollDirty=true;
+  gush.length=0; chaosLog.length=0; dizzy=0; dead=false; deadT=0; helplessT=0; grace=0.8; dollDirty=true;
 }
 function updateGore(dt){
-  grace=Math.max(0,grace-dt); replayCD-=dt;
+  grace=Math.max(0,grace-dt); replayCD-=dt; bonkCD-=dt;
+  if(pgRespawn){ pgRespawn=false; respawn(false); }
   updateParticles(dt);
   tryReattach(dt);
   updateDoll();
@@ -1216,7 +1262,7 @@ function respawn(byHand){
   for(const p of B.list){ p.body.setTranslation(p.home.clone().add(shift),true); p.body.setRotation({x:0,y:0,z:0,w:1},true);
     p.body.setLinvel({x:0,y:0,z:0},true); p.body.setAngvel({x:0,y:0,z:0},true); }
   repairBunny(); resetProps();
-  if(!byHand){ fails++; $('fails').textContent='Deaths '+fails; }
+  if(!byHand){ fails++; $('fails').textContent=failWord()+fails; }
   camPos.set(cp.pos.x, cp.pos.y+3, 10);
 }
 function tickCp(){ const x=T.body.translation().x; if(!dead && grounded) for(const c of checkpoints) if(c.lv===level && x>c.x+0.5 && c.x>cp.x) cp=c; }
@@ -1280,12 +1326,12 @@ function frame(now){
 }
 function showWin(){
   const last=level===levels.length-1;
-  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} death${fails===1?'':'s'}<br>${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br><button id="again">${last?'Back to level 1':'Next level'}</button>`;
+  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')}<br>${pg()?'':`${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br>`}<button id="again">${last?'Back to level 1':'Next level'}</button>`;
   $('msg').style.display='grid';
   $('again').onclick=()=>{ $('msg').style.display='none'; setLevel((level+1)%levels.length); };
 }
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
-  $('fails').textContent='Deaths 0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
+  $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
 window.__game = {world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, gy, levels, rides, spikeZones, barrelSpots, WALLS, setLevel, get level(){return level}, get simT(){return simT}, get replay(){return replay}, get sliding(){return sliding}, get blobOK(){return blobOK}, get dead(){return dead}, get limbsLost(){return limbsLost}};
 $('msg').style.display='none';

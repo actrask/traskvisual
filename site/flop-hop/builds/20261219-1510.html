@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1504">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1504</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1510">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1510</span></div>
 </aside>
 
 <script>
@@ -191,6 +191,7 @@ const syncSliders = ()=>SPEC.forEach(([k])=>{ $('t_'+k).value=P[k]; $('v_'+k).te
 syncSliders();
 SPEC.forEach(([k])=>$('t_'+k).addEventListener('input',e=>{P[k]=+e.target.value; syncSliders(); saveP(); applyGravity(); edgy();}));
 // PG (family) mode: nothing comes off and nothing comes out. Hazards bonk the bunny dizzy for a moment; big spike beds send it back to the last flag.
+const sharp=[], soft=[]; // props shown only in the regular version / only in the family version
 const PGLOCK = location.hash==='#pg';
 if(PGLOCK){ P.edge=0; for(const id of ['t_edge']){ const el=$(id); el.style.display='none'; el.previousElementSibling.style.display='none'; } }
 const pg = ()=>PGLOCK || P.edge<=0;
@@ -199,10 +200,10 @@ if(PGLOCK) $('modeB').style.display='none';
 $('modeB').onclick=()=>{ if(pg()) P.edge=P.edgeLast||1; else { P.edgeLast=P.edge; P.edge=0; }
   syncSliders(); saveP(); edgy(); try{ respawn(true); if(pg()){ for(let i=0;i<SN;i++) sMesh.setMatrixAt(i,zero); sMesh.instanceMatrix.needsUpdate=true; for(let i=0;i<PN;i++) plife[i]=Math.min(plife[i],0.01); } }catch(e){} }; // back to the last flag in one piece, so no half-shredded bunny carries over
 const failWord = ()=>pg()?'Retries ':'Deaths ';
-const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
+const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261219-1504'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261219-1510'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -264,7 +265,7 @@ const hazardBodies=new Set();
 let lx=-6, ly=0, lv=-1; const X0=lx;
 const to=(dx,dy,kind='g')=>{ segs.push({ax:lx,ay:ly,bx:lx+dx,by:ly+dy,kind,lv}); lx+=dx; ly+=dy; };
 const at=(fn,dx=0,...a)=>{ const x=lx+dx, l=lv; later.push(()=>fn(x,...a,l)); };
-const S=(dx,lines,dy=0)=>at(sign,dx,lines,dy);
+const S=(dx,lines,dy=0)=>at((x,ls,d)=>sign(x,ls,d),dx,lines,dy);
 const flat=l=>to(l,0), ramp=(l,dy)=>to(l,dy);
 const stairsUp=(n,run=0.6,rise=0.35)=>{ for(let i=0;i<n;i++){ to(0,rise); to(run,0); } };
 const stairsDown=(n,run=0.6,rise=0.35)=>{ for(let i=0;i<n;i++){ to(run,0); to(0,-rise); } };
@@ -279,7 +280,7 @@ const finish=()=>{ flat(9); at(goal,-2.5); };
 
 // Level 1: the tour
 begin(); flat(8); S(-2.2,['SLIDE!','STEER ↑ ↓']);
-slide(12,5); at(crateWall,1.6); flat(6); wall(); flat(7); at(saw,-3.4);
+slide(12,5); at(crateWall,1.6); flat(6); wall(); flat(7); at(saw,-2.5);
 stairsUp(10); at(hammer,1.6,0); flat(5); at(checkpoint,-3.2); S(-1,['STEER AROUND','THE SPIKES']);
 at(spikesAt,3.6,1.2,-W,0); at(spikesAt,12.2,1.2,0,W); slide(16,7); at(barrel,1.6,-1.9); at(barrel,1.6,1.9); at(checkpoint,2.6);
 flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(3); wall(); flat(3.5);
@@ -348,7 +349,7 @@ const slideCols = new Set();
   for(let x=X0+0.2;x<X1;x+=1.6) for(const z of [-W,W]){ LM.makeTranslation(x,gy(x)+0.38,z); posts.setMatrixAt(n++,LM); }
   posts.count=n; posts.castShadow=true; scene.add(posts);
 }
-function sign(x,lines,dy=0){
+function sign(x,lines,dy=0,alt=false){
   const cv=document.createElement('canvas'); cv.width=512; cv.height=224; const c=cv.getContext('2d');
   c.fillStyle='#16242d'; c.fillRect(0,0,512,224); c.strokeStyle='#ff2bd6'; c.lineWidth=12; c.strokeRect(6,6,500,212);
   c.fillStyle='#fff35c'; c.textAlign='center'; c.textBaseline='middle';
@@ -357,6 +358,8 @@ function sign(x,lines,dy=0){
   const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.14),new THREE.MeshBasicMaterial({map:tx}));
   m.position.set(x,gy(x)+2.7+dy,-W+0.05); scene.add(m);
+  if(alt) return m;
+  if(lines.join(' ').includes('SPIKES')){ sharp.push(m); soft.push(sign(x,lines.map(t=>t.replace('SPIKES','JELLY')),dy,true)); }
   for(const dx of [-1,1]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.2+dy,6),M.pole); p.position.set(x+dx,gy(x)+(2.2+dy)/2,-W+0.04); scene.add(p); }
 }
 function checkpoint(x,l){ checkpoints.push({x, lv:l, pos:new THREE.Vector3(x+1,gy(x+1)+1.2,0)});
@@ -385,22 +388,26 @@ function kin(x,y,z,mesh,colliders){
 function crateWall(x){ for(let r=0;r<2;r++) for(let k=0;k<6;k++) crateSpots.push([x, gy(x)+0.5+r*1.0, -2.5+k*1.0, 0.48]); }
 function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.push([x+dx*0.95, gy(x)+0.45, z*0.95, 0.43]); barrel(x,0); }
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
-// spinning saw bar
+const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
+// spinning bar: saw blades in the regular version, padded bumpers in the family version
 function saw(x){ const g=new THREE.Group();
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,1.2,20),M.side));
   const bar=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.35,0.35),M.bar); bar.position.y=0.55; g.add(bar);
   [-2.8,2.8].forEach(bx=>{ const sw=new THREE.Group(); sw.position.set(bx,0.55,0);
     sw.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.06,24),M.pole));
     for(let i=0;i<14;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,4),M.pole); const a=i/14*Math.PI*2; t.position.set(Math.cos(a)*0.62,0,Math.sin(a)*0.62); t.rotation.set(0,-a,-Math.PI/2); sw.add(t);}
-    saws.push(sw); g.add(sw); });
+    saws.push(sw); g.add(sw); sharp.push(sw);
+    const pad=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),padM); pad.position.set(bx,0.55,0); g.add(pad); soft.push(pad); });
   const b=kin(x,gy(x),0,g,[RAPIER.ColliderDesc.cylinder(0.6,0.35),RAPIER.ColliderDesc.cuboid(2.8,0.175,0.175).setTranslation(0,0.55,0)]);
   spinners.push({body:b,ph:spinners.length*1.1}); hazardBodies.add(b.handle); }
 // spiked hammer swinging across the track
 function hammer(x,ph){ const HY=gy(x)+5.3, g=new THREE.Group();
   const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4.6,10),M.pole); arm.position.y=-2.3; g.add(arm);
   const head=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,1.6,20),M.bar); head.rotation.z=Math.PI/2; head.position.y=-4.6; g.add(head);
+  const hs=new THREE.Group(); g.add(hs); sharp.push(hs);
   for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; for(const sx of [-0.45,0.45]){ const sp=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.45,6),M.pole);
-    sp.position.set(sx,-4.6+Math.sin(a)*0.72,Math.cos(a)*0.72); sp.rotation.x=a; g.add(sp);} }
+    sp.position.set(sx,-4.6+Math.sin(a)*0.72,Math.cos(a)*0.72); sp.rotation.x=a; hs.add(sp);} }
+  for(const sx of [-0.8,0.8]){ const cap=new THREE.Mesh(new THREE.SphereGeometry(0.56,16,12),padM); cap.scale.x=0.45; cap.position.set(sx,-4.6,0); g.add(cap); soft.push(cap); }
   const b=kin(x,HY,0,g,[RAPIER.ColliderDesc.cylinder(0.8,0.55).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)).setTranslation(0,-4.6,0)]);
   hammers.push({body:b,ph}); hazardBodies.add(b.handle);
   const post=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,3.6),M.side); post.position.set(x,HY,-1.6); scene.add(post);
@@ -412,7 +419,11 @@ function spikes(x0,x1,z0,z1){
   const nx=Math.max(2,Math.round((x1-x0)/0.24)), nz=Math.max(2,Math.round((z1-z0)/0.24));
   const cones=new THREE.InstancedMesh(new THREE.ConeGeometry(0.09,0.36,5),M.pole,nx*nz); let n=0; const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1);
   for(let i=0;i<nx;i++) for(let k=0;k<nz;k++){ const x=x0+(i+0.5)*(x1-x0)/nx; LM.compose(v.set(x,gy(x)+0.17,z0+(k+0.5)*(z1-z0)/nz),q,s1); cones.setMatrixAt(n++,LM); }
-  cones.castShadow=true; scene.add(cones);
+  cones.castShadow=true; scene.add(cones); sharp.push(cones);
+  { const jx=Math.max(1,Math.round((x1-x0)/0.5)), jz=Math.max(1,Math.round((z1-z0)/0.5)), s2=new THREE.Vector3();
+    const jelly=new THREE.InstancedMesh(new THREE.SphereGeometry(0.27,12,6,0,Math.PI*2,0,Math.PI/2),jellyM,jx*jz); let k2=0;
+    for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),q,s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
+    scene.add(jelly); soft.push(jelly); }
   const plate=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,0.04,z1-z0),M.side); plate.position.set(xm,gy(xm)+0.02,(z0+z1)/2); plate.quaternion.copy(q); scene.add(plate);
 }
 function spikesAt(x,len,z0,z1){ spikes(x,x+len,z0,z1); }
@@ -446,6 +457,7 @@ function boulderTick(t){
 }
 function clearBoulders(){ for(const b of boulders) removeBody(b.body,b.mesh); boulders.length=0; for(const Z of boulderZones){ Z.n=0; } }
 for(const f of later) f();
+edgy(); // show the right set of props for the current mode
 
 // ---------- bunny ----------
 const B = {parts:{}, list:[], joints:[], colliders:new Set(), eyes:[]};
