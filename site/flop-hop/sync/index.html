@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Flop Hop sync</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1a22;color:#f6eef3;font:17px/1.5 system-ui,sans-serif;padding:24px;box-sizing:border-box}
+main{max-width:440px;text-align:center}
+h1{margin:0 0 8px;font-size:30px;line-height:1.1;color:#f59ac4}
+p{margin:8px 0}
+code{background:#1c3340;padding:2px 8px;border-radius:6px}
+a.btn{display:inline-block;margin-top:16px;background:#f59ac4;color:#3a0f26;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:999px}
+.bad{color:#ffb3b3}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="h">Syncing…</h1>
+  <p id="m"></p>
+  <a class="btn" id="go" href="/flop-hop/" hidden>Open the live game</a>
+</main>
+<script>
+{ // The build id arrives after # in the link. The owner key is the stats dashboard key already saved on this device.
+  const h=document.getElementById('h'), m=document.getElementById('m'), go=document.getElementById('go');
+  const build=decodeURIComponent(location.hash.slice(1));
+  let key=''; try{ key=localStorage.getItem('tv_stats_key')||''; }catch(e){}
+  const fail=(t,d)=>{ h.textContent=t; h.className='bad'; m.textContent=d; };
+  if(!/^[0-9a-z][0-9a-z-]{0,39}$/.test(build)) fail('No build named','Open this page from the Sync button inside the Flop Hop artifact.');
+  else if(!key) fail('This device is not signed in','Open your private stats dashboard link on this device once, then tap Sync again.');
+  else fetch('/api/flop-hop',{method:'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({build}),cache:'no-store'})
+    .then(async r=>{ const j=await r.json().catch(()=>({}));
+      if(r.ok){ h.textContent='Live now'; m.innerHTML='Build <code></code> is what visitors get at traskvisual.art/flop-hop/.'; m.querySelector('code').textContent=build; go.hidden=false; }
+      else if(r.status===401) fail('Key not accepted','Open your private stats dashboard link on this device again, then tap Sync.');
+      else if(r.status===404) fail('Build not on the site yet','Build '+build+' has not been staged on traskvisual.art. Ask Claude to stage it, then tap Sync again.');
+      else fail('Sync failed',(j.error||('Error '+r.status))+'.'); })
+    .catch(()=>fail('Sync failed','Could not reach traskvisual.art. Check the connection and try again.'));
+}
+</script>
+</body>
+</html>

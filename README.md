@@ -6,6 +6,10 @@ Studio site for Trask Visual, live at https://traskvisual.art
   - `site/index.html`: studio placeholder (logo + contact).
   - `site/brand/`: Trask Visual logo files (positive for light backgrounds, negative for dark).
   - `site/flop-hop/`: Flop Hop, the ragdoll bunny game (one self-contained page; a copy of the Claude artifact).
+    New versions are staged with `python3 tools/stage-flop-hop.py <page>` into `site/flop-hop/builds/` and do not go live by themselves:
+    the "Sync this build to Trask Visual" button in the artifact opens `/flop-hop/sync/#<build>`, which posts to `/api/flop-hop`
+    with the stats dashboard key saved on that device. `functions/flop-hop/index.js` serves whichever is newer, the synced build (D1 table `kv`)
+    or the build last pushed with `--live` (`builds/pushed.json`).
   - `site/79235-tom-fazio-lane-n/`: real-time 3D viewer for 79235 Tom Fazio Lane N, La Quinta, CA.
 - Pushing `site/**` to `main` deploys in about a minute (`.github/workflows/deploy.yml`, repo secret `CLOUDFLARE_API_TOKEN` with Account > Cloudflare Pages > Edit).
 - New client viewers go in their own folder under `site/`, named after the property.
