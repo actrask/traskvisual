@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1503">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1503</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-1504">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-1504</span></div>
 </aside>
 
 <script>
@@ -197,12 +197,12 @@ const pg = ()=>PGLOCK || P.edge<=0;
 // one-tap switch between the regular and family versions; a #pg link stays locked to family and hides the switch
 if(PGLOCK) $('modeB').style.display='none';
 $('modeB').onclick=()=>{ if(pg()) P.edge=P.edgeLast||1; else { P.edgeLast=P.edge; P.edge=0; }
-  syncSliders(); saveP(); edgy(); try{ respawn(true); }catch(e){} }; // back to the last flag in one piece, so no half-shredded bunny carries over
+  syncSliders(); saveP(); edgy(); try{ respawn(true); if(pg()){ for(let i=0;i<SN;i++) sMesh.setMatrixAt(i,zero); sMesh.instanceMatrix.needsUpdate=true; for(let i=0;i<PN;i++) plife[i]=Math.min(plife[i],0.01); } }catch(e){} }; // back to the last flag in one piece, so no half-shredded bunny carries over
 const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261219-1503'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261219-1504'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
