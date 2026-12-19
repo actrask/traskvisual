@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Bangers&family=VT323&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0d1a22;--ink:#f6eef3;--pink:#f59ac4;--mint:#7fd6c2;--sun:#ffd166;--panel:rgba(13,26,34,.86)}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 'Baloo 2',system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -108,6 +108,7 @@ body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body
 <style>
 #tune{position:fixed;top:0;right:0;bottom:0;width:min(330px,88vw);background:var(--panel);backdrop-filter:blur(8px);padding:max(64px,calc(env(safe-area-inset-top) + 56px)) 18px 20px;overflow-y:auto;z-index:7;transform:translateX(105%);transition:transform .25s;touch-action:pan-y}
 #tune.open{transform:none}
+#tune *{touch-action:pan-y}
 #tune h2{margin:0 0 4px;font-size:22px;color:var(--pink)}
 #tune p{margin:0 0 12px;font-size:14px;opacity:.8}
 #tune label{display:block;margin:12px 0 0;font-size:15px}
@@ -129,6 +130,20 @@ body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body
 addEventListener('error',e=>{const m=document.getElementById('load');if(m&&document.getElementById('msg').style.display!=='none')m.textContent='Could not load: '+(e.message||e.target?.src||'a library')+'. Try reloading.';},true);
 addEventListener('unhandledrejection',e=>{const m=document.getElementById('load');if(m)m.textContent='Error: '+(e.reason?.message||e.reason)+'. Try reloading.';});
 setTimeout(()=>{const m=document.getElementById('load');if(m&&document.getElementById('msg').style.display!=='none'&&!window.__game)m.textContent+=' (still waiting, check your connection)';},15000);
+</script>
+<script>
+// No page zoom: iPad and iPhone ignore the viewport's no-zoom setting, so pinches and double-taps are blocked here,
+// and if the page ever ends up zoomed anyway it snaps back by itself.
+{ const stop=e=>e.preventDefault();
+  for(const t of ['gesturestart','gesturechange','gestureend','dblclick']) document.addEventListener(t,stop,{passive:false});
+  document.addEventListener('touchmove',e=>{ if(e.touches.length>1 || !e.target.closest('#tune')) e.preventDefault(); },{passive:false});
+  document.addEventListener('touchstart',e=>{ if(e.touches.length>1) e.preventDefault(); },{passive:false});
+  let lastEnd=0; document.addEventListener('touchend',e=>{ const n=Date.now(); if(n-lastEnd<320 && !e.target.closest('#tune')) e.preventDefault(); lastEnd=n; },{passive:false});
+  addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{passive:false});
+  const vv=window.visualViewport, meta=document.querySelector('meta[name=viewport]'), base=meta.content;
+  const unzoom=()=>{ if(vv && vv.scale>1.01){ meta.content=base.replace('maximum-scale=1','maximum-scale=1.0001'); setTimeout(()=>{ meta.content=base; },60); } };
+  if(vv){ vv.addEventListener('resize',unzoom); vv.addEventListener('scroll',unzoom); }
+}
 </script>
 <script type="importmap">
 {"imports":{
