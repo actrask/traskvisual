@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1240">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1240</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1252">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1252</span></div>
 </aside>
 
 <script>
@@ -204,7 +204,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1240'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1252'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -431,18 +431,18 @@ const slideCols = new Set();
   posts.count=n; posts.castShadow=true; scene.add(posts);
 }
 function sign(x,lines,dy=0,alt=false){
-  if(!alt) for(let i=0;i<4;i++){ const t=tallX.find(t=>Math.abs(t-x)<2.3); if(t===undefined) break; x=t+(x>=t?2.4:-2.4); }
-  const cv=document.createElement('canvas'); cv.width=512; cv.height=224; const c=cv.getContext('2d');
+  if(!alt) for(let i=0;i<4;i++){ const t=tallX.find(t=>Math.abs(t-x)<3.1); if(t===undefined) break; x=t+(x>=t?3.2:-3.2); }
+  const cv=document.createElement('canvas'); cv.width=1024; cv.height=448; const c=cv.getContext('2d'); c.scale(2,2);
   c.fillStyle='#16242d'; c.fillRect(0,0,512,224); c.strokeStyle='#ff2bd6'; c.lineWidth=12; c.strokeRect(6,6,500,212);
   c.fillStyle='#fff35c'; c.textAlign='center'; c.textBaseline='middle';
   const fs=lines.length>1?64:84; c.font=`900 ${fs}px "Arial Black",Impact,sans-serif`;
   lines.forEach((t,i)=>c.fillText(t,256,112+(i-(lines.length-1)/2)*(fs+10),480));
   const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.46,1.52),new THREE.MeshBasicMaterial({map:tx}));
-  m.position.set(x,gy(x)+2.9+dy,-W+0.05); scene.add(m);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(5.19,2.28),new THREE.MeshBasicMaterial({map:tx}));
+  m.position.set(x,gy(x)+3.28+dy,-W+0.05); scene.add(m);
   if(alt) return m;
   if(lines.join(' ').includes('SPIKES')){ sharp.push(m); soft.push(sign(x,lines.map(t=>t.replace('SPIKES','JELLY')),dy,true)); }
-  for(const dx of [-1.35,1.35]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.4+dy,6),M.pole); p.position.set(x+dx,gy(x)+(2.4+dy)/2,-W+0.04); scene.add(p); }
+  for(const dx of [-2,2]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.4+dy,6),M.pole); p.position.set(x+dx,gy(x)+(2.4+dy)/2,-W+0.04); scene.add(p); }
 }
 function checkpoint(x,l){ tallX.push(x+0.4); checkpoints.push({x, lv:l, pos:new THREE.Vector3(x+1,gy(x+1)+1.2,0)});
   const f=new THREE.Group(); const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.2,8),M.pole); pole.position.y=1.1; f.add(pole);
@@ -483,7 +483,7 @@ function saw(x){ const g=new THREE.Group();
   const b=kin(x,gy(x),0,g,[RAPIER.ColliderDesc.cylinder(0.6,0.35),RAPIER.ColliderDesc.cuboid(2.8,0.175,0.175).setTranslation(0,0.55,0)]);
   spinners.push({body:b,ph:spinners.length*1.1}); hazardBodies.add(b.handle); }
 // spiked hammer swinging across the track
-function hammer(x,ph){ const HY=gy(x)+5.3, g=new THREE.Group();
+function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group();
   const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4.6,10),M.pole); arm.position.y=-2.3; g.add(arm);
   const head=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,1.6,20),M.bar); head.rotation.z=Math.PI/2; head.position.y=-4.6; g.add(head);
   const hs=new THREE.Group(); g.add(hs); sharp.push(hs);
@@ -492,8 +492,8 @@ function hammer(x,ph){ const HY=gy(x)+5.3, g=new THREE.Group();
   for(const sx of [-0.8,0.8]){ const cap=new THREE.Mesh(new THREE.SphereGeometry(0.56,16,12),padM); cap.scale.x=0.45; cap.position.set(sx,-4.6,0); g.add(cap); soft.push(cap); }
   const b=kin(x,HY,0,g,[RAPIER.ColliderDesc.cylinder(0.8,0.55).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)).setTranslation(0,-4.6,0)]);
   hammers.push({body:b,ph}); hazardBodies.add(b.handle);
-  const post=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,3.6),M.side); post.position.set(x,HY,-1.6); scene.add(post);
-  const p=new THREE.Mesh(new THREE.BoxGeometry(0.3,5.6,0.3),M.side);p.position.set(x,HY-2.8,-3.3);p.castShadow=true;scene.add(p); }
+  const post=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,5.75),M.side); post.position.set(x,HY,-2.675); scene.add(post); // the head and its spikes reach z=-4.95 at full swing, so the pylon stands behind that, outside the track
+  const p=new THREE.Mesh(new THREE.BoxGeometry(0.3,30,0.3),M.side);p.position.set(x,HY-14.85,-5.4);p.castShadow=true;scene.add(p); }
 // spikes: anything low over a zone gets hit (see spikeCheck)
 function spikes(x0,x1,z0,z1){
   spikeZones.push({x0,x1,z0,z1});
@@ -818,7 +818,7 @@ const rnd = (a,b)=>a+Math.random()*(b-a);
 const BLOODC = new THREE.Color(0x8e0a22);
 
 // --- sound (synthesized, starts after first tap) ---
-let ac=null, noiseBuf=null, muted=false;
+let ac=null, noiseBuf=null, muted=false, lastBang=0, bangN=-1;
 try{ muted = localStorage.getItem('flophop-mute')==='1'; }catch(e){}
 const sndB=$('sndB'); sndB.style.opacity = muted?0.4:1;
 sndB.onclick=()=>{ muted=!muted; applyMusic(); sndB.style.opacity=muted?0.4:1; try{localStorage.setItem('flophop-mute',muted?'1':'0');}catch(e){} };
@@ -850,7 +850,14 @@ const sfx = {
   snap(){ noise(.06,2400,900,.28,'bandpass',1.5); tone(.05,420,150,.1,'triangle'); },
   pop(){ tone(.16,1400,220,.45); },
   slurp(){ tone(.25,200,900,.35,'sawtooth'); noise(.2,600,2400,.3,'bandpass',3); },
-  crunch(){ noise(.3,1600,350,.7,'bandpass',2); },
+  crunch(){ if(!ac||muted) return; const n=performance.now(); if(n-lastBang<90) return; lastBang=n; // a box breaking: a low bang with splintering on top, five mixes
+    let v=Math.floor(Math.random()*5); if(v===bangN) v=(v+1)%5; bangN=v; const k=rnd(0.85,1.15);
+    if(v===0){ tone(.22,95*k,42,.55); noise(.2,520*k,110,.6,'lowpass',1.2); }                                            // dull thump
+    else if(v===1){ tone(.3,70*k,34,.6); noise(.26,380*k,90,.55,'lowpass',1.5); noise(.07,900*k,400,.18,'bandpass',1.5); } // deeper, longer, with a little crack
+    else if(v===2){ tone(.18,120*k,50,.5,'triangle'); noise(.16,650*k,140,.55,'lowpass',2); setTimeout(()=>noise(.12,420*k,120,.3,'lowpass',1.5),70); } // double knock
+    else if(v===3){ tone(.26,82*k,38,.6); noise(.3,300*k,80,.6,'lowpass',1); for(const d of [60,120,190]) setTimeout(()=>noise(.05,700*k*rnd(0.8,1.2),300,.14,'bandpass',2),d); } // bang, then pieces rattling
+    else { tone(.2,105*k,46,.5); tone(.14,160*k,70,.25,'triangle'); noise(.22,460*k,100,.6,'lowpass',2.5); }             // hollow, boxy
+  },
   boom(){ noise(1.5,1400,50,1); tone(.9,95,26,.9); },
   ding(){ tone(.2,880,880,.22,'triangle'); setTimeout(()=>tone(.5,1320,1318,.22,'triangle'),150); },
 };
@@ -1608,7 +1615,12 @@ window.__game = {world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
     return {peak:+peak.toFixed(3), rms:+Math.sqrt(sum/Math.max(1,lastI)).toFixed(3), seconds:+(lastI/44100).toFixed(2)}; },
   gy, levels, rides, arrows, arrowZones, fireArrow, spikeZones, barrelSpots, WALLS, setLevel, get level(){return level}, get simT(){return simT}, get replay(){return replay}, get sliding(){return sliding}, get blobOK(){return blobOK}, get dead(){return dead}, get limbsLost(){return limbsLost}};
-$('msg').style.display='none';
+// sound can't start by itself in a browser, so ask once the game has loaded; either answer (or any key) closes it
+{ const box=$('msgIn'); box.innerHTML='<b>Turn on sound?</b><span>Music, footsteps and the bunny\'s voice</span><br><button id="sndYes">Sound on</button> <button id="sndNo" style="background:#2a3b47;color:#dfe9ee">No sound</button>';
+  let asked=false; const pick=on=>{ if(asked) return; asked=true; muted=!on; sndB.style.opacity=muted?0.4:1; try{localStorage.setItem('flophop-mute',muted?'1':'0');}catch(e){}
+    unlock(); if(on) setTimeout(startMusic,50); applyMusic(); $('msg').style.display='none'; removeEventListener('keydown',onKey,true); };
+  const onKey=()=>pick(true); addEventListener('keydown',onKey,true);
+  $('sndYes').onclick=()=>pick(true); $('sndNo').onclick=()=>pick(false); }
 requestAnimationFrame(t=>{last=t;frame(t);});
 </script>
 </body>
