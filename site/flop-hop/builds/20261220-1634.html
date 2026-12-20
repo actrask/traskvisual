@@ -151,7 +151,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1615">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1615</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1634">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1634</span></div>
 </aside>
 
 <script>
@@ -223,7 +223,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1615'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1634'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -355,7 +355,7 @@ const levels = [];                 // {x0, goal:Vector3, carrot}
 const segs = [];                   // {ax,ay,bx,by,kind,lv}  kind: g ground, s slide
 const later = [];                  // things placed once ground heights are known
 const arrowZones=[];
-const impalers=[];
+const impalers=[], blades=[];
 const WALLS=[], spikeZones=[], rides=[], spinners=[], hammers=[], saws=[], boulderZones=[], crateSpots=[], barrelSpots=[];
 const hazardBodies=new Set();
 let lx=-6, ly=0, lv=-1; const X0=lx;
@@ -382,30 +382,30 @@ const pit=(d,w)=>{ to(0,-d); flat(w); stairsUp(Math.ceil(d/0.35)); };
 const arrowRun=len=>{ S(-2.6,['ARROWS!','FLOP TO DUCK']); const a=lx; flat(len); const b=lx; later.push(()=>arrowZone(a,b)); flat(2.5); at(checkpoint,-1.6); };
 
 // Level 1: the tour
-begin(); flat(8); S(-2.2,['SLIDE!','STEER ↑ ↓']);
+begin(); flat(8); S(1.5,['GUILLOTINE','TIME IT']); flat(10); at(guillotine,-4.5,0); S(-2.2,['SLIDE!','STEER ↑ ↓']);
 slide(12,5); at(crateWall,1.6); flat(5); pit(4,3.5); flat(4); wall(); flat(7); at(saw,-2.5);
 stairsUp(10); at(hammer,1.6,0); flat(5); at(checkpoint,-3.2); S(-1,['STEER AROUND','THE SPIKES']);
 at(spikesAt,3.6,1.2,-W,0); at(spikesAt,12.2,1.2,0,W); slide(16,7); at(barrel,1.6,-1.9); at(barrel,1.6,1.9); at(checkpoint,2.6);
-flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(4); arrowRun(13); flat(1.5); wall(); flat(3.5); sprint(46); flat(4);
+flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(4); arrowRun(13); flat(1.5); wall(); flat(3.5); S(1.5,['BLADES!','FLOP TO DUCK']); flat(11); at(rotor,-5,0); sprint(46); flat(4);
 S(-2,['DO NOT HIT','THE BARREL']); slide(12,5); at(pile,2.2); finish();
 
 // Level 2: all downhill
 begin(); flat(4); S(-1.5,['MIND THE','HAMMERS']);
-flat(3); at(hammer,0,0); flat(4.5); at(hammer,0,1.3); flat(4.5); at(hammer,0,2.6); flat(3); at(checkpoint,-1.5);
+flat(3); at(hammer,0,0); flat(4.5); at(hammer,0,1.3); flat(4.5); at(hammer,0,2.6); flat(3); at(checkpoint,-1.5); flat(12); at(cleaver,-9,0); at(cleaver,-5.5,1.6); at(checkpoint,-1);
 tumble(8); flat(4); pit(4.5,4); flat(5); at(saw,-2.4); flat(2.5); wall();
-flat(4); S(-2.5,['BOULDERS','BEHIND YOU!']); boulderRamp(20,-6.5); flat(5); at(checkpoint,-3.5);
+flat(12); at(guillotine,-8.5,0.2); at(guillotine,-4.5,0.7); S(-2.5,['BOULDERS','BEHIND YOU!']); boulderRamp(20,-6.5); flat(5); at(checkpoint,-3.5);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9.5,1.2,0,W); at(spikesAt,15,1.2,-W,0); slide(20,8); at(barrel,1.8,0); at(checkpoint,3.2);
 flat(3); sprint(54); flat(6); spikeRide(10); flat(4); arrowRun(14); flat(1.5); wall(); flat(3.5);
 at(spikesAt,4,1.2,-1,1); slide(11,4.5); at(crateWall,1.8); finish();
 
 // Level 3: the climb
-begin(); flat(5); pit(4,4); flat(2); stairsUp(8); flat(7); at(saw,-3.5); S(-6.2,['BOULDERS','AHEAD']);
+begin(); flat(19); at(rotor,-6,0.5); at(checkpoint,-1); pit(4,4); flat(2); stairsUp(8); flat(7); at(saw,-3.5); S(-6.2,['BOULDERS','AHEAD']);
 boulderRamp(13,4.5); flat(4.5); at(checkpoint,-4.2); at(hammer,-1.6,0.6);
 wall(); flat(3); wall(); flat(4); arrowRun(15); flat(4); spikeRide(13); flat(3);
 stairsUp(6); flat(6.5); at(saw,-3.2); at(checkpoint,-0.2); S(-1.2,['LONG WAY','DOWN']);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9,1.2,0,W); at(spikesAt,14,1.2,-W,0); at(spikesAt,18.5,1.2,0,W); slide(24,11);
 at(barrel,1.8,-1.9); at(barrel,1.8,1.9); at(crateWall,4.2); flat(8); at(checkpoint,-2.5);
-sprint(60); flat(4); stairsUp(5); flat(3); at(hammer,0,1); flat(5); tumble(6); flat(3.5); slide(10,4); at(pile,2.2); finish();
+sprint(60); flat(16); at(cleaver,-12,0); at(guillotine,-8,0.4); at(rotor,-3.5,1); at(checkpoint,-0.5); stairsUp(5); flat(3); at(hammer,0,1); flat(5); tumble(6); flat(3.5); slide(10,4); at(pile,2.2); finish();
 const X1=lx;
 
 // ground height lookup (5 cm steps) for blood and props
@@ -542,6 +542,66 @@ function bigSpike(x){ const y=gy(x-0.4)+1.12, L=2.5, R=0.3, g=new THREE.Group();
   for(let i=0;i<6;i++){ const a=i/6*Math.PI*2, b=add(new THREE.CylinderGeometry(0.05,0.05,0.05,6),boltM,-0.1); b.position.y=Math.cos(a)*0.42; b.position.z=Math.sin(a)*0.42; }
   const pad=new THREE.Mesh(new THREE.SphereGeometry(0.5,16,12),padM); pad.scale.x=0.4; pad.position.set(x-0.15,y,0); scene.add(pad); soft.push(pad);
   impalers.push({x,y,z:0,L,R}); }
+const bladeM=M.metal.clone(); bladeM.side=THREE.DoubleSide; // same polished steel (and reflections) as the other sharp things
+// guillotine: a slanted blade in a tall frame. It hangs, drops fast, rests on the floor (a wall while it is down), then winches back up
+function guillotine(x,ph){ tallX.push(x); const y0=gy(x), TOP=3.5, g=new THREE.Group();
+  const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
+  const f=new THREE.Group(); f.position.set(x,y0,0); scene.add(f);
+  add(new THREE.BoxGeometry(0.34,5.6,0.26),M.side,0,2.8,-(W+0.2),f); add(new THREE.BoxGeometry(0.7,0.14,0.5),steelM,0,0.07,-(W+0.2),f);   // heavy post at the back only; the camera side gets a slim rail so it doesn't block the view
+  for(const sz of [-1,1]) add(new THREE.BoxGeometry(0.1,5.5,0.08),steelM,0,2.75,sz*(W+0.05),f);
+  add(new THREE.BoxGeometry(0.42,0.34,2*W+0.9),M.side,0,5.6,0,f); add(new THREE.BoxGeometry(0.5,0.1,0.6),steelM,0,5.82,0,f);
+  // the blade: steel sheet with the classic slanted edge (low at the near side), under a heavy red block
+  const SL=0.55, sh=new THREE.Shape(); sh.moveTo(-W,0); sh.lineTo(W,SL); sh.lineTo(W,1.25); sh.lineTo(-W,1.25); sh.closePath();
+  const bg=new THREE.ExtrudeGeometry(sh,{depth:0.03,bevelEnabled:false}); bg.translate(0,0,-0.015); bg.rotateY(Math.PI/2);      // shape x -> world -z, so flip the slant below
+  const bl=new THREE.Mesh(bg,bladeM); bl.castShadow=true; g.add(bl); sharp.push(bl);
+  const foam=add(new THREE.BoxGeometry(0.3,1.25,2*W),padM,0,0.63,0); soft.push(foam);
+  add(new THREE.BoxGeometry(0.4,0.5,2*W+0.1),M.bar,0,1.5,0); for(const bz of [-2,-1,0,1,2]) add(new THREE.CylinderGeometry(0.05,0.05,0.42,6),boltM,0,1.5,bz).rotation.z=Math.PI/2;
+  add(new THREE.CylinderGeometry(0.025,0.025,3,6),M.pole,0,3.2,0);
+  const b=kin(x,y0+TOP,0,g,[RAPIER.ColliderDesc.cuboid(0.05,0.62,W).setTranslation(0,0.75,0)]);
+  const o={id:'g'+blades.length,x,axis:'x',y:TOP,prev:TOP,falling:false,
+    update(){ const t=(simT*0.42+ph)%1; o.prev=o.y;                                     // 2.4 s cycle: hang, drop, rest, rise
+      o.y = t<0.38?TOP : t<0.46?TOP*(1-Math.pow((t-0.38)/0.08,2)) : t<0.66?0 : TOP*(t-0.66)/0.34; o.falling=o.y<o.prev-1e-4;
+      b.setNextKinematicTranslation({x,y:y0+o.y,z:0}); },
+    test(t,rad){ if(!o.falling || Math.abs(t.x-x)>rad+0.04 || Math.abs(t.z)>W) return false;
+      const e=y0+o.y+SL*(W-t.z)/(2*W), ep=y0+o.prev+SL*(W-t.z)/(2*W);                   // edge height at this spot, now and a step ago
+      return e<=t.y+rad*0.4 && ep>t.y-rad; } };
+  blades.push(o); }
+// cleaver: a huge blade on a pendulum, swinging across the track in its own plane, so whatever stands in that plane is cut front from back
+function cleaver(x,ph){ tallX.push(x); const HY=gy(x)+5.2, R=4.3, g=new THREE.Group();
+  const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
+  add(new THREE.CylinderGeometry(0.2,0.2,0.3,16),steelM,0,0,0).rotation.z=Math.PI/2;
+  add(new THREE.BoxGeometry(0.1,R-1.0,0.16),steelM,0,-(R-1.0)/2,0);
+  const sh=new THREE.Shape(); sh.moveTo(-0.95,0.9); sh.lineTo(0.95,0.9); sh.lineTo(1.05,0.1); sh.absarc(0,0.1,1.05,0,Math.PI,true); sh.closePath(); // a crescent: straight back, curved cutting edge underneath
+  const bg=new THREE.ExtrudeGeometry(sh,{depth:0.03,bevelEnabled:false,curveSegments:20}); bg.translate(0,0,-0.015); bg.rotateY(Math.PI/2);
+  const bl=new THREE.Mesh(bg,bladeM); bl.position.y=-R; bl.castShadow=true; g.add(bl); sharp.push(bl);
+  add(new THREE.BoxGeometry(0.16,0.22,2.0),M.bar,0,-R+0.92,0); for(const bz of [-0.7,0,0.7]) add(new THREE.CylinderGeometry(0.05,0.05,0.18,6),boltM,0,-R+0.92,bz).rotation.z=Math.PI/2;
+  const pad=add(new THREE.SphereGeometry(1,16,12),padM,0,-R+0.1,0); pad.scale.set(0.25,1,1.05); soft.push(pad);
+  const b=kin(x,HY,0,g,[]);
+  const f=new THREE.Group(); f.position.set(x,HY,0); scene.add(f);
+  add(new THREE.BoxGeometry(0.3,30,0.3),M.side,0,-14.55,-5.6,f); add(new THREE.BoxGeometry(0.3,0.3,5.4),M.side,0,0.45,-3.05,f); add(new THREE.BoxGeometry(0.2,0.2,1.9),M.side,0,-0.3,-4.9,f).rotation.x=-Math.PI/4;
+  for(const sx of [-0.21,0.21]) add(new THREE.BoxGeometry(0.07,0.85,0.4),steelM,sx,0.12,0,f); add(new THREE.BoxGeometry(0.5,0.12,0.5),steelM,0,0.54,0,f);
+  const o={id:'c'+blades.length,x,axis:'x',cy:0,cz:0,
+    update(){ const a=Math.sin(simT*1.9+ph)*1.0; b.setNextKinematicRotation(tmpQ.setFromAxisAngle(X,a)); o.cy=HY-Math.cos(a)*(R-0.1); o.cz=Math.sin(a)*(R-0.1); o.sp=Math.abs(Math.cos(simT*1.9+ph)); },
+    test(t,rad){ return o.sp>0.25 && Math.abs(t.x-x)<rad+0.04 && Math.hypot(t.y-o.cy,t.z-o.cz)<1.0+rad*0.5; } };
+  blades.push(o); }
+// rotor: two long blades turning flat at chest height. Run through between passes, or drop flat (flop) and let them go over
+function rotor(x,ph){ tallX.push(x); const y0=gy(x), H=1.2, L=W+0.35, g=new THREE.Group();
+  const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
+  // hung from an overhead arm, so the floor under it is clear: the only way to be hurt here is the blades
+  const f=new THREE.Group(); f.position.set(x,y0,0); scene.add(f); const TOPY=4.9;
+  add(new THREE.CylinderGeometry(0.07,0.07,TOPY-H,10),steelM,0,(TOPY+H)/2,0,f); add(new THREE.CylinderGeometry(0.2,0.2,0.3,16),steelM,0,TOPY-0.1,0,f);
+  add(new THREE.BoxGeometry(0.3,0.3,5.9),M.side,0,TOPY+0.2,-2.75,f); add(new THREE.BoxGeometry(0.3,30,0.3),M.side,0,TOPY-14.65,-5.6,f); add(new THREE.BoxGeometry(0.2,0.2,1.9),M.side,0,TOPY-0.55,-4.9,f).rotation.x=-Math.PI/4;
+  add(new THREE.CylinderGeometry(0.26,0.26,0.2,20),steelM,0,H,0); add(new THREE.CylinderGeometry(0.12,0.12,0.08,6),boltM,0,H-0.14,0);
+  const sh=new THREE.Shape(); sh.moveTo(0.2,-0.13); sh.lineTo(L-0.25,-0.1); sh.lineTo(L,0.02); sh.lineTo(L-0.3,0.1); sh.lineTo(0.2,0.13); sh.closePath();
+  const bg=new THREE.ExtrudeGeometry(sh,{depth:0.025,bevelEnabled:false}); bg.translate(0,0,-0.0125); bg.rotateX(Math.PI/2);
+  for(const s of [0,1]){ const bl=new THREE.Mesh(bg,bladeM); bl.position.y=H; bl.rotation.y=s*Math.PI; bl.castShadow=true; g.add(bl); sharp.push(bl);
+    const pd=add(new THREE.BoxGeometry(L-0.3,0.16,0.3),padM,(s?-1:1)*(L/2+0.05),H,0); soft.push(pd); }
+  const b=kin(x,y0,0,g,[]);
+  const o={id:'r'+blades.length,x,axis:'y',y:y0+H,a:0,
+    update(){ o.a=simT*1.7+ph; b.setNextKinematicRotation(tmpQ.setFromAxisAngle(Y,o.a)); },
+    test(t,rad){ if(Math.abs(t.y-o.y)>rad) return false; const dx=t.x-x, dz=t.z, ca=Math.cos(o.a), sa=Math.sin(o.a);
+      const u=dx*ca-dz*sa, v=dx*sa+dz*ca; return Math.abs(u)>0.22 && Math.abs(u)<L+rad*0.5 && Math.abs(v)<rad+0.1; } };  // u along the blades, v across them
+  blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; }, lay=o=>{ o.rotation.z=Math.PI/2; return o; };
   // swinging part: an eye on the axle, a polished shaft, a socket, and a banded drum with two rings of spikes
@@ -891,7 +951,7 @@ const TH = {head:12, ear:10, arm:11, leg:13, foot:11, tail:9, torso:15, eye:9};
 const gm = ()=>P.edge>=2?0.75:1;
 const keyOf = n => /^(ear|tip)/.test(n)?'ear':/^(arm|fore)/.test(n)?'arm':/^(leg|shin)/.test(n)?'leg':n.startsWith('foot')?'foot':n;
 const jointOf = p => B.joints.find(j=>j.child===p);
-const sideOK=(side,kinds)=>B.joints.every(j=>j.side!==side||!kinds.includes(j.kind)||!j.broken);
+const sideOK=(side,kinds)=>B.joints.every(j=>j.side!==side||!kinds.includes(j.kind)||!(j.broken||j.cut)); // a limb cut through is as lost as one torn off
 const legsLeft = ()=>[1,-1].filter(sd=>sideOK(sd,['leg','knee'])).length;
 const armsLeft = ()=>[1,-1].filter(sd=>sideOK(sd,['arm','elbow'])).length;
 const pick = a => a[Math.floor(Math.random()*a.length)];
@@ -1114,6 +1174,7 @@ try{
   }
 }catch(e){ blobOK=false; hideU.value=0; }
 function draw(){
+  updateCuts();
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
@@ -1403,7 +1464,7 @@ function startReplay(){
   const ghosts=[]; for(const m of all) if(!m.parent){ scene.add(m); ghosts.push(m); }
   const spl=[]; for(let i=0;i<SN;i++) if(sStep[i]>=from){ const mm=new THREE.Matrix4(); sMesh.getMatrixAt(i,mm); spl.push([i,mm]); }
   for(const f of frames){ f.map=new Map(); for(let i=0;i<f.n;i++) f.map.set(f.meshes[i],i*7); }
-  replay={frames,t:0,all,ghosts,spl,ang:rnd(-0.5,0.5),start:performance.now(),focus:null,skip:false};
+  replay={frames,t:0,all,ghosts,spl,ang:rnd(-0.5,0.5),start:performance.now(),focus:null,skip:false,imp:impaleStep>=from};
   $('rpW').textContent=word; $('rp').style.display='block';
   cam.fov=38; cam.updateProjectionMatrix(); tone(.5,300,90,.3,'sawtooth');
 }
@@ -1411,6 +1472,7 @@ function replayFrame(dt){
   const r=replay; r.t+=dt*60*0.25;
   // blend between the two nearest recorded steps so slow motion is smooth at the screen's full frame rate
   const i0=Math.min(r.frames.length-1,Math.floor(r.t)), f=r.frames[i0], g=r.frames[Math.min(r.frames.length-1,i0+1)], a=Math.min(1,r.t-i0), b=1-a;
+  viewStep=f.step;
   for(const m of r.all) m.visible=false;
   for(let k=0;k<f.n;k++){ const m=f.meshes[k], o=k*7, o2=g.map.get(m); m.visible=true;
     if(o2===undefined){ m.position.set(f.d[o],f.d[o+1],f.d[o+2]); m.quaternion.set(f.d[o+3],f.d[o+4],f.d[o+5],f.d[o+6]); }
@@ -1426,11 +1488,13 @@ function replayFrame(dt){
   for(const [i,mm] of r.spl) sMesh.setMatrixAt(i, sStep[i]<=f.step?mm:zero); sMesh.instanceMatrix.needsUpdate=true;
   const c=T.mesh.position; if(!r.focus) r.focus=c.clone(); else r.focus.lerp(c,1-Math.exp(-dt*5));
   r.ang+=dt*0.12;
-  cam.position.set(r.focus.x+Math.sin(r.ang)*5, r.focus.y+2.6, r.focus.z+10.5); cam.lookAt(r.focus.x,r.focus.y+0.2,r.focus.z);
+  if(r.imp) cam.position.set(r.focus.x-6.5+Math.sin(r.ang)*1.2, r.focus.y+2.3, r.focus.z+6.5); // impaled: stay on the open side, up the track, so the wall is behind him and not in the way
+  else cam.position.set(r.focus.x+Math.sin(r.ang)*5, r.focus.y+2.6, r.focus.z+10.5);
+  cam.lookAt(r.focus.x,r.focus.y+0.2,r.focus.z);
   sun.position.set(r.focus.x+6,r.focus.y+14,r.focus.z+8); sun.target.position.copy(r.focus);
   if(r.skip || r.t>=r.frames.length+12) endReplay();
 }
-function endReplay(){
+function endReplay(){ viewStep=Infinity;
   const r=replay; replay=null;
   for(const m of r.all) m.visible=true;
   for(const m of r.ghosts) scene.remove(m);
@@ -1501,7 +1565,7 @@ function fireArrow(Z,z,h,fast){
 function clearArrows(){ for(const a of arrows) removeBody(a.body,a.mesh); arrows.length=0; for(const Z of arrowZones){ Z.n=0; Z.last=-9; } }
 const partRad = p => p===T?0.34 : p.name==='head'?0.33 : 0.14;
 // --- the big spike: hit it fast and whatever part meets it is run through and held there by a real joint, the rest of him swinging from it ---
-const impaled=[]; let pokeCD=0, tearT=0;
+const impaled=[]; let pokeCD=0, tearT=0, impaleStep=-1e9;
 function freeImpaled(){ for(const im of impaled){ try{ world.removeImpulseJoint(im.joint,true); }catch(e){} im.part.impaled=false; } impaled.length=0; tearT=0; }
 function impaleTick(){
   pokeCD-=DT; if(pg()) return;
@@ -1515,7 +1579,7 @@ function impaleTick(){
       const nx=Math.min(S.x-(p===T?0.3:0.16),t.x+Math.max(0.3,Math.min(1.6,v.x*0.09))), pos={x:nx,y:S.y+(t.y-S.y)*0.25,z:S.z+(t.z-S.z)*0.25};
       p.body.setTranslation(pos,true); p.body.setLinvel({x:0,y:0,z:0},true); p.body.setAngvel({x:0,y:0,z:0},true);
       const q=p.body.rotation(), jd=RAPIER.JointData.fixed(pos,{x:0,y:0,z:0,w:1},{x:0,y:0,z:0},{x:-q.x,y:-q.y,z:-q.z,w:q.w});
-      p.impaled=true; impaled.push({part:p,joint:world.createImpulseJoint(jd,groundBody,p.body,true)});
+      impaleStep=stepN; p.impaled=true; impaled.push({part:p,joint:world.createImpulseJoint(jd,groundBody,p.body,true)});
       const at=new THREE.Vector3(pos.x,pos.y,pos.z), pq=Q(q).invert();
       blood(at,46,6,new THREE.Vector3(1,0.3,0)); blood(at,30,5,new THREE.Vector3(-1,0.2,0));
       for(const dir of [1,-1]) gush.push({jr:null,part:p,local:new THREE.Vector3(dir*0.12,0,0).applyQuaternion(pq),dirL:new THREE.Vector3(dir,0.25,0).applyQuaternion(pq),t:3,tt:0,big:true});
@@ -1524,6 +1588,94 @@ function impaleTick(){
   // a limb held on the spike: keep pulling away (or jump) and it tears off and stays behind
   if(impaled.length && !dead){ const pull=inp.jump || Math.hypot(inp.x,inp.z)>0.3; tearT=pull?tearT+DT:0;
     if(tearT>0.45){ tearT=0; for(const im of impaled){ let part=im.part, jr=jointOf(part); while(jr && jr.broken){ part=jr.parent; jr=jointOf(part); } if(part!==T && jr) detach(part); } } }
+}
+// --- slicing: a blade cuts a body part in two along a flat plane ---
+// Nothing is re-meshed. The part and the cut-off piece draw the same model, each hidden on its far side of the cut by a clipping
+// plane (nearly free on the graphics card), and the inside of the shell is drawn flat dark red so the cut reads as solid.
+// Physics gets a second body for the piece, and both halves get a ball collider sized to what is left of them.
+renderer.localClippingEnabled=true;
+const cuts=[], slicePieces=[], cutOf=new WeakMap(); let viewStep=Infinity;
+const insideM=new THREE.MeshBasicMaterial({color:0x5c0810,side:THREE.BackSide});
+const FARP=new THREE.Plane(new THREE.Vector3(0,1,0),1e6), cutInv=new THREE.Matrix4(), cutV=new THREE.Vector3();
+function cutSetup(mesh,defs){ // give this mesh its own materials, all clipped by one shared list of planes
+  const c={mesh,defs,world:defs.map(()=>new THREE.Plane()),inside:null,mats:[]};
+  mesh.traverse(o=>{ if(!o.isMesh || o.userData.inside) return; if(o!==mesh || !mesh.userData.ownMat){ const src=o.material; o.material=src.clone(); o.material.onBeforeCompile=src.onBeforeCompile; o.material.customProgramCacheKey=src.customProgramCacheKey; }
+    o.material.clippingPlanes=c.world; o.material.clipShadows=true; o.material.needsUpdate=true; c.mats.push(o.material); });
+  const im=insideM.clone(); im.clippingPlanes=c.world; c.inside=new THREE.Mesh(mesh.geometry,im); c.inside.userData.inside=true; mesh.add(c.inside);
+  cutOf.set(mesh,c); cuts.push(c); return c; }
+function cutAdd(c,def){ c.defs.push(def); c.world.push(new THREE.Plane()); for(const m of c.mats) m.needsUpdate=true; c.inside.material.needsUpdate=true; }
+function updateCuts(){ // planes are stored in each mesh's own space and carried into the world every frame; in a replay a cut only shows once its moment has come
+  for(const c of cuts){ c.mesh.updateWorldMatrix(true,false); let any=false;
+    for(let i=0;i<c.defs.length;i++){ const d=c.defs[i]; if(d.born<=viewStep){ c.world[i].copy(d.plane).applyMatrix4(c.mesh.matrixWorld); any=true; } else c.world[i].copy(FARP); }
+    c.inside.visible=any; } }
+function halfStats(mesh,lp){ // where the model's points fall on each side of the cut: share, middle and reach of each half
+  const pos=mesh.geometry.attributes.position, s=mesh.scale, out=[{n:0,c:new THREE.Vector3(),r:0},{n:0,c:new THREE.Vector3(),r:0}];
+  for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.n++; h.c.add(cutV); }
+  for(const h of out) if(h.n) h.c.divideScalar(h.n);
+  for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.r=Math.max(h.r,cutV.distanceTo(h.c)); }
+  for(const h of out){ h.c.multiply(s); h.r*=Math.min(s.x,s.y,s.z); h.share=h.n/pos.count; }
+  return out; }
+// cut one mesh/body along a world plane; the positive side stays with the body, the rest becomes a loose piece. Returns the piece, or null for a graze
+function sliceBody(mesh,body,wp,rad){
+  const t=body.translation(), q=body.rotation(); mesh.position.set(t.x,t.y,t.z); mesh.quaternion.set(q.x,q.y,q.z,q.w); mesh.updateWorldMatrix(true,false);
+  const lp=wp.clone().applyMatrix4(cutInv.copy(mesh.matrixWorld).invert()), st=halfStats(mesh,lp);
+  if(st[0].share<0.1 || st[1].share<0.1) return null;
+  const old=cutOf.get(mesh), m2=mesh.clone(true); m2.userData={};
+  for(const ch of [...m2.children]) if(ch.userData.inside) m2.remove(ch);
+  const c2=cutSetup(m2,[...(old?old.defs:[]).map(d=>({plane:d.plane.clone(),born:d.born})),{plane:lp.clone().negate(),born:stepN}]);
+  if(old) cutAdd(old,{plane:lp,born:stepN}); else cutSetup(mesh,[{plane:lp,born:stepN}]);
+  const lv=body.linvel(), av=body.angvel(), n=wp.normal;
+  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
+  const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), col=world.createCollider(RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_LIMB),rb);
+  scene.add(m2); links.push({body:rb,mesh:m2});
+  const piece={body:rb,mesh:m2,col,rad:r2,cutN:1,lastCut:{}}; slicePieces.push(piece);
+  // blood: a sheet of it from both faces of the cut
+  const cp=wp.projectPoint(new THREE.Vector3(t.x,t.y,t.z),new THREE.Vector3()), iq=Q(q).invert();
+  blood(cp,34,5,n.clone()); blood(cp,34,5,n.clone().negate());
+  const loc=cp.clone().sub(new THREE.Vector3(t.x,t.y,t.z)).applyQuaternion(iq);
+  gush.push({jr:null,part:{body},local:loc.clone(),dirL:n.clone().negate().applyQuaternion(iq),t:2.2,tt:0,big:true},{jr:null,part:{body:rb},local:loc.clone(),dirL:n.clone().applyQuaternion(iq),t:1.6,tt:0,big:true});
+  return {piece,keep:st[0]};
+}
+function slicePart(p,wp){ // a part of the living bunny meets a blade
+  if(pg()){ bonk(V(p.body.translation()),true); return false; }
+  if((p.cutN||0)>=2) return false;
+  const jr=jointOf(p), q=Q(p.body.rotation()), t=V(p.body.translation());
+  const keepAt=(jr&&!jr.broken)? jr.lb.clone().applyQuaternion(q).add(t) : t;      // the half still joined to the body stays
+  const plane=wp.clone(); if(plane.distanceToPoint(keepAt)<0) plane.negate();
+  if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
+  p.mesh.userData.ownMat=true;
+  const res=sliceBody(p.mesh,p.body,plane,p.rad); if(!res) return false;
+  if(!p.shape0) p.shape0=p.col.shape;
+  p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setTranslationWrtParent({x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
+  p.cutN=(p.cutN||0)+1; limbsLost++; dollDirty=true; p.dmg=Math.max(p.dmg,0.6); p.mesh.material.color.copy(p.base).lerp(BLOODC,0.5);
+  if(jr && !jr.broken){ jr.cut=true; jr.loose=true; }
+  // anything that was joined on beyond the cut goes with it
+  for(const j2 of B.joints) if(j2.parent===p && !j2.broken && plane.distanceToPoint(j2.la.clone().applyQuaternion(q).add(t))<0) detach(j2.child);
+  gsnd('stab',0.9,1.1); gsnd('rip',0.5,1.1,0.02); sfx.splat(0.9); hitstop=0.08; shake=Math.max(shake,0.5);
+  if(p===T || p.name==='head'){ whimper(1); chaos(5); die('slice'); } else { whimper(0.85); chaos(2.5); }
+  return true;
+}
+function clearCuts(){ // back to whole: called when the bunny is put back together
+  for(const c of cuts){ if(c.inside.parent) c.inside.parent.remove(c.inside); c.inside.material.dispose(); for(const m of c.mats){ m.clippingPlanes=null; m.needsUpdate=true; } cutOf.delete(c.mesh); }
+  cuts.length=0;
+  for(const s of slicePieces){ const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); } slicePieces.length=0;
+  for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.cutN=0; p.lastCut=null; }
+  for(const j of B.joints) j.cut=false;
+}
+// --- blades. Each one answers a single question every step: is this point (with this radius) being cut right now, and along which plane? ---
+const bladeP=new THREE.Plane(), XN=new THREE.Vector3(1,0,0), YN=new THREE.Vector3(0,1,0);
+function bladeTick(){
+  const tx=T.body.translation().x;
+  for(const b of blades){ if(Math.abs(b.x-tx)>9) continue; b.update();
+    const hit=(o,rad)=>{ o.lastCut=o.lastCut||{}; if((o.lastCut[b.id]||-9)>goreClock-1) return null; const t=o.body.translation(); return b.test(t,rad)?t:null; };
+    for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
+      const t=hit(p,p.rad); if(!t) continue; p.lastCut[b.id]=goreClock;
+      if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
+      slicePart(p,bladeP); }
+    if(pg()) continue;
+    for(const s of [...slicePieces]){ if(s.cutN>=2 || slicePieces.length>26) continue; const t=hit(s,s.rad); if(!t) continue; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
+      if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
+      const r=sliceBody(s.mesh,s.body,bladeP.clone(),s.rad); if(r){ s.cutN++; r.piece.cutN=2; gsnd('stab',0.5,1.2); } } }
 }
 function stickIn(p,a,hitPos){ // leave a copy of the arrow lodged in the part
   const m=arrowMesh(a.fast), pq=Q(p.body.rotation()).invert();
@@ -1585,7 +1737,7 @@ function physStep(){
   world.step(eq);
   for(const l of links){ const t=l.body.translation(), q=l.body.rotation(), fresh=!l.c; if(fresh){ l.c=new Float32Array(7); l.p=new Float32Array(7); }
     const c=l.c; c[0]=t.x;c[1]=t.y;c[2]=t.z;c[3]=q.x;c[4]=q.y;c[5]=q.z;c[6]=q.w; if(fresh) l.p.set(c); }
-  handleEvents(); spikeCheck(); arrowTick(goreClock); impaleTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
+  handleEvents(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
   if(pending && stepN>=pending.step+84) startReplay(); // 0.75 s before the moment and 1.4 s after it
 }
 function handleEvents(){
@@ -1641,7 +1793,7 @@ function hitProp(pr,F,other){
 function updateDoll(){
   if(!dollDirty) return; dollDirty=false;
   for(const jr of B.joints){ const el=$('d_'+jr.child.name);
-    el.setAttribute('class', jr.broken?'gone':jr.loose?'loose':'ok'); }
+    el.setAttribute('class', (jr.broken||jr.cut)?'gone':jr.loose?'loose':'ok'); }
   $('lost').textContent='Limbs lost '+limbsLost;
 }
 
@@ -1649,6 +1801,7 @@ function updateDoll(){
 function die(why){ if(dead) return; dead=true; deadT=0; deadWhy=why; clearGrabOn(null);
  }
 function repairBunny(){
+  clearCuts();
   for(const jr of B.joints){
     if(jr.broken){ jr.joint=mkJoint(jr.kind,jr.la,jr.lb,jr.parent.body,jr.child.body); jr.broken=false; }
     jr.loose=false; jr.stumps.length=0; jr.child.col.setCollisionGroups(G_BUNNY); B.colliders.add(jr.child.col.handle);
@@ -1802,7 +1955,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
