@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-2236">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-2236</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-2346">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-2346</span></div>
 </aside>
 
 <script>
@@ -203,7 +203,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261219-2236'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261219-2346'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -247,6 +247,80 @@ const mat = c => new THREE.MeshStandardMaterial({color:c,roughness:0.65});
 const M = {pink:mat(0xf59ac4), pinkIn:mat(0xffd3e6), white:mat(0xfff7fb), black:mat(0x1a1020),
   top:mat(0x7fd6c2), side:mat(0x2f6a66), crate:mat(0xe0a458), bar:mat(0xff6b6b), plat:mat(0xffd166),
   tramp:mat(0x8a7cf0), carrot:mat(0xff8a3d), leaf:mat(0x5cc26b), pole:mat(0xe8e1ea)};
+// ---------- look: plush bunny, polished metal, cosmic sky, comets ----------
+// Equirect textures are painted once at load by a shader, so the sky costs nothing per frame.
+function bakeEquirect(w,h,frag){
+  const rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,depthBuffer:false}), sc=new THREE.Scene(), cm=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:frag})));
+  renderer.setRenderTarget(rt); renderer.render(sc,cm); renderer.setRenderTarget(null);
+  rt.texture.mapping=THREE.EquirectangularReflectionMapping; rt.texture.wrapS=THREE.RepeatWrapping; return rt.texture;
+}
+const SKYLIB=`varying vec2 vUv;
+  vec3 dirOf(vec2 uv){ float ph=(uv.x-0.5)*6.2831853, th=(uv.y-0.5)*3.1415927; return vec3(cos(th)*cos(ph),sin(th),cos(th)*sin(ph)); }
+  float h3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+  float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+    return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+  float fbm(vec3 p){ float a=0.5, s=0.; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+7.1; a*=0.5; } return s; }`;
+try{
+  // sky: near-black blue, one soft band of nebula in magenta, teal and violet, fine stars with a few brighter tinted ones
+  scene.background=bakeEquirect(2048,1024,SKYLIB+`
+    void main(){ vec3 d=dirOf(vUv);
+      vec3 col=mix(vec3(0.006,0.010,0.028),vec3(0.016,0.012,0.040),smoothstep(-0.4,0.7,d.y));
+      float band=exp(-pow(dot(d,normalize(vec3(0.42,0.88,0.12)))*2.4,2.));
+      float n1=fbm(d*2.3+1.7), n2=fbm(d*3.4-4.2), n3=fbm(d*5.1+9.3);
+      col+=band*(vec3(0.20,0.035,0.24)*smoothstep(0.42,0.80,n1)+vec3(0.02,0.16,0.21)*smoothstep(0.46,0.84,n2)+vec3(0.10,0.07,0.26)*smoothstep(0.5,0.9,n3))*0.4;
+      col+=band*vec3(0.30,0.16,0.10)*pow(n1*n2*1.9,3.)*0.5;            // a few warm cores
+      col*=0.75+0.5*fbm(d*7.0);                                        // dust lanes
+      for(int k=0;k<2;k++){ float S=k==0?260.:120.; vec3 g=d*S, c=floor(g), f=fract(g)-0.5; float h=h3(c+float(k)*31.7);
+        float st=step(k==0?0.9955:0.9985,h)*smoothstep(k==0?0.16:0.22,0.,length(f))*(0.35+0.65*h3(c+5.3));
+        col+=st*mix(vec3(0.75,0.85,1.),vec3(1.,0.86,0.72),h3(c+11.1))*(k==0?0.8:1.6)*(0.6+0.6*band); }
+      gl_FragColor=vec4(col,1.); }`);
+  scene.fog.color.set(0x070b18);
+}catch(e){}
+// reflections for the metal: a bright soft studio, kept separate from the dark sky so blades and spikes read as polished steel
+let metalEnv=null;
+try{ const pm=new THREE.PMREMGenerator(renderer);
+  metalEnv=pm.fromEquirectangular(bakeEquirect(256,128,SKYLIB+`
+    void main(){ vec3 d=dirOf(vUv); vec3 col=mix(vec3(0.03,0.04,0.07),vec3(0.55,0.62,0.78),smoothstep(-0.15,0.9,d.y));
+      col+=vec3(1.6,1.5,1.4)*smoothstep(0.86,0.97,dot(d,normalize(vec3(0.5,0.75,0.45))));
+      col+=vec3(0.9,0.35,0.7)*smoothstep(0.75,0.98,dot(d,normalize(vec3(-0.8,0.15,0.5))))*0.7;
+      col+=vec3(0.2,0.7,0.8)*smoothstep(0.75,0.98,dot(d,normalize(vec3(0.6,0.1,-0.8))))*0.6;
+      gl_FragColor=vec4(col,1.); }`)).texture; pm.dispose(); }catch(e){}
+M.metal=new THREE.MeshStandardMaterial({color:0xe6ebf2,metalness:1,roughness:0.16,envMap:metalEnv,envMapIntensity:1.25});
+if(!metalEnv){ M.metal.metalness=0.6; M.metal.roughness=0.3; }
+// fresnel rim: surfaces turning away from the camera glow a paler shade of their own color, like light caught in fuzz
+function plushify(m){ m.userData.plush=true;
+  m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    { float fr=pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0),2.4); totalEmissiveRadiance+=mix(diffuseColor.rgb,vec3(1.0),0.55)*fr*0.42; }`); };
+  return m; }
+// plush: felt-like fuzz (a fine bump) with a soft pale rim that catches the light at grazing angles
+{ const cv=document.createElement('canvas'); cv.width=cv.height=128; const c=cv.getContext('2d'), im=c.createImageData(128,128);
+  for(let i=0;i<128*128;i++){ const v=110+Math.random()*145; im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v; im.data[i*4+3]=255; } c.putImageData(im,0,0);
+  const fuzz=new THREE.CanvasTexture(cv); fuzz.wrapS=fuzz.wrapT=THREE.RepeatWrapping; fuzz.repeat.set(5,5);
+  const plush=(c0,rim)=>plushify(new THREE.MeshPhysicalMaterial({color:c0,roughness:1,metalness:0,sheen:1,sheenRoughness:0.38,sheenColor:new THREE.Color(rim),bumpMap:fuzz,bumpScale:0.9}));
+  M.pink=plush(0xf08fbc,0xffe3f0); M.pinkIn=plush(0xffc9e0,0xffffff); M.white=plush(0xfff4f8,0xffffff); }
+// comets: now and then one drifts across the far sky with a long soft tail
+const comets=[]; let nextComet=8;
+const cometTex=(()=>{ const cv=document.createElement('canvas'); cv.width=512; cv.height=64; const c=cv.getContext('2d');
+  const g=c.createLinearGradient(0,0,512,0); g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(0.55,'rgba(255,255,255,0.10)'); g.addColorStop(0.9,'rgba(255,255,255,0.45)'); g.addColorStop(1,'rgba(255,255,255,0)');
+  for(let y=0;y<64;y++){ const k=1-Math.abs(y-32)/32; c.globalAlpha=k*k*k; c.fillStyle=g; c.fillRect(0,y,512,1); }
+  c.globalAlpha=1; const r=c.createRadialGradient(468,32,0,468,32,30); r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(0.25,'rgba(255,255,255,0.55)'); r.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=r; c.fillRect(430,0,82,64); const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t; })();
+function tickComets(dt){
+  nextComet-=dt;
+  if(nextComet<=0 && comets.length<2){ nextComet=15+Math.random()*15;
+    const sgn=Math.random()<0.5?-1:1, a=-(0.04+Math.random()*0.12), sp=5+Math.random()*4, len=14+Math.random()*10;
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(len,len*0.085),new THREE.MeshBasicMaterial({map:cometTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,opacity:0,
+      color:[0xbfe9ff,0xffd9f2,0xfff1c9,0xd9d2ff][Math.floor(Math.random()*4)]}));
+    m.position.set(cam.position.x-sgn*52, cam.position.y+3+Math.random()*7, -72); m.rotation.z=Math.atan2(Math.sin(a),sgn*Math.cos(a)); m.renderOrder=-1; scene.add(m);
+    comets.push({m,vx:sgn*Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0,life:104/sp}); }
+  for(let i=comets.length-1;i>=0;i--){ const c=comets[i]; c.t+=dt; c.m.position.x+=c.vx*dt; c.m.position.y+=c.vy*dt;
+    c.m.material.opacity=0.6*Math.min(1,c.t/2.5,(c.life-c.t)/3);
+    if(c.t>=c.life){ scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); comets.splice(i,1); } }
+}
+
+
 
 const links = []; // {body, mesh}
 // groups: world 1, attached bunny parts 2 (touch world and loose limbs), severed limbs 4 (touch world and bunny)
@@ -399,8 +473,8 @@ function saw(x){ const g=new THREE.Group();
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,1.2,20),M.side));
   const bar=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.35,0.35),M.bar); bar.position.y=0.55; g.add(bar);
   [-2.8,2.8].forEach(bx=>{ const sw=new THREE.Group(); sw.position.set(bx,0.55,0);
-    sw.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.06,24),M.pole));
-    for(let i=0;i<14;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,4),M.pole); const a=i/14*Math.PI*2; t.position.set(Math.cos(a)*0.62,0,Math.sin(a)*0.62); t.rotation.set(0,-a,-Math.PI/2); sw.add(t);}
+    sw.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.06,24),M.metal));
+    for(let i=0;i<14;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,4),M.metal); const a=i/14*Math.PI*2; t.position.set(Math.cos(a)*0.62,0,Math.sin(a)*0.62); t.rotation.set(0,-a,-Math.PI/2); sw.add(t);}
     saws.push(sw); g.add(sw); sharp.push(sw);
     const pad=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),padM); pad.position.set(bx,0.55,0); g.add(pad); soft.push(pad); });
   const b=kin(x,gy(x),0,g,[RAPIER.ColliderDesc.cylinder(0.6,0.35),RAPIER.ColliderDesc.cuboid(2.8,0.175,0.175).setTranslation(0,0.55,0)]);
@@ -410,7 +484,7 @@ function hammer(x,ph){ const HY=gy(x)+5.3, g=new THREE.Group();
   const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4.6,10),M.pole); arm.position.y=-2.3; g.add(arm);
   const head=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,1.6,20),M.bar); head.rotation.z=Math.PI/2; head.position.y=-4.6; g.add(head);
   const hs=new THREE.Group(); g.add(hs); sharp.push(hs);
-  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; for(const sx of [-0.45,0.45]){ const sp=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.45,6),M.pole);
+  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; for(const sx of [-0.45,0.45]){ const sp=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.45,6),M.metal);
     sp.position.set(sx,-4.6+Math.sin(a)*0.72,Math.cos(a)*0.72); sp.rotation.x=a; hs.add(sp);} }
   for(const sx of [-0.8,0.8]){ const cap=new THREE.Mesh(new THREE.SphereGeometry(0.56,16,12),padM); cap.scale.x=0.45; cap.position.set(sx,-4.6,0); g.add(cap); soft.push(cap); }
   const b=kin(x,HY,0,g,[RAPIER.ColliderDesc.cylinder(0.8,0.55).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)).setTranslation(0,-4.6,0)]);
@@ -422,7 +496,7 @@ function spikes(x0,x1,z0,z1){
   spikeZones.push({x0,x1,z0,z1});
   const xm=(x0+x1)/2, q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.atan(gslope(xm)));
   const nx=Math.max(2,Math.round((x1-x0)/0.24)), nz=Math.max(2,Math.round((z1-z0)/0.24));
-  const cones=new THREE.InstancedMesh(new THREE.ConeGeometry(0.09,0.36,5),M.pole,nx*nz); let n=0; const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1);
+  const cones=new THREE.InstancedMesh(new THREE.ConeGeometry(0.09,0.36,8),M.metal,nx*nz); let n=0; const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1);
   for(let i=0;i<nx;i++) for(let k=0;k<nz;k++){ const x=x0+(i+0.5)*(x1-x0)/nx; LM.compose(v.set(x,gy(x)+0.17,z0+(k+0.5)*(z1-z0)/nz),q,s1); cones.setMatrixAt(n++,LM); }
   cones.castShadow=true; scene.add(cones); sharp.push(cones);
   { const jx=Math.max(1,Math.round((x1-x0)/0.5)), jz=Math.max(1,Math.round((z1-z0)/0.5)), s2=new THREE.Vector3();
@@ -480,7 +554,7 @@ function part(name, shape, x,y,z, mesh, density=1){
   const col = world.createCollider(shape.setDensity(density).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_BUNNY),rb);
   B.colliders.add(col.handle);
   mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(mesh);
-  mesh.material = mesh.material.clone();
+  { const src=mesh.material; mesh.material=src.clone(); if(src.userData.plush) plushify(mesh.material); }
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
   const p = {name,body:rb,mesh,col,home:new THREE.Vector3(x,y,z),base:mesh.material.color.clone(),dmg:0,grate:0,stumps:[]};
   p.scale0=[mesh.scale.x,mesh.scale.y,mesh.scale.z];
@@ -499,7 +573,7 @@ function bunny(){
   const headM = new THREE.Mesh(new THREE.SphereGeometry(0.32,20,16),M.pink);
   [-1,1].forEach(s=>{ const e=new THREE.Mesh(new THREE.SphereGeometry(0.06,10,8),M.black); e.position.set(0.12*s,0.06,0.27); headM.add(e);
     const h=new THREE.Mesh(new THREE.SphereGeometry(0.02,6,6),M.white); h.position.set(0.13*s+0.02,0.09,0.32); headM.add(h); B.eyes.push({e,h,s,popped:false});
-    const ch=new THREE.Mesh(new THREE.SphereGeometry(0.05,8,6),M.pinkIn); ch.position.set(0.2*s,-0.06,0.24); headM.add(ch); });
+    const ch=new THREE.Mesh(new THREE.SphereGeometry(0.06,10,8),M.white); ch.position.set(0.2*s,-0.06,0.24); headM.add(ch); });
   const nose=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,6),mat(0xd94f8a)); nose.position.set(0,-0.02,0.32); headM.add(nose);
   part('head',RAPIER.ColliderDesc.ball(0.32),0,1.77,0,headM,0.8);
   part('tail',RAPIER.ColliderDesc.ball(0.12),0,0.8,-0.36,new THREE.Mesh(new THREE.SphereGeometry(0.13,12,10),M.white),0.3);
@@ -1228,7 +1302,7 @@ function spikeCheck(){
 // --- arrows: volleys fly down the track at chest height. Normal ones stick in the bunny; fast red ones tear straight through. ---
 // Flopping drops the bunny under them. In family mode they are suction darts that stick and bonk.
 const arrows=[], LANES=[-2.3,-0.8,0.8,2.3];
-const shaftM=new THREE.MeshStandardMaterial({color:0xd8c9a3,roughness:0.8}), tipM=new THREE.MeshStandardMaterial({color:0xc9ccd6,roughness:0.3,metalness:0.6}),
+const shaftM=new THREE.MeshStandardMaterial({color:0xd8c9a3,roughness:0.8}), tipM=M.metal,
   fletchM=new THREE.MeshStandardMaterial({color:0xfff35c,side:THREE.DoubleSide}), fastM=new THREE.MeshStandardMaterial({color:0xff2b4a,emissive:0x7a0010,side:THREE.DoubleSide}),
   dartM=new THREE.MeshStandardMaterial({color:0x5ad1ff,roughness:0.6}), cupM=new THREE.MeshStandardMaterial({color:0xff7a3d,roughness:0.5});
 function arrowMesh(fast){ // points along -x, tip at x=-0.45
@@ -1455,6 +1529,7 @@ function frame(now){
       m.quaternion.set(p[3]*b+c[3]*sg,p[4]*b+c[4]*sg,p[5]*b+c[5]*sg,p[6]*b+c[6]*sg).normalize(); } }
   const tp=T.mesh.position.clone(); // camera follows the blended position, so it doesn't shimmer against the bunny
   tickFps(now);
+  tickComets(dt);
   { const L=levels[level]; L.carrot.rotation.y += dt*1.5; L.carrot.position.y = L.goal.y + Math.sin(now/400)*0.12; }
   const portrait = innerWidth<innerHeight;
   const want = new THREE.Vector3(tp.x+(portrait?0.5:2), tp.y+(portrait?3.6:3.2), tp.z*0.4+(portrait?11:10));
