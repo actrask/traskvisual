@@ -142,7 +142,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1318">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1318</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1323">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1323</span></div>
 </aside>
 
 <script>
@@ -214,7 +214,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1318'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1323'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -523,17 +523,33 @@ function saw(x){ const g=new THREE.Group(), add=(geo,m,px,py,pz,par=g)=>{ const 
   const b=kin(x,gy(x),0,g,[RAPIER.ColliderDesc.cylinder(0.6,0.35),RAPIER.ColliderDesc.cuboid(2.8,0.175,0.175).setTranslation(0,0.55,0)]);
   spinners.push({body:b,ph:spinners.length*1.1}); hazardBodies.add(b.handle); }
 // spiked hammer swinging across the track
-function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group();
-  const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4.6,10),M.pole); arm.position.y=-2.3; g.add(arm);
-  const head=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,1.6,20),M.bar); head.rotation.z=Math.PI/2; head.position.y=-4.6; g.add(head);
+function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
+  const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; }, lay=o=>{ o.rotation.z=Math.PI/2; return o; };
+  // swinging part: an eye on the axle, a polished shaft, a socket, and a banded drum with two rings of spikes
+  lay(add(new THREE.CylinderGeometry(0.2,0.2,0.3,16),steelM,0,0,0));
+  add(new THREE.CylinderGeometry(0.085,0.085,3.9,12),M.metal,0,-2.05,0);
+  add(new THREE.CylinderGeometry(0.13,0.24,0.42,16),steelM,0,HD+0.72,0); add(new THREE.CylinderGeometry(0.15,0.15,0.06,16),boltM,0,HD+0.96,0);
+  lay(add(new THREE.CylinderGeometry(0.55,0.55,1.5,28),M.bar,0,HD,0));
+  for(const sx of [-0.79,0.79]){ lay(add(new THREE.CylinderGeometry(sx<0?0.55:0.46,sx<0?0.46:0.55,0.1,28),steelM,sx,HD,0));   // chamfered steel end
+    lay(add(new THREE.CylinderGeometry(0.16,0.16,0.04,6),boltM,sx*1.07,HD,0)); }                                             // hub bolt
+  for(const sx of [-0.45,0.45]) lay(add(new THREE.CylinderGeometry(0.575,0.575,0.26,28),steelM,sx,HD,0));                    // the bands the spikes are set in
+  lay(add(new THREE.CylinderGeometry(0.565,0.565,0.07,28),steelM,0,HD,0));
   const hs=new THREE.Group(); g.add(hs); sharp.push(hs);
-  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; for(const sx of [-0.45,0.45]){ const sp=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.45,6),M.metal);
-    sp.position.set(sx,-4.6+Math.sin(a)*0.72,Math.cos(a)*0.72); sp.rotation.x=a; hs.add(sp);} }
-  for(const sx of [-0.8,0.8]){ const cap=new THREE.Mesh(new THREE.SphereGeometry(0.56,16,12),padM); cap.scale.x=0.45; cap.position.set(sx,-4.6,0); g.add(cap); soft.push(cap); }
-  const b=kin(x,HY,0,g,[RAPIER.ColliderDesc.cylinder(0.8,0.55).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)).setTranslation(0,-4.6,0)]);
+  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, sy=Math.sin(a), cz=Math.cos(a); for(const sx of [-0.45,0.45]){
+    const sp=add(new THREE.ConeGeometry(0.095,0.44,10),M.metal,sx,HD+sy*0.8,cz*0.8,hs); sp.rotation.x=Math.PI/2-a;         // tip points straight out from the drum
+    const nut=add(new THREE.CylinderGeometry(0.125,0.125,0.05,6),boltM,sx,HD+sy*0.595,cz*0.595,hs); nut.rotation.x=Math.PI/2-a; } }
+  for(const sx of [-0.8,0.8]){ const cap=new THREE.Mesh(new THREE.SphereGeometry(0.56,16,12),padM); cap.scale.x=0.45; cap.position.set(sx,HD,0); g.add(cap); soft.push(cap); }
+  const b=kin(x,HY,0,g,[RAPIER.ColliderDesc.cylinder(0.8,0.55).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)).setTranslation(0,HD,0)]);
   hammers.push({body:b,ph}); hazardBodies.add(b.handle);
-  const post=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,5.75),M.side); post.position.set(x,HY,-2.675); scene.add(post); // the head and its spikes reach z=-4.95 at full swing, so the pylon stands behind that, outside the track
-  const p=new THREE.Mesh(new THREE.BoxGeometry(0.3,30,0.3),M.side);p.position.set(x,HY-14.85,-5.4);p.castShadow=true;scene.add(p); }
+  // fixed frame: a pylon standing behind the full swing, a beam out over the track ending in a fork that carries the axle, and a brace
+  const f=new THREE.Group(); f.position.set(x,HY,0); scene.add(f);
+  add(new THREE.BoxGeometry(0.3,30,0.3),M.side,0,-14.55,-5.4,f);
+  add(new THREE.BoxGeometry(0.3,0.3,5.2),M.side,0,0.45,-2.95,f);
+  add(new THREE.BoxGeometry(0.2,0.2,1.9),M.side,0,-0.3,-4.7,f).rotation.x=-Math.PI/4;
+  for(const sx of [-0.21,0.21]) add(new THREE.BoxGeometry(0.07,0.85,0.4),steelM,sx,0.12,0,f);
+  add(new THREE.BoxGeometry(0.5,0.12,0.5),steelM,0,0.54,0,f);
+  lay(add(new THREE.CylinderGeometry(0.07,0.07,0.62,10),boltM,0,0,0,f));
+  for(const sx of [-0.31,0.31]) lay(add(new THREE.CylinderGeometry(0.11,0.11,0.04,6),boltM,sx,0,0,f)); }
 // spikes: anything low over a zone gets hit (see spikeCheck)
 function spikes(x0,x1,z0,z1){
   spikeZones.push({x0,x1,z0,z1});
