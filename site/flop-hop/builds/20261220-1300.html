@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1252">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1252</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1300">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1300</span></div>
 </aside>
 
 <script>
@@ -204,7 +204,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1252'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1300'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -341,7 +341,7 @@ const hazardBodies=new Set();
 let lx=-6, ly=0, lv=-1; const X0=lx;
 const to=(dx,dy,kind='g')=>{ segs.push({ax:lx,ay:ly,bx:lx+dx,by:ly+dy,kind,lv}); lx+=dx; ly+=dy; };
 const at=(fn,dx=0,...a)=>{ const x=lx+dx, l=lv; later.push(()=>fn(x,...a,l)); };
-const signsLater=[], tallX=[]; // signs go in last, once every tall post and flag has a place, so they can step aside
+const signsLater=[], tallX=[], signX=[]; // signs go in last, once every tall post and flag has a place, so they can step aside
 const S=(dx,lines,dy=0)=>{ const x=lx+dx; signsLater.push(()=>sign(x,lines,dy)); };
 const flat=l=>to(l,0), ramp=(l,dy)=>to(l,dy);
 const stairsUp=(n,run=0.6,rise=0.35)=>{ for(let i=0;i<n;i++){ to(0,rise); to(run,0); } };
@@ -431,7 +431,10 @@ const slideCols = new Set();
   posts.count=n; posts.castShadow=true; scene.add(posts);
 }
 function sign(x,lines,dy=0,alt=false){
-  if(!alt) for(let i=0;i<4;i++){ const t=tallX.find(t=>Math.abs(t-x)<3.1); if(t===undefined) break; x=t+(x>=t?3.2:-3.2); }
+  if(!alt){ // take the nearest spot that is clear of tall posts and of every sign already up, so two signs never share a place
+    const free=(c,gap)=>!tallX.some(t=>Math.abs(t-c)<gap) && !signX.some(t=>Math.abs(t-c)<5.6); let best=null;
+    for(const gap of [3.1,0]){ for(let d=0;d<=16 && best===null;d+=0.4) for(const c of [x-d,x+d]) if(c>X0+3 && c<X1-3 && free(c,gap)){ best=c; break; } if(best!==null) break; }
+    if(best!==null) x=best; signX.push(x); }
   const cv=document.createElement('canvas'); cv.width=1024; cv.height=448; const c=cv.getContext('2d'); c.scale(2,2);
   c.fillStyle='#16242d'; c.fillRect(0,0,512,224); c.strokeStyle='#ff2bd6'; c.lineWidth=12; c.strokeRect(6,6,500,212);
   c.fillStyle='#fff35c'; c.textAlign='center'; c.textBaseline='middle';
