@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-2203">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-2203</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-2219">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-2219</span></div>
 </aside>
 
 <script>
@@ -203,7 +203,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261219-2203'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261219-2219'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -762,6 +762,51 @@ const sfx = {
   ding(){ tone(.2,880,880,.22,'triangle'); setTimeout(()=>tone(.5,1320,1318,.22,'triangle'),150); },
 };
 
+// --- the bunny's voice: a small synthesized whimper. sev 0..1 = how bad and how sudden the injury is. ---
+// Mild: a soft "mm" or "eep". Middling: a yelp that trails into a whine. Severe: a high quivering squeal that breaks and falls into little sobs.
+// Pitch, length and pattern are picked at random each time so it doesn't repeat.
+let lastWh=0, lastSev=0;
+function vox(t0,dur,pts,vol,vibHz,vibDepth,trem,breath){
+  const o=ac.createOscillator(); o.type='sawtooth';
+  pts.forEach(([u,f],i)=>{ if(i) o.frequency.exponentialRampToValueAtTime(f,t0+u*dur); else o.frequency.setValueAtTime(f,t0); });
+  const l=ac.createOscillator(), lg=ac.createGain(); l.frequency.value=vibHz; lg.gain.setValueAtTime(vibDepth*0.2,t0); lg.gain.linearRampToValueAtTime(vibDepth,t0+dur*0.5); l.connect(lg).connect(o.frequency);
+  const env=ac.createGain(); env.gain.setValueAtTime(0.0001,t0); env.gain.exponentialRampToValueAtTime(vol,t0+Math.min(0.035,dur*0.3));
+  env.gain.setValueAtTime(vol,t0+dur*0.55); env.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=4200; lp.connect(env).connect(ac.destination);
+  for(const [F,Qv,g] of [[1150,4,1],[2700,7,0.55],[3900,8,0.2]]){ const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=F*rnd(0.94,1.06); bp.Q.value=Qv;
+    const fg=ac.createGain(); fg.gain.value=g; o.connect(bp).connect(fg).connect(lp); }
+  if(trem>0){ const t=ac.createOscillator(), tg=ac.createGain(); t.frequency.value=rnd(15,22); tg.gain.value=vol*trem; t.connect(tg).connect(env.gain); t.start(t0); t.stop(t0+dur); }
+  if(breath>0 && noiseBuf){ const n=ac.createBufferSource(); n.buffer=noiseBuf; const nf=ac.createBiquadFilter(); nf.type='bandpass'; nf.frequency.value=3200; nf.Q.value=1.2;
+    const ng=ac.createGain(); ng.gain.setValueAtTime(0.0001,t0); ng.gain.exponentialRampToValueAtTime(vol*breath,t0+0.03); ng.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    n.connect(nf).connect(ng).connect(ac.destination); n.start(t0); n.stop(t0+dur); }
+  o.start(t0); l.start(t0); o.stop(t0+dur+0.02); l.stop(t0+dur+0.02);
+}
+function whimper(sev){
+  if(!ac || muted) return;
+  if(dead && deadT>0.2) return;
+  sev=Math.max(0.05,Math.min(1,sev)); if(pg()) sev=Math.min(sev,0.3);
+  const now=ac.currentTime;
+  if(now-lastWh<0.45 && sev<lastSev+0.25) return;        // don't talk over itself unless this one is clearly worse
+  lastWh=now; lastSev=sev;
+  const k=rnd(0.88,1.14), t=now+0.01, v=0.16+0.24*sev;    // k: this cry's pitch
+  if(sev<0.35){
+    const pick3=Math.floor(Math.random()*3);
+    if(pick3===0) vox(t,rnd(0.2,0.3),[[0,560*k],[0.3,630*k],[1,430*k]],v,6,5,0,0.15);                       // "mm"
+    else if(pick3===1) vox(t,rnd(0.12,0.17),[[0,720*k],[0.45,1000*k],[1,840*k]],v,7,6,0,0.1);                // "eep"
+    else { vox(t,0.13,[[0,640*k],[1,520*k]],v,6,4,0,0.15); vox(t+0.19,0.2,[[0,600*k],[1,440*k]],v*0.8,6,6,0,0.15); } // "mh-mm"
+  } else if(sev<0.7){
+    if(Math.random()<0.5){ vox(t,0.12,[[0,900*k],[0.5,1380*k],[1,1050*k]],v,9,10,0,0.2);                     // yelp, then a whine that sags
+      vox(t+0.15,rnd(0.4,0.6),[[0,860*k],[0.25,800*k],[1,470*k]],v*0.85,rnd(7,9),28,0.15,0.25); }
+    else { for(let i=0;i<3;i++) vox(t+i*0.2,0.16,[[0,(880-i*90)*k],[0.4,(960-i*90)*k],[1,(640-i*70)*k]],v*(1-i*0.15),8,14,0.1,0.2); } // three falling whimpers
+  } else {
+    const d=rnd(0.65,1.0), brk=rnd(0.3,0.5);                                                                 // squeal that cracks partway, then sobs
+    vox(t,d*brk,[[0,1000*k],[0.3,1750*k],[1,1500*k]],v,rnd(11,13),70,0.3,0.3);
+    vox(t+d*brk+0.03,d*(1-brk),[[0,1250*k],[0.4,1100*k],[1,520*k]],v*0.9,rnd(10,12),85,0.35,0.35);
+    const sobs=2+Math.floor(Math.random()*2);
+    for(let i=0;i<sobs;i++) vox(t+d+0.12+i*0.19,0.13,[[0,(760-i*70)*k],[0.35,(820-i*70)*k],[1,(560-i*60)*k]],v*(0.6-i*0.12),8,12,0.1,0.3);
+  }
+}
+
 // --- particles: blood, wood, fire, smoke ---
 const PN=900, px=new Float32Array(PN), py=new Float32Array(PN), pz=new Float32Array(PN),
   pvx=new Float32Array(PN), pvy=new Float32Array(PN), pvz=new Float32Array(PN), plife=new Float32Array(PN),
@@ -914,13 +959,13 @@ function clearGrabOn(body){
 const socket = jr => V(jr.parent.body.translation()).add(jr.la.clone().applyQuaternion(Q(jr.parent.body.rotation())));
 function chain(part){ const out=[part]; for(let i=0;i<out.length;i++) for(const j of B.joints) if(j.parent===out[i] && !j.broken) out.push(j.child); return out; }
 let bonkCD=0, pgRespawn=false;
-function bonk(pos,big){ if(bonkCD>0) return; bonkCD=0.8; dizzy=big?1.6:1.1; blood(pos,20,3); tone(.18,520,180,.4,'triangle'); noise(.08,700,300,.3); shake=Math.max(shake,big?0.4:0.2); chaos(big?2.5:1.6); }
+function bonk(pos,big){ if(bonkCD>0) return; bonkCD=0.8; dizzy=big?1.6:1.1; whimper(big?0.3:0.2); blood(pos,20,3); tone(.18,520,180,.4,'triangle'); noise(.08,700,300,.3); shake=Math.max(shake,big?0.4:0.2); chaos(big?2.5:1.6); }
 function loosen(jr){ if(pg()) return;
   if(jr.loose||jr.broken) return; jr.loose=true; dollDirty=true;
   const at=socket(jr);
   blood(at,14,2.5);
   if(!pg()) gush.push({jr,part:jr.parent,local:jr.la.clone(),t:1.4,tt:0,drip:true});
-  popText(at,pick(['CRACK!','KRIK!','DISLOCATED!','SPROING!'])); sfx.snap(); shake=Math.max(shake,0.15);
+  popText(at,pick(['CRACK!','KRIK!','DISLOCATED!','SPROING!'])); sfx.snap(); whimper(0.5); shake=Math.max(shake,0.15);
 }
 function detach(part){
   if(pg()) return false;
@@ -939,6 +984,7 @@ function detach(part){
   part.body.applyTorqueImpulse({x:rnd(-1,1)*m*0.05,y:rnd(-1,1)*m*0.05,z:rnd(-1,1)*m*0.05},true);
   popText(anchor,pick(['RIP!','SNAP!','SPLORCH!','SKRUNCH!','YOINK!']));
   sfx.snap(); sfx.splat(); hitstop=0.07; shake=Math.max(shake,0.35);
+  whimper(part.name==='head'?0.95:0.8);
   chaos(part.name==='head'?4:1.5);
   if(part.name==='head') die('head');
   return true;
@@ -1156,6 +1202,7 @@ function spikeCheck(){
     for(let k=0;k<n;k++) emit(t.x+rnd(-.08,.08),gyy+0.2,t.z+rnd(-.08,.08),-v.x*0.3+rnd(-1.2,1.2),rnd(1,3.5),-v.z*0.3+rnd(-1.2,1.2),rnd(0.02,0.045),rnd(0.6,1.3),1,pick(plush?[0xf59ac4,0xffd3e6,0xffffff,0xfff6ee]:[0xf59ac4,0xffd3e6,0x8e0616,0xb0102a,0x7a0010]));
     if(!plush) emit(t.x,gyy+0.25,t.z,v.x*0.4+rnd(-.8,.8),rnd(0.5,2.5),v.z*0.4+rnd(-.8,.8),rnd(0.03,0.06),rnd(1,1.8),0,pick([0x7a0010,0x8e0616,0x9a0a1c]));
     if(!plush && Math.random()<0.35) splat(t.x,gyy+0.05,t.z,rnd(0.05,0.1),gslope(t.x),v.x,v.z,false);
+    if(grindSnd<=0) whimper(0.45+0.55*g);
     if(grindSnd<=0){ grindSnd=0.09; noise(.12,900+sp*120,500,.35,'bandpass',4); shake=Math.max(shake,0.06); }
     if(p===T){ if(g>=1) gib(); }
     else if(jr && !jr.broken){ if(g>=1) detach(p); else if(g>0.45 && g0<=0.45) loosen(jr); }
@@ -1179,7 +1226,6 @@ function fireArrow(Z,z,h,fast){
   const x=Z.x1-0.6, y=gy(Z.x1-1)+h, mesh=arrowMesh(fast);
   const rb=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,y,z));
   scene.add(mesh); links.push({body:rb,mesh}); arrows.push({body:rb,mesh,x,y,z,v:fast?30:15,fast,stuck:0,hit:new Set(),end:Z.x0-6});
-  tone(.09,fast?1500:900,fast?500:300,.18,'square');
 }
 function clearArrows(){ for(const a of arrows) removeBody(a.body,a.mesh); arrows.length=0; for(const Z of arrowZones){ Z.n=0; Z.last=-9; } }
 const partRad = p => p===T?0.34 : p.name==='head'?0.33 : 0.14;
@@ -1194,7 +1240,7 @@ function arrowHit(a,p,hitPos){
   if(pg()){ stickIn(p,a,hitPos); bonk(hitPos,a.fast); return true; }
   const jr=jointOf(p), key=keyOf(p.name);
   if(!a.fast){ // lodges: a sharp spurt, a slow bleed, and the joint gives (a second hit on a dangling limb takes it off)
-    stickIn(p,a,hitPos); blood(hitPos,26,4,new THREE.Vector3(-1,0.2,0)); sfx.splat(); shake=Math.max(shake,0.18); chaos(1);
+    stickIn(p,a,hitPos); blood(hitPos,26,4,new THREE.Vector3(-1,0.2,0)); sfx.splat(); whimper(0.55); shake=Math.max(shake,0.18); chaos(1);
     gush.push({jr:null,part:p,local:hitPos.clone().sub(V(p.body.translation())).applyQuaternion(Q(p.body.rotation()).invert()),dirL:new THREE.Vector3(1,0.3,0).applyQuaternion(Q(p.body.rotation()).invert()),t:2.2,tt:0,drip:true});
     if(p!==T) hitPart(p,TH[key]*gm()*0.7);
     return true; }
@@ -1203,7 +1249,7 @@ function arrowHit(a,p,hitPos){
   const pq=Q(p.body.rotation()).invert(), loc=hitPos.clone().sub(V(p.body.translation())).applyQuaternion(pq);
   blood(hitPos,110,10,new THREE.Vector3(-1,0.25,0)); blood(hitPos,50,7,new THREE.Vector3(1,0.3,0));
   for(const s of [-1,1]) gush.push({jr:null,part:p,local:loc.clone(),dirL:new THREE.Vector3(s,0.35,rnd(-.2,.2)).applyQuaternion(pq),t:s<0?4.5:3,tt:0,big:true});
-  sfx.splat(); noise(.25,3000,400,.6,'highpass'); hitstop=0.09; shake=Math.max(shake,0.6); chaos(3);
+  sfx.splat(); noise(.25,3000,400,.6,'highpass'); whimper(1); hitstop=0.09; shake=Math.max(shake,0.6); chaos(3);
   if(p!==T && jr && !jr.broken) detach(p);
   return false;
 }
@@ -1212,6 +1258,7 @@ function arrowTick(t){
   for(const Z of arrowZones){ // a volley every 1.4 s while the bunny is in or near the run; one lane is left open, except every fourth volley
     if(px<Z.x0-7 || px>Z.x1-1.5 || dead || t-Z.last<1.4) continue;
     Z.last=t; const k=Z.n++, all=k%4===3, skip=k%4;
+    noise(.22,1500,420,.1,'bandpass',0.9); // one soft whoosh for the whole volley
     LANES.forEach((z,i)=>{ if(!all && i===skip) return; fireArrow(Z,z+0.35*Math.sin(k*2.7+i*1.9),1.2+0.3*((k+i)%2),!all && (k+i)%5===0); });
   }
   for(let i=arrows.length-1;i>=0;i--){ const a=arrows[i];
@@ -1273,7 +1320,7 @@ function hitPart(p,dv){
   if(dv>4 && !pg()){ p.dmg+=dv*0.03; p.mesh.material.color.copy(p.base).lerp(BLOODC,Math.min(0.85,p.dmg)); }
   const now=performance.now();
   if(dv>5 && (partCD.get(p)||0)<now){ partCD.set(p,now+150); blood(V(p.body.translation()),Math.min(22,dv*1.4),2.5);
-    if(dv>7){ popText(V(p.body.translation()),pick(['SPLAT!','SQUELCH!','GLORP!','SPLUT!','THWACK!'])); sfx.splat(); } }
+    if(dv>7){ popText(V(p.body.translation()),pick(['SPLAT!','SQUELCH!','GLORP!','SPLUT!','THWACK!'])); sfx.splat(); whimper(Math.min(0.4,dv/28)); } }
   if(key==='torso'){ if(dv>TH.torso*gm()) gib(); return; }
   const jr=jointOf(p); if(!jr||jr.broken) return;
   const th=TH[key]*gm();
@@ -1411,7 +1458,12 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, gy, levels, rides, arrows, arrowZones, fireArrow, spikeZones, barrelSpots, WALLS, setLevel, get level(){return level}, get simT(){return simT}, get replay(){return replay}, get sliding(){return sliding}, get blobOK(){return blobOK}, get dead(){return dead}, get limbsLost(){return limbsLost}};
+window.__game = {world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+    noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+    muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
+    const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
+    return {peak:+peak.toFixed(3), rms:+Math.sqrt(sum/Math.max(1,lastI)).toFixed(3), seconds:+(lastI/44100).toFixed(2)}; },
+  gy, levels, rides, arrows, arrowZones, fireArrow, spikeZones, barrelSpots, WALLS, setLevel, get level(){return level}, get simT(){return simT}, get replay(){return replay}, get sliding(){return sliding}, get blobOK(){return blobOK}, get dead(){return dead}, get limbsLost(){return limbsLost}};
 $('msg').style.display='none';
 requestAnimationFrame(t=>{last=t;frame(t);});
 </script>
