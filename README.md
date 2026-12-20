@@ -6,6 +6,7 @@ Studio site for Trask Visual, live at https://traskvisual.art
   - `site/index.html`: studio placeholder (logo + contact).
   - `site/brand/`: Trask Visual logo files (positive for light backgrounds, negative for dark).
   - `site/flop-hop/`: Flop Hop, the ragdoll bunny game (one self-contained page; a copy of the Claude artifact).
+    Recorded sounds are embedded in the page as MP3: Kenney Impact Sounds (CC0) and FilmCow Royalty Free SFX Library vols. 3 and 4 (royalty-free, no resale; license excludes government, law-enforcement and hate-group projects).
     Leaderboard: `functions/api/flop-hop-scores.js` (D1 table `fh_scores`; fastest time per level, boards `reg-0..2` and `pg-0..2`, three initials, open to any origin, times are self-reported).
     New versions are staged with `python3 tools/stage-flop-hop.py <page>` into `site/flop-hop/builds/` and do not go live by themselves:
     the "Sync this build to Trask Visual" button in the artifact opens `/flop-hop/sync/#<build>`, which posts to `/api/flop-hop`
