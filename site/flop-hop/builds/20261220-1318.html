@@ -28,6 +28,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .ib{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);font-size:20px;display:grid;place-items:center}
 #msg{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:6}
 #msg div{background:var(--panel);padding:18px 26px;border-radius:22px;text-align:center;max-width:min(90vw,420px);font-size:16px}
+#lb{position:fixed;inset:0;display:none;place-items:center;z-index:7;background:#0008}
+#lb>div{background:var(--panel);padding:16px 22px;border-radius:22px;text-align:center;width:min(90vw,340px);font-size:16px}
+#lb b{display:block;font-size:26px;color:var(--sun);margin-bottom:6px}
+#lb button,.lbT button{border:0;border-radius:999px;background:#2a3b47;color:#dfe9ee;font-weight:800;padding:7px 14px;font-size:15px;margin:3px}
+#lb button.on{background:var(--pink);color:#3a0f26}
+.lbL{list-style:none;margin:8px auto;padding:0;font-family:VT323,monospace;font-size:22px;line-height:1.15;text-align:left;width:11.5em}
+.lbL li{display:flex;gap:.6em}.lbL li i{font-style:normal;opacity:.6;width:1.6em;text-align:right}.lbL li span{flex:1;letter-spacing:.12em}.lbL li.me{color:var(--sun)}
+#lbBox{margin-top:8px;font-size:14px}#lbBox input{width:4.2em;text-align:center;text-transform:uppercase;font:700 20px VT323,monospace;letter-spacing:.15em;border:0;border-radius:10px;padding:5px;margin-right:6px;pointer-events:auto}
 #msg b{display:block;font-size:34px;color:var(--sun);line-height:1.05;margin-bottom:6px}
 #msg button{pointer-events:auto;margin-top:12px;border:0;border-radius:999px;background:var(--pink);color:#3a0f26;font-weight:800;padding:10px 22px;font-size:17px}
 </style>
@@ -37,10 +45,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
   <span class="chip" id="time">0.0s</span>
   <span class="chip" id="fails">Deaths 0</span>
   <span class="sp"></span>
+  <button class="ib" id="lbB" aria-label="Leaderboard">🏆</button>
   <button class="ib" id="sndB" aria-label="Sound on or off">♪</button>
   <button class="ib" id="resetB" aria-label="Back to checkpoint">↺</button>
   <button class="ib" id="tuneB" aria-label="Tuning panel">⚙</button>
 </div>
+<div id="lb"><div id="lbIn"></div></div>
 <div id="msg"><div id="msgIn"><b>Loading…</b><span id="load">Fetching physics engine</span></div></div>
 
 <style>
@@ -132,7 +142,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1313">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1313</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1318">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1318</span></div>
 </aside>
 
 <script>
@@ -204,7 +214,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1313'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1318'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -644,7 +654,8 @@ const T = B.parts.torso;
 // ---------- input ----------
 const inp = {x:0,z:0,jump:false,grab:false,flop:false};
 const keys = new Set();
-addEventListener('keydown',e=>{ keys.add(e.code); if(e.code==='KeyR') respawn(true); if(['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keydown',e=>{ if(e.target && e.target.tagName==='INPUT') return; // typing initials is not playing
+  keys.add(e.code); if(e.code==='KeyR') respawn(true); if(['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>keys.clear());
 let joy = {id:null,ox:0,oy:0,x:0,y:0};
@@ -1065,11 +1076,32 @@ function draw(){
     renderer.setRenderTarget(null); renderer.render(postScene,postCam);
   }catch(e){ blobOK=false; hideU.value=0; renderer.setRenderTarget(null); renderer.render(scene,cam); }
 }
+// fire and haze from explosions: flat unlit color, added onto the picture (no highlights, overlaps build toward white), with a soft glow where the fire is thickest
+const xMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}),PN);
+xMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); xMesh.frustumCulled=false; xMesh.renderOrder=3; scene.add(xMesh);
+for(let i=0;i<PN;i++){ xMesh.setMatrixAt(i,zero); xMesh.setColorAt(i,c3.setHex(0)); }
+const pcol=new Float32Array(PN*3), glowAcc=[0,0,0,0,0];
+const glowTex=(()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=128; const c=cv.getContext('2d'), g=c.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.25,'rgba(255,255,255,0.45)'); g.addColorStop(0.6,'rgba(255,255,255,0.1)'); g.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=g; c.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t; })();
+const glows=[[0xff8a3a,1],[0xfff0c0,0.42]].map(([hex,k])=>{ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:hex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,toneMapped:false}));
+  sp.visible=false; sp.renderOrder=4; sp.userData.k=k; scene.add(sp); return sp; });
+function zeroP(i){ pMesh.setMatrixAt(i,zero); xMesh.setMatrixAt(i,zero); }
+// place one particle. heat: 1 fresh .. 0 spent (only used by the additive kinds)
+function putP(i,sc,x,y,z,heat){ m4.makeScale(sc,sc,sc); m4.setPosition(x,y,z); const k=pkind[i];
+  if(k<2){ pMesh.setMatrixAt(i,m4); return; }
+  xMesh.setMatrixAt(i,m4); const o=i*3, f=k===2?0.5*Math.pow(heat,1.4):0.3*heat; xMesh.setColorAt(i,c3.setRGB(pcol[o]*f,pcol[o+1]*f,pcol[o+2]*f));
+  if(k===2){ const w=heat*heat; glowAcc[0]+=x*w; glowAcc[1]+=y*w; glowAcc[2]+=z*w; glowAcc[3]+=w; glowAcc[4]+=1; } }
+function endParticles(){ pMesh.instanceMatrix.needsUpdate=true; xMesh.instanceMatrix.needsUpdate=true; if(xMesh.instanceColor) xMesh.instanceColor.needsUpdate=true;
+  const W=glowAcc[3]; for(const sp of glows){ if(W<0.5){ sp.visible=false; continue; } const k=sp.userData.k;
+    sp.visible=true; sp.position.set(glowAcc[0]/W,glowAcc[1]/W,glowAcc[2]/W); const s=(2.4+Math.min(3,glowAcc[4]*0.05))*k; sp.scale.set(s,s,1); sp.material.opacity=Math.min(k<1?0.5:0.3,W*(k<1?0.02:0.011)); }
+  glowAcc.fill(0); }
 function emit(x,y,z,vx,vy,vz,size,life,kind,color){
   if(kind===0){ if(Math.random()<0.15) return; size*=0.9; } // blood: 15% fewer drops, each 10% smaller
   const i=pNext; pNext=(pNext+1)%PN;
   px[i]=x;py[i]=y;pz[i]=z;pvx[i]=vx;pvy[i]=vy;pvz[i]=vz;psz[i]=size;plife[i]=pmax[i]=life;pkind[i]=kind;
-  pMesh.setColorAt(i,c3.setHex(color)); pMesh.instanceColor.needsUpdate=true;
+  zeroP(i); c3.setHex(color); pcol[i*3]=c3.r; pcol[i*3+1]=c3.g; pcol[i*3+2]=c3.b;
+  pMesh.setColorAt(i,c3); pMesh.instanceColor.needsUpdate=true;
   aBlood.setX(i,kind===0?1:0); aBlood.needsUpdate=true;
 }
 function blood(pos,n,speed,dir){
@@ -1109,7 +1141,7 @@ function updateParticles(dt){
   for(let i=0;i<PN;i++){
     if(plife[i]<=0) continue;
     plife[i]-=dt;
-    if(plife[i]<=0 || py[i]<-70){ plife[i]=0; pMesh.setMatrixAt(i,zero); continue; }
+    if(plife[i]<=0 || py[i]<-70){ plife[i]=0; zeroP(i); continue; }
     const k=pkind[i];
     if(k===2){ pvy[i]+=4*dt; pvx[i]*=1-3*dt; pvz[i]*=1-3*dt; pvy[i]*=1-2*dt; }
     else if(k===3){ pvy[i]+=1.5*dt; pvx[i]*=1-1.5*dt; pvz[i]*=1-1.5*dt; }
@@ -1118,14 +1150,14 @@ function updateParticles(dt){
     if(Math.abs(pz[i])>W-0.02){ pz[i]=Math.sign(pz[i])*(W-0.02); pvz[i]*=-0.2; }
     if(k<=1){ const g=gy(px[i]);
       if(py[i]<g){
-        if(oy>=g-0.12){ if(k===0){ splat(px[i],g,pz[i],psz[i]*rnd(2.2,4.2),gslope(px[i]),pvx[i],pvz[i]); plife[i]=0; pMesh.setMatrixAt(i,zero); continue; }
+        if(oy>=g-0.12){ if(k===0){ splat(px[i],g,pz[i],psz[i]*rnd(2.2,4.2),gslope(px[i]),pvx[i],pvz[i]); plife[i]=0; zeroP(i); continue; }
           py[i]=g+psz[i]; pvy[i]*=-0.3; pvx[i]*=0.5; pvz[i]*=0.5; }
-        else { plife[i]=0; pMesh.setMatrixAt(i,zero); continue; }
+        else { plife[i]=0; zeroP(i); continue; }
       } }
     const age=1-plife[i]/pmax[i], sc=psz[i]*(k>=2?1+age*2.5:1)*(k===2?1-age*0.6:1);
-    m4.makeScale(sc,sc,sc); m4.setPosition(px[i],py[i],pz[i]); pMesh.setMatrixAt(i,m4);
+    putP(i,sc,px[i],py[i],pz[i],1-age);
   }
-  pMesh.instanceMatrix.needsUpdate=true;
+  endParticles();
 }
 
 // --- comic popups ---
@@ -1275,7 +1307,7 @@ function explode(pos,power=1){
   sfx.boom(); shake=1.1; chaos(2.5);
   flash.position.copy(pos); flash.intensity=90;
   for(let k=0;k<70;k++) emit(pos.x,pos.y,pos.z,rnd(-6,6),rnd(-1,7),rnd(-6,6),rnd(0.12,0.3),rnd(0.35,0.8),2,pick([0xfff06a,0xffb02e,0xff6a00,0xff3d00]));
-  for(let k=0;k<30;k++) emit(pos.x,pos.y+0.3,pos.z,rnd(-2,2),rnd(1,3),rnd(-2,2),rnd(0.2,0.4),rnd(1.2,2.2),3,pick([0x2a2a30,0x3b3540,0x1d1b22]));
+  for(let k=0;k<30;k++) emit(pos.x,pos.y+0.3,pos.z,rnd(-2,2),rnd(1,3),rnd(-2,2),rnd(0.2,0.4),rnd(1.2,2.2),3,pick([0x7a3010,0x5a1e14,0x40182e])); // a dim warm haze where the smoke was: black adds nothing to the picture
   for(let k=0;k<18;k++) emit(pos.x,pos.y,pos.z,rnd(-7,7),rnd(2,8),rnd(-7,7),rnd(0.04,0.08),rnd(1,2),1,pick([0xd8263b,0x3a1418,0xf2efe6]));
   const R=4.5;
   world.forEachRigidBody(b=>{ if(!b.isDynamic()) return; const d=V(b.translation()).sub(pos), L=d.length(); if(L>R) return;
@@ -1339,8 +1371,8 @@ function replayFrame(dt){
       m.quaternion.set(f.d[o+3]*b+g.d[o2+3]*sgn,f.d[o+4]*b+g.d[o2+4]*sgn,f.d[o+5]*b+g.d[o2+5]*sgn,f.d[o+6]*b+g.d[o2+6]*sgn).normalize(); } }
   for(let k=0;k<PN;k++){ const o=k*4, sc=f.p[o+3]; if(sc>0){ let x=f.p[o],y=f.p[o+1],z=f.p[o+2];
       if(g.p[o+3]>0 && Math.abs(g.p[o]-x)+Math.abs(g.p[o+1]-y)+Math.abs(g.p[o+2]-z)<1){ x=x*b+g.p[o]*a; y=y*b+g.p[o+1]*a; z=z*b+g.p[o+2]*a; }
-      m4.makeScale(sc,sc,sc); m4.setPosition(x,y,z); pMesh.setMatrixAt(k,m4); } else pMesh.setMatrixAt(k,zero); }
-  pMesh.instanceMatrix.needsUpdate=true;
+      putP(k,sc,x,y,z,0.75); } else zeroP(k); }
+  endParticles();
   for(const p of B.list) for(const s of p.stumps) s.visible = f.step>=s.userData.born;
   for(let k=0;k<B.list.length;k++) applyGrate(B.list[k],f.g[k]);
   for(const [i,mm] of r.spl) sMesh.setMatrixAt(i, sStep[i]<=f.step?mm:zero); sMesh.instanceMatrix.needsUpdate=true;
@@ -1356,8 +1388,8 @@ function endReplay(){
   for(const m of r.ghosts) scene.remove(m);
   for(const [i,mm] of r.spl) sMesh.setMatrixAt(i,mm); sMesh.instanceMatrix.needsUpdate=true;
   for(const p of B.list){ for(const s of p.stumps) s.visible=true; applyGrate(p,p.grate); }
-  for(let k=0;k<PN;k++) if(plife[k]<=0) pMesh.setMatrixAt(k,zero);
-  pMesh.instanceMatrix.needsUpdate=true;
+  for(let k=0;k<PN;k++) if(plife[k]<=0) zeroP(k);
+  endParticles();
   $('rp').style.display='none'; resize();
 }
 const skipReplay=()=>{ if(replay && performance.now()-replay.start>600) replay.skip=true; };
@@ -1647,9 +1679,38 @@ function frame(now){
   draw();
   requestAnimationFrame(frame);
 }
+// --- leaderboard: fastest time per level, kept on traskvisual.art; regular and family mode have separate boards ---
+const LB_URL=(/(^|\.)traskvisual\.art$/.test(location.hostname)?'':'https://traskvisual.art')+'/api/flop-hop-scores';
+let lbData=null;
+const lbKey=l=>(pg()?'pg':'reg')+'-'+l;
+const lbTuned=()=>['limbK','limbD','earK','upright','hover','speed','jump','gravity'].some(k=>P[k]!==DEF[k]); // changed physics sliders make times unfair
+const esc=t=>String(t).replace(/[^A-Z0-9]/g,'');
+async function lbFetch(){ try{ const r=await fetch(LB_URL,{cache:'no-store'}); const j=await r.json(); if(!j.boards) return false; lbData=j.boards; return true; }catch(e){ return false; } }
+function lbList(l,me){ const rows=(lbData&&lbData[lbKey(l)])||[]; if(!rows.length) return '<p style="opacity:.7;margin:8px 0">No times yet. Be the first.</p>';
+  return '<ol class="lbL">'+rows.map((r,i)=>`<li${me&&r.name===me.name&&r.ms===me.ms?' class="me"':''}><i>${i+1}</i><span>${esc(r.name)}</span>${(r.ms/1000).toFixed(1)}s</li>`).join('')+'</ol>'; }
+const LB_OFF='The leaderboard could not be reached from here. It works when you play at traskvisual.art/flop-hop.';
+async function lbAfterWin(l,ms){ const box=$('lbBox'); if(!box) return; const ok=await lbFetch(); const still=()=>$('lbBox')===box && level===l; if(!still()) return;
+  if(!ok){ box.textContent=LB_OFF; return; }
+  const rows=lbData[lbKey(l)]||[], makes=rows.length<10 || ms<rows[rows.length-1].ms; let ini=''; try{ ini=esc((localStorage.getItem('flophop-ini')||'').toUpperCase()).slice(0,3); }catch(e){}
+  const head=`<div style="font-weight:800;margin-top:4px">Fastest times · Level ${l+1}${pg()?' · Family':''}</div>`;
+  box.innerHTML=head+lbList(l)+(lbTuned()?'<div style="opacity:.7">Tuning sliders were changed, so this run can\'t be posted.</div>':makes?`<div><input id="lbIni" maxlength="3" value="${ini}" placeholder="AAA" aria-label="Your three initials" autocomplete="off"><button id="lbPost" style="margin-top:0;padding:7px 16px;font-size:15px">Post my time</button></div><div id="lbNote" style="opacity:.7;margin-top:4px">Posting sends your initials and time to traskvisual.art.</div>`:'');
+  const btn=$('lbPost'); if(!btn) return;
+  btn.onclick=async()=>{ const name=esc($('lbIni').value.toUpperCase()); if(name.length!==3){ $('lbNote').textContent='Enter three letters or numbers.'; return; }
+    btn.disabled=true; try{ localStorage.setItem('flophop-ini',name); }catch(e){}
+    try{ const r=await fetch(LB_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({level:l,mode:pg()?'pg':'reg',name,ms,build:BUILD})}); const j=await r.json(); if(!still()) return;
+      if(!j.ok){ $('lbNote').textContent=j.error||'That did not go through.'; btn.disabled=false; return; }
+      lbData=j.boards; box.innerHTML=head+lbList(l,{name,ms})+`<div style="color:var(--sun);font-weight:800">You are #${j.rank}</div>`;
+    }catch(e){ if(still()){ $('lbNote').textContent='That did not go through. Check your connection.'; btn.disabled=false; } } }; }
+async function lbOpen(l=level){ const el=$('lb'), inn=$('lbIn'); el.style.display='grid';
+  const paint=()=>{ inn.innerHTML=`<b>Fastest times</b><div style="opacity:.75;margin-bottom:6px">${pg()?'Family mode':'Regular mode'}</div><div>${levels.map((_,i)=>`<button data-l="${i}" class="${i===l?'on':''}">Level ${i+1}</button>`).join('')}</div>${lbData?lbList(l):'<p style="opacity:.7">Loading…</p>'}<button id="lbX">Close</button>`;
+    inn.querySelectorAll('button[data-l]').forEach(b=>b.onclick=()=>{ l=+b.dataset.l; paint(); }); $('lbX').onclick=()=>{ el.style.display='none'; }; };
+  paint(); const ok=await lbFetch(); if(el.style.display==='none') return; if(ok) paint(); else if(!lbData) inn.innerHTML=`<b>Fastest times</b><p style="opacity:.8">${LB_OFF}</p><button id="lbX">Close</button>`, $('lbX').onclick=()=>{ el.style.display='none'; }; }
+$('lbB').onclick=()=>lbOpen();
+$('lb').addEventListener('pointerdown',e=>{ if(e.target===$('lb')) $('lb').style.display='none'; });
 function showWin(){
   const last=level===levels.length-1;
-  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')}<br>${pg()?'':`${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br>`}<button id="again">${last?'Back to level 1':'Next level'}</button>`;
+  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')}<br>${pg()?'':`${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br>`}<button id="again">${last?'Back to level 1':'Next level'}</button><div id="lbBox">Loading fastest times…</div>`;
+  lbAfterWin(level,Math.round((simT-t0)*1000));
   $('msg').style.display='grid';
   $('again').onclick=()=>{ $('msg').style.display='none'; setLevel((level+1)%levels.length); };
 }

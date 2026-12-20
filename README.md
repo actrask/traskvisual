@@ -6,6 +6,7 @@ Studio site for Trask Visual, live at https://traskvisual.art
   - `site/index.html`: studio placeholder (logo + contact).
   - `site/brand/`: Trask Visual logo files (positive for light backgrounds, negative for dark).
   - `site/flop-hop/`: Flop Hop, the ragdoll bunny game (one self-contained page; a copy of the Claude artifact).
+    Leaderboard: `functions/api/flop-hop-scores.js` (D1 table `fh_scores`; fastest time per level, boards `reg-0..2` and `pg-0..2`, three initials, open to any origin, times are self-reported).
     New versions are staged with `python3 tools/stage-flop-hop.py <page>` into `site/flop-hop/builds/` and do not go live by themselves:
     the "Sync this build to Trask Visual" button in the artifact opens `/flop-hop/sync/#<build>`, which posts to `/api/flop-hop`
     with the stats dashboard key saved on that device. `functions/flop-hop/index.js` serves whichever is newer, the synced build (D1 table `kv`)
