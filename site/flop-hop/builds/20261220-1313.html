@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1308">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1308</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1313">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1313</span></div>
 </aside>
 
 <script>
@@ -204,7 +204,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1308'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1313'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -475,12 +475,39 @@ function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.pu
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
 const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
 // spinning bar: saw blades in the regular version, padded bumpers in the family version
-function saw(x){ const g=new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,1.2,20),M.side));
-  const bar=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.35,0.35),M.bar); bar.position.y=0.55; g.add(bar);
-  [-2.8,2.8].forEach(bx=>{ const sw=new THREE.Group(); sw.position.set(bx,0.55,0);
-    sw.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.06,24),M.metal));
-    for(let i=0;i<14;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,4),M.metal); const a=i/14*Math.PI*2; t.position.set(Math.cos(a)*0.62,0,Math.sin(a)*0.62); t.rotation.set(0,-a,-Math.PI/2); sw.add(t);}
+const steelM=mat(0x47525e), boltM=mat(0xc9d2da);
+// one saw blade outline: hooked teeth with the steep face leading, an arbor hole and three uneven lightening holes (so the spin is easy to see)
+function bladeGeo(dir){ const n=18, st=Math.PI*2/n, sh=new THREE.Shape(), P=(r,a)=>[Math.cos(a*dir)*r,Math.sin(a*dir)*r];
+  for(let i=0;i<n;i++){ const a=i*st; const pts=[P(0.5,a),P(0.56,a+st*0.45),P(0.68,a+st*0.86),P(0.5,a+st*0.97)];
+    pts.forEach(([px,py],k)=>{ if(i===0&&k===0) sh.moveTo(px,py); else sh.lineTo(px,py); }); }
+  sh.closePath();
+  const hole=(cx,cy,r)=>{ const h=new THREE.Path(); h.absarc(cx,cy,r,0,Math.PI*2,dir>0); sh.holes.push(h); };
+  [[0.4,0.1],[2.5,0.07],[4.6,0.07]].forEach(([a,r])=>hole(...P(0.33,a),r));
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:0.035,bevelEnabled:false,curveSegments:10}); geo.translate(0,0,-0.0175); geo.rotateX(-Math.PI/2); return geo; }
+const BLADE={1:null,[-1]:null};
+function saw(x){ const g=new THREE.Group(), add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
+  // fixed to the floor: a bolted flange and a short column
+  { const y=gy(x), f=new THREE.Group(); f.position.set(x,y,0); scene.add(f);
+    add(new THREE.CylinderGeometry(0.62,0.66,0.07,28),steelM,0,0.035,0,f); add(new THREE.CylinderGeometry(0.3,0.36,0.22,24),steelM,0,0.18,0,f);
+    for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; add(new THREE.CylinderGeometry(0.035,0.035,0.05,6),boltM,Math.cos(a)*0.52,0.09,Math.sin(a)*0.52,f); } }
+  // turning with the body: turret, hub, a two-part arm with a raised spine, and a motor at each end driving a blade slung under the arm
+  add(new THREE.CylinderGeometry(0.27,0.27,0.4,24),M.side,0,0.5,0);
+  add(new THREE.CylinderGeometry(0.4,0.4,0.07,24),steelM,0,0.3,0);
+  add(new THREE.BoxGeometry(0.95,0.42,0.6),M.bar,0,0.56,0);
+  add(new THREE.CylinderGeometry(0.2,0.24,0.08,16),steelM,0,0.81,0); add(new THREE.CylinderGeometry(0.07,0.07,0.06,6),boltM,0,0.87,0);
+  add(new THREE.BoxGeometry(5.1,0.2,0.3),M.bar,0,0.56,0);
+  add(new THREE.BoxGeometry(4.5,0.07,0.1),steelM,0,0.69,0);
+  for(const bx of [-0.9,0.9,-1.7,1.7]) for(const bz of [-0.151,0.151]) add(new THREE.CylinderGeometry(0.03,0.03,0.012,6),boltM,bx,0.56,bz).rotation.x=Math.PI/2;
+  [-2.8,2.8].forEach(bx=>{ const dir=bx<0?1:-1;
+    add(new THREE.CylinderGeometry(0.27,0.27,0.36,20),steelM,bx,0.6,0);                   // motor housing
+    add(new THREE.CylinderGeometry(0.29,0.29,0.05,20),M.bar,bx,0.6,0);                    // its band
+    add(new THREE.CylinderGeometry(0.2,0.2,0.05,16),boltM,bx,0.8,0);                      // cap
+    for(let i=0;i<5;i++){ const a=i/5*Math.PI*2; add(new THREE.BoxGeometry(0.02,0.24,0.05),boltM,bx+Math.cos(a)*0.275,0.64,Math.sin(a)*0.275).rotation.y=-a; } // cooling fins
+    const sw=new THREE.Group(); sw.position.set(bx,0.27,0); sw.userData.dir=dir;
+    add(BLADE[dir]||(BLADE[dir]=bladeGeo(dir)),M.metal,0,0,0,sw);
+    add(new THREE.CylinderGeometry(0.17,0.17,0.07,16),boltM,0,0,0,sw);                    // clamp washers either side of the blade
+    add(new THREE.CylinderGeometry(0.055,0.055,0.36,10),steelM,0,0.14,0,sw);              // spindle up into the motor
+    add(new THREE.CylinderGeometry(0.085,0.085,0.06,6),steelM,0,-0.06,0,sw);              // arbor nut
     saws.push(sw); g.add(sw); sharp.push(sw);
     const pad=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),padM); pad.position.set(bx,0.55,0); g.add(pad); soft.push(pad); });
   const b=kin(x,gy(x),0,g,[RAPIER.ColliderDesc.cylinder(0.6,0.35),RAPIER.ColliderDesc.cuboid(2.8,0.175,0.175).setTranslation(0,0.55,0)]);
@@ -1030,6 +1057,7 @@ try{
   }
 }catch(e){ blobOK=false; hideU.value=0; }
 function draw(){
+  if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
@@ -1530,7 +1558,7 @@ function updateGore(dt){
   updateParticles(dt);
   tryReattach(dt);
   updateDoll();
-  for(const s of saws) s.rotation.y+=dt*14;
+  for(const s of saws) s.rotation.y+=dt*5.5*s.userData.dir; // was 14 rad/s: with 14 teeth that moved half a tooth per frame, so the blade looked frozen
   flash.intensity*=Math.exp(-dt*9);
   for(let i=timers.length-1;i>=0;i--){ timers[i].t-=dt; if(timers[i].t<=0){ const f=timers[i].f; timers.splice(i,1); f(); } }
   for(let i=debris.length-1;i>=0;i--){ debris[i].t-=dt; if(debris[i].t<=0){ removeBody(debris[i].body,debris[i].mesh); debris.splice(i,1);} }
@@ -1628,7 +1656,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
