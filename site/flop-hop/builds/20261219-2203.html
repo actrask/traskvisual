@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Flop Hop</title>
-<meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides, walls you climb by holding grab, bars you grab to ride over spike beds, saw bars, swinging hammers, rolling boulders and exploding barrels. A family mode has no gore at all: hazards bonk the bunny dizzy with a few stars and spike beds send it back to the last flag. Two optional cartoon-gore modes let limbs dislocate, tear off and be stitched back on. Big moments trigger a slow-motion instant replay. Touch or keyboard.">
+<meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides, walls you climb by holding grab, bars you grab to ride over spike beds, saw bars, swinging hammers, rolling boulders, exploding barrels, pits and steep stairs to tumble down, and arrow volleys you duck by going limp. A family mode has no gore or sharp objects: hazards bonk the bunny dizzy. Two optional cartoon-gore modes let limbs dislocate, tear off and be stitched back on. Big moments trigger a slow-motion instant replay. Touch or keyboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Bangers&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -132,7 +132,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-2154">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-2154</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261219-2203">Sync this build to Trask Visual</a><span id="buildId">Build 20261219-2203</span></div>
 </aside>
 
 <script>
@@ -203,7 +203,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261219-2154'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261219-2203'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -260,6 +260,7 @@ const checkpoints = [];            // {x, pos, lv}
 const levels = [];                 // {x0, goal:Vector3, carrot}
 const segs = [];                   // {ax,ay,bx,by,kind,lv}  kind: g ground, s slide
 const later = [];                  // things placed once ground heights are known
+const arrowZones=[];
 const WALLS=[], spikeZones=[], rides=[], spinners=[], hammers=[], saws=[], boulderZones=[], crateSpots=[], barrelSpots=[];
 const hazardBodies=new Set();
 let lx=-6, ly=0, lv=-1; const X0=lx;
@@ -277,32 +278,36 @@ const spikeRide=len=>{ S(-3.6,['JUMP + GRAB','THE BAR'],1.4); flat(1); const a=l
   later.push(()=>{ spikes(a,b,-W,W); ride(a-1.6,b+1.6); }); at(checkpoint,0.4); };
 const boulderRamp=(l,dy)=>{ const a=lx; ramp(l,dy); const b=lx; boulderZones.push({a,b,up:dy>0,last:-9,n:0}); };
 const finish=()=>{ flat(9); at(goal,-2.5); };
+// steep steps the bunny tumbles down, and holes it drops into and walks back out of; neither kills
+const tumble=n=>{ S(-2.2,['WATCH YOUR','STEP']); stairsDown(n,0.55,0.8); };
+const pit=(d,w)=>{ to(0,-d); flat(w); stairsUp(Math.ceil(d/0.35)); };
+const arrowRun=len=>{ S(-2.6,['ARROWS!','FLOP TO DUCK']); const a=lx; flat(len); const b=lx; later.push(()=>arrowZone(a,b)); flat(2.5); at(checkpoint,-1.6); };
 
 // Level 1: the tour
 begin(); flat(8); S(-2.2,['SLIDE!','STEER ↑ ↓']);
-slide(12,5); at(crateWall,1.6); flat(6); wall(); flat(7); at(saw,-2.5);
+slide(12,5); at(crateWall,1.6); flat(5); pit(4,3.5); flat(4); wall(); flat(7); at(saw,-2.5);
 stairsUp(10); at(hammer,1.6,0); flat(5); at(checkpoint,-3.2); S(-1,['STEER AROUND','THE SPIKES']);
 at(spikesAt,3.6,1.2,-W,0); at(spikesAt,12.2,1.2,0,W); slide(16,7); at(barrel,1.6,-1.9); at(barrel,1.6,1.9); at(checkpoint,2.6);
-flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(3); wall(); flat(3.5);
+flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(4); arrowRun(13); flat(1.5); wall(); flat(3.5);
 S(-2,['DO NOT HIT','THE BARREL']); slide(12,5); at(pile,2.2); finish();
 
 // Level 2: all downhill
 begin(); flat(4); S(-1.5,['MIND THE','HAMMERS']);
 flat(3); at(hammer,0,0); flat(4.5); at(hammer,0,1.3); flat(4.5); at(hammer,0,2.6); flat(3); at(checkpoint,-1.5);
-stairsDown(14); flat(4.5); at(saw,-2.2); flat(2.5); wall();
+tumble(8); flat(4); pit(4.5,4); flat(5); at(saw,-2.4); flat(2.5); wall();
 flat(4); S(-2.5,['BOULDERS','BEHIND YOU!']); boulderRamp(20,-6.5); flat(5); at(checkpoint,-3.5);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9.5,1.2,0,W); at(spikesAt,15,1.2,-W,0); slide(20,8); at(barrel,1.8,0); at(checkpoint,3.2);
-flat(7); spikeRide(10); flat(3); wall(); flat(3.5);
+flat(7); spikeRide(10); flat(4); arrowRun(14); flat(1.5); wall(); flat(3.5);
 at(spikesAt,4,1.2,-1,1); slide(11,4.5); at(crateWall,1.8); finish();
 
 // Level 3: the climb
-begin(); flat(5); stairsUp(8); flat(7); at(saw,-3.5); S(-6.2,['BOULDERS','AHEAD']);
+begin(); flat(5); pit(4,4); flat(2); stairsUp(8); flat(7); at(saw,-3.5); S(-6.2,['BOULDERS','AHEAD']);
 boulderRamp(13,4.5); flat(4.5); at(checkpoint,-4.2); at(hammer,-1.6,0.6);
-wall(); flat(3); wall(); flat(6); spikeRide(13); flat(3);
+wall(); flat(3); wall(); flat(4); arrowRun(15); flat(4); spikeRide(13); flat(3);
 stairsUp(6); flat(6.5); at(saw,-3.2); at(checkpoint,-0.2); S(-1.2,['LONG WAY','DOWN']);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9,1.2,0,W); at(spikesAt,14,1.2,-W,0); at(spikesAt,18.5,1.2,0,W); slide(24,11);
 at(barrel,1.8,-1.9); at(barrel,1.8,1.9); at(crateWall,4.2); flat(8); at(checkpoint,-2.5);
-stairsUp(5); flat(3); at(hammer,0,1); flat(4); slide(10,4); at(pile,2.2); finish();
+stairsUp(5); flat(3); at(hammer,0,1); flat(5); tumble(6); flat(3.5); slide(10,4); at(pile,2.2); finish();
 const X1=lx;
 
 // ground height lookup (5 cm steps) for blood and props
@@ -328,7 +333,7 @@ const slideCols = new Set();
   for(const x of [X0-0.25,X1+0.25]) world.createCollider(RAPIER.ColliderDesc.cuboid(0.25,40,W).setTranslation(x,-10,0).setCollisionGroups(G_WORLD),groundBody);
 }
 // visuals: treads, risers, slides and side faces in one mesh; each level has its own colors
-{ const pos=[], col=[], c=new THREE.Color(), BOT=-45;
+{ const pos=[], col=[], c=new THREE.Color(), BOT=-75;
   const PAL=[{g:0x7fd6c2,t1:0x8ae0cc,t2:0x74d3be,r:0x4fa594,side:0x2f6a66,trim:0xd9fff6},
              {g:0xb9a4f0,t1:0xc6b4f5,t2:0xab94ea,r:0x7a63c4,side:0x3d2f73,trim:0xf0e9ff},
              {g:0xf2a07a,t1:0xf7b08d,t2:0xea9068,r:0xc26a44,side:0x7a3a22,trim:0xffe9dc}];
@@ -427,6 +432,13 @@ function spikes(x0,x1,z0,z1){
   const plate=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,0.04,z1-z0),M.side); plate.position.set(xm,gy(xm)+0.02,(z0+z1)/2); plate.quaternion.copy(q); scene.add(plate);
 }
 function spikesAt(x,len,z0,z1){ spikes(x,x+len,z0,z1); }
+// arrow launchers: four boxes hanging from a gantry at the far end of the run
+function arrowZone(x0,x1){ arrowZones.push({x0,x1,last:-9,n:0}); const y=gy(x1-1);
+  const beam=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.25,W*2+0.4),M.side); beam.position.set(x1,y+3.3,0); scene.add(beam);
+  for(const z of [-W-0.1,W+0.1]){ const p=new THREE.Mesh(new THREE.BoxGeometry(0.25,3.4,0.25),M.side); p.position.set(x1,y+1.7,z); p.castShadow=true; scene.add(p); }
+  for(const z of [-2.3,-0.8,0.8,2.3]){ const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.6,6),M.pole); rod.position.set(x1,y+2.45,z); scene.add(rod);
+    const box=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.55,0.5),M.bar); box.position.set(x1,y+1.38,z); box.castShadow=true; scene.add(box);
+    const hole=new THREE.Mesh(new THREE.CircleGeometry(0.1,12),M.black); hole.position.set(x1-0.251,y+1.38,z); hole.rotation.y=-Math.PI/2; scene.add(hole); } }
 // the ride: a bar that carries you over a spike bed if you jump and grab it
 function ride(x0,x1){ const R={x0,x1,y:gy(x0+1.7)+2.55,hz:2.6,ph:rides.length*2.5}, g=new THREE.Group();
   const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,R.hz*2,10),new THREE.MeshStandardMaterial({color:0xff2bd6,roughness:0.4,emissive:0x5a0a48})); bar.rotation.x=Math.PI/2; g.add(bar);
@@ -1003,7 +1015,7 @@ function resetProps(){
   props.length=0;
   for(const d of debris) removeBody(d.body,d.mesh); debris.length=0;
   for(const e of eyeballs) removeBody(e.body,e.mesh); eyeballs.length=0;
-  clearBoulders();
+  clearBoulders(); clearArrows();
   crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel);
 }
 function shatter(c){
@@ -1150,8 +1162,73 @@ function spikeCheck(){
   }
 }
 
+// --- arrows: volleys fly down the track at chest height. Normal ones stick in the bunny; fast red ones tear straight through. ---
+// Flopping drops the bunny under them. In family mode they are suction darts that stick and bonk.
+const arrows=[], LANES=[-2.3,-0.8,0.8,2.3];
+const shaftM=new THREE.MeshStandardMaterial({color:0xd8c9a3,roughness:0.8}), tipM=new THREE.MeshStandardMaterial({color:0xc9ccd6,roughness:0.3,metalness:0.6}),
+  fletchM=new THREE.MeshStandardMaterial({color:0xfff35c,side:THREE.DoubleSide}), fastM=new THREE.MeshStandardMaterial({color:0xff2b4a,emissive:0x7a0010,side:THREE.DoubleSide}),
+  dartM=new THREE.MeshStandardMaterial({color:0x5ad1ff,roughness:0.6}), cupM=new THREE.MeshStandardMaterial({color:0xff7a3d,roughness:0.5});
+function arrowMesh(fast){ // points along -x, tip at x=-0.45
+  const g=new THREE.Group(), sh=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.9,6),pg()?dartM:(fast?fastM:shaftM)); sh.rotation.z=Math.PI/2; g.add(sh);
+  if(pg()){ const cup=new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8,0,Math.PI*2,0,Math.PI/2),cupM); cup.rotation.z=-Math.PI/2; cup.position.x=-0.5; g.add(cup); }
+  else { const tip=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.14,6),tipM); tip.rotation.z=Math.PI/2; tip.position.x=-0.5; g.add(tip); }
+  for(const r of [0,Math.PI/2]){ const f=new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.1),fast?fastM:fletchM); f.position.x=0.36; f.rotation.x=r; g.add(f); }
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); return g;
+}
+function fireArrow(Z,z,h,fast){
+  const x=Z.x1-0.6, y=gy(Z.x1-1)+h, mesh=arrowMesh(fast);
+  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,y,z));
+  scene.add(mesh); links.push({body:rb,mesh}); arrows.push({body:rb,mesh,x,y,z,v:fast?30:15,fast,stuck:0,hit:new Set(),end:Z.x0-6});
+  tone(.09,fast?1500:900,fast?500:300,.18,'square');
+}
+function clearArrows(){ for(const a of arrows) removeBody(a.body,a.mesh); arrows.length=0; for(const Z of arrowZones){ Z.n=0; Z.last=-9; } }
+const partRad = p => p===T?0.34 : p.name==='head'?0.33 : 0.14;
+function stickIn(p,a,hitPos){ // leave a copy of the arrow lodged in the part
+  const m=arrowMesh(a.fast), pq=Q(p.body.rotation()).invert();
+  m.position.copy(hitPos.clone().add(new THREE.Vector3(0.28,0,0)).sub(V(p.body.translation())).applyQuaternion(pq)); m.quaternion.copy(pq);
+  m.userData.born=stepN; p.mesh.add(m); p.stumps.push(m);
+}
+function arrowHit(a,p,hitPos){
+  const m=p.body.mass();
+  p.body.applyImpulse({x:-a.v*0.12*Math.max(m,0.02),y:0.5*m,z:0},true); T.body.applyImpulse({x:-a.v*0.05*B.mass,y:0,z:0},true);
+  if(pg()){ stickIn(p,a,hitPos); bonk(hitPos,a.fast); return true; }
+  const jr=jointOf(p), key=keyOf(p.name);
+  if(!a.fast){ // lodges: a sharp spurt, a slow bleed, and the joint gives (a second hit on a dangling limb takes it off)
+    stickIn(p,a,hitPos); blood(hitPos,26,4,new THREE.Vector3(-1,0.2,0)); sfx.splat(); shake=Math.max(shake,0.18); chaos(1);
+    gush.push({jr:null,part:p,local:hitPos.clone().sub(V(p.body.translation())).applyQuaternion(Q(p.body.rotation()).invert()),dirL:new THREE.Vector3(1,0.3,0).applyQuaternion(Q(p.body.rotation()).invert()),t:2.2,tt:0,drip:true});
+    if(p!==T) hitPart(p,TH[key]*gm()*0.7);
+    return true; }
+  // fast arrow: straight through. Limbs come off; the torso is left with a hole that sprays from both sides.
+  a.hit.add(p);
+  const pq=Q(p.body.rotation()).invert(), loc=hitPos.clone().sub(V(p.body.translation())).applyQuaternion(pq);
+  blood(hitPos,110,10,new THREE.Vector3(-1,0.25,0)); blood(hitPos,50,7,new THREE.Vector3(1,0.3,0));
+  for(const s of [-1,1]) gush.push({jr:null,part:p,local:loc.clone(),dirL:new THREE.Vector3(s,0.35,rnd(-.2,.2)).applyQuaternion(pq),t:s<0?4.5:3,tt:0,big:true});
+  sfx.splat(); noise(.25,3000,400,.6,'highpass'); hitstop=0.09; shake=Math.max(shake,0.6); chaos(3);
+  if(p!==T && jr && !jr.broken) detach(p);
+  return false;
+}
+function arrowTick(t){
+  const px=T.body.translation().x;
+  for(const Z of arrowZones){ // a volley every 1.4 s while the bunny is in or near the run; one lane is left open, except every fourth volley
+    if(px<Z.x0-7 || px>Z.x1-1.5 || dead || t-Z.last<1.4) continue;
+    Z.last=t; const k=Z.n++, all=k%4===3, skip=k%4;
+    LANES.forEach((z,i)=>{ if(!all && i===skip) return; fireArrow(Z,z+0.35*Math.sin(k*2.7+i*1.9),1.2+0.3*((k+i)%2),!all && (k+i)%5===0); });
+  }
+  for(let i=arrows.length-1;i>=0;i--){ const a=arrows[i];
+    if(a.stuck>0){ a.stuck-=DT; if(a.stuck<=0){ removeBody(a.body,a.mesh); arrows.splice(i,1); } continue; }
+    const step=a.v*DT, x0=a.x-0.5; a.x-=step; a.y-=0.25*DT; let gone=false;
+    if(!dead && grace<=0) for(const p of B.list){ if(a.hit.has(p)) continue; const jr=jointOf(p); if(p!==T && (!jr || !B.colliders.has(p.col.handle))) continue;
+      const c=p.body.translation(), r=partRad(p);
+      if(c.x<x0+r && c.x>x0-step-r && Math.abs(c.z-a.z)<r && Math.abs(c.y-a.y)<(p===T?0.5:r)){
+        if(arrowHit(a,p,new THREE.Vector3(c.x,a.y,a.z))){ gone=true; break; } } }
+    if(gone){ removeBody(a.body,a.mesh); arrows.splice(i,1); continue; }
+    if(a.y<gy(a.x-0.5)+0.04){ a.stuck=2.5; a.mesh.rotation.z=0.25; }           // buried in the ground
+    else if(a.x<a.end){ removeBody(a.body,a.mesh); arrows.splice(i,1); continue; }
+    a.body.setNextKinematicTranslation({x:a.x,y:a.y,z:a.z});
+  }
+}
 // --- contact force events -> damage ---
-const partCD=new Map(), spikeCD=new Map(), hazard=new Map(), GROUND={mul:0.45}, CRATE={mul:0.4};
+const partCD=new Map(), spikeCD=new Map(), hazard=new Map(), GROUND={mul:0.7}, CRATE={mul:0.4};
 world.forEachCollider(c=>{ const b=c.parent(); if(!b) return;
   if(hazardBodies.has(b.handle)) hazard.set(c.handle,{mul:2});
  });
@@ -1164,7 +1241,7 @@ function physStep(){
   world.step(eq);
   for(const l of links){ const t=l.body.translation(), q=l.body.rotation(), fresh=!l.c; if(fresh){ l.c=new Float32Array(7); l.p=new Float32Array(7); }
     const c=l.c; c[0]=t.x;c[1]=t.y;c[2]=t.z;c[3]=q.x;c[4]=q.y;c[5]=q.z;c[6]=q.w; if(fresh) l.p.set(c); }
-  handleEvents(); spikeCheck(); launched=false; goreClock+=DT; stepN++; record();
+  handleEvents(); spikeCheck(); arrowTick(goreClock); launched=false; goreClock+=DT; stepN++; record();
   if(pending && stepN>=pending.step+54) startReplay();
 }
 function handleEvents(){
@@ -1185,7 +1262,7 @@ function handleEvents(){
     let dv=Math.hypot(v.x-p.pv[0],v.y-p.pv[1],v.z-p.pv[2])*hz.mul;
     if(hz.min){ if(goreClock>(spikeCD.get(p)||0)){ dv=Math.max(dv,hz.min); spikeCD.set(p,goreClock+hz.cd); blood(V(p.body.translation()),6,2); } }
     if(hz.mul>1 && dv>3) blood(V(p.body.translation()),8,3);
-    if(hz===GROUND && /^(foot|shin)/.test(p.name)) dv*=0.5;
+    if(hz===GROUND){ if(/^(foot|shin)/.test(p.name)) dv*=0.5; if(inp.flop) dv*=0.5; dv=Math.min(dv,TH[keyOf(p.name)]*gm()*0.95); } // falls bang you up (limp falls less so) but never tear anything off
     hitPart(p,dv); }
 }
 function hitPart(p,dv){
@@ -1243,9 +1320,9 @@ function updateGore(dt){
   for(let i=debris.length-1;i>=0;i--){ debris[i].t-=dt; if(debris[i].t<=0){ removeBody(debris[i].body,debris[i].mesh); debris.splice(i,1);} }
   for(let i=gush.length-1;i>=0;i--){ const g=gush[i]; g.t-=dt; g.tt+=dt; if(g.t<=0){ gush.splice(i,1); continue; }
     const q=Q(g.part.body.rotation()), pos=V(g.part.body.translation()).add(g.local.clone().applyQuaternion(q));
-    const dir=g.local.clone().normalize().applyQuaternion(q), pulse=Math.sin(g.tt*16)>0?1:0.25;
-    const n=g.drip ? (Math.random()<0.5?1:0) : Math.round((P.edge>=2?5:3)*pulse*Math.min(1,g.t));
-    const sp=g.drip?0.8:4, lv=g.part.body.linvel();
+    const dir=(g.dirL||g.local).clone().normalize().applyQuaternion(q), pulse=Math.sin(g.tt*16)>0?1:0.25;
+    const n=g.big ? Math.round(9*Math.min(1,g.t)*(0.6+0.4*pulse)) : g.drip ? (Math.random()<0.5?1:0) : Math.round((P.edge>=2?5:3)*pulse*Math.min(1,g.t));
+    const sp=g.big?8:g.drip?0.8:4, lv=g.part.body.linvel();
     for(let k=0;k<n;k++) emit(pos.x,pos.y,pos.z,lv.x+dir.x*sp+rnd(-.6,.6),lv.y+dir.y*sp+rnd(0,1.5),lv.z+dir.z*sp+rnd(-.6,.6),rnd(0.025,0.055),rnd(1,2),0,pick([0x7a0010,0x8e0616,0x9a0a1c]));
   }
   if(!dead && legsLeft()===0 && armsLeft()===0){ helplessT+=dt; if(helplessT>3) die('limbs'); } else helplessT=0;
@@ -1334,7 +1411,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, gy, levels, rides, spikeZones, barrelSpots, WALLS, setLevel, get level(){return level}, get simT(){return simT}, get replay(){return replay}, get sliding(){return sliding}, get blobOK(){return blobOK}, get dead(){return dead}, get limbsLost(){return limbsLost}};
+window.__game = {world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, gy, levels, rides, arrows, arrowZones, fireArrow, spikeZones, barrelSpots, WALLS, setLevel, get level(){return level}, get simT(){return simT}, get replay(){return replay}, get sliding(){return sliding}, get blobOK(){return blobOK}, get dead(){return dead}, get limbsLost(){return limbsLost}};
 $('msg').style.display='none';
 requestAnimationFrame(t=>{last=t;frame(t);});
 </script>
