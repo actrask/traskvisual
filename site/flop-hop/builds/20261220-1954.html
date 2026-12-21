@@ -151,7 +151,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1950">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1950</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1954">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1954</span></div>
 </aside>
 
 <script>
@@ -223,7 +223,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1950'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1954'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1095,7 +1095,7 @@ function whimper(sev){
 let musicOut=null, musicTimer=null, chordAt=0, chordN=0, bellAt=0;
 const CHORDS=[[146.83,220.00,277.18,329.63],[123.47,185.00,220.00,293.66],[98.00,146.83,246.94,293.66],[110.00,164.81,220.00,277.18]]; // Dmaj7, Bm7, G, A (low, open voicings)
 const BELLS=[587.33,659.25,739.99,880.00,987.77,1174.66];                                                                              // D major pentatonic
-function musicVol(){ return muted?0:0.025*(P.music??5); }
+function musicVol(){ return muted?0:0.02875*(P.music??5); }
 function applyMusic(){ if(musicOut && ac) musicOut.gain.setTargetAtTime(musicVol(),ac.currentTime,0.4); }
 function startMusic(){
   if(musicOut || !ac) return;
@@ -1653,20 +1653,22 @@ function addCut(c,plane,born,geo){ const i=c.defs.length; if(i>=2) return; if(!i
 function updateCuts(){ // planes are stored in each mesh's own space and carried into the world every frame; in a replay a cut only shows once its moment has come
   for(const c of cuts){ c.mesh.updateWorldMatrix(true,false);
     for(let i=0;i<2;i++){ const d=c.defs[i], on=d && d.born<=viewStep; if(on) c.world[i].copy(d.plane).applyMatrix4(c.mesh.matrixWorld); else c.world[i].copy(FARP); if(d && d.cap) d.cap.visible=on; } } }
-function halfStats(mesh,lp){ // where the model's points fall on each side of the cut: share, middle and reach of each half
-  const pos=mesh.geometry.attributes.position, s=mesh.scale, out=[{n:0,c:new THREE.Vector3(),r:0},{n:0,c:new THREE.Vector3(),r:0}];
-  for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.n++; h.c.add(cutV); }
+function halfStats(mesh,lp,defs){ // where the model's points fall on each side of the cut: share, middle and reach of each half.
+  // Only what is still there counts: points already removed by an earlier cut are skipped, so a second cut can't produce a piece with nothing in it
+  const pos=mesh.geometry.attributes.position, s=mesh.scale, out=[{n:0,c:new THREE.Vector3(),r:0},{n:0,c:new THREE.Vector3(),r:0}]; let live=0;
+  const gone=v=>defs.some(d=>d.plane.distanceToPoint(v)<0);
+  for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); if(gone(cutV)) continue; live++; const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.n++; h.c.add(cutV); }
   for(const h of out) if(h.n) h.c.divideScalar(h.n);
-  for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.r=Math.max(h.r,cutV.distanceTo(h.c)); }
-  for(const h of out){ h.c.multiply(s); h.r*=Math.min(s.x,s.y,s.z); h.share=h.n/pos.count; }
+  for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); if(gone(cutV)) continue; const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.r=Math.max(h.r,cutV.distanceTo(h.c)); }
+  for(const h of out){ h.c.multiply(s); h.r*=Math.min(s.x,s.y,s.z); h.share=live?h.n/pos.count:0; }
   return out; }
 // cut one mesh/body along a world plane; the positive side stays with the body, the rest becomes a loose piece. Returns the piece, or null for a graze.
 // lite: one of several cuts in the same instant, so it gets a smaller share of the blood
 function sliceBody(mesh,body,wp,rad,lite){
   const old=cutOf.get(mesh); if(!old || old.defs.length>=2) return null;
   const t=body.translation(), q=body.rotation(); mesh.position.set(t.x,t.y,t.z); mesh.quaternion.set(q.x,q.y,q.z,q.w); mesh.updateWorldMatrix(true,false);
-  const lp=wp.clone().applyMatrix4(cutInv.copy(mesh.matrixWorld).invert()), st=halfStats(mesh,lp);
-  if(st[0].share<0.1 || st[1].share<0.1) return null;
+  const lp=wp.clone().applyMatrix4(cutInv.copy(mesh.matrixWorld).invert()), st=halfStats(mesh,lp,old.defs);
+  if(st[0].share<0.08 || st[1].share<0.08) return null;
   const geo=capGeometry(mesh,lp);
   const kids=mesh.children.filter(ch=>ch.userData.cap); for(const ch of kids) mesh.remove(ch);       // caps are rebuilt for the copy, not cloned
   const m2=mesh.clone(true); m2.userData={}; for(const ch of kids) mesh.add(ch);
@@ -1676,7 +1678,7 @@ function sliceBody(mesh,body,wp,rad,lite){
   const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
   const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), col=world.createCollider(RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_LIMB),rb);
   scene.add(m2); links.push({body:rb,mesh:m2});
-  const piece={body:rb,mesh:m2,col,rad:r2,lastCut:{}}; slicePieces.push(piece);
+  const piece={body:rb,mesh:m2,col,rad:r2,lastCut:{},born:goreClock}; slicePieces.push(piece);
   const cp=wp.projectPoint(new THREE.Vector3(t.x,t.y,t.z),new THREE.Vector3()), iq=Q(q).invert(), nb=lite?8:30;
   blood(cp,nb,5,n.clone()); blood(cp,nb,5,n.clone().negate());
   const loc=cp.clone().sub(new THREE.Vector3(t.x,t.y,t.z)).applyQuaternion(iq);
@@ -1719,7 +1721,7 @@ function bladeTick(){
       if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
       slicePart(p,bladeP); }
     if(pg()) continue;
-    for(const s of [...slicePieces]){ if(slicePieces.length>22 || cutOf.get(s.mesh).defs.length>=2) continue; const t=hit(s,s.rad); if(!t) continue; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
+    for(const s of [...slicePieces]){ if(slicePieces.length>22 || goreClock-s.born<0.7 || cutOf.get(s.mesh).defs.length>=2) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
       if(sliceBody(s.mesh,s.body,bladeP.clone(),s.rad,true)) gsnd('stab',0.4,1.2); } }
 }
