@@ -151,7 +151,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1949">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1949</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1950">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1950</span></div>
 </aside>
 
 <script>
@@ -223,7 +223,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1949'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1950'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -824,6 +824,7 @@ function pdJoint(j,k,d,boost=1){
   j.parent.body.applyTorqueImpulse(tq.negate(),true);
 }
 
+let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open side of a spike wall
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
 const grabT={armL:null,armR:null};
@@ -1942,7 +1943,10 @@ function frame(now){
   tickComets(dt);
   { const L=levels[level]; L.carrot.rotation.y += dt*1.5; L.carrot.position.y = L.goal.y + Math.sin(now/400)*0.12; }
   const portrait = innerWidth<innerHeight;
-  const want = new THREE.Vector3(tp.x+(portrait?0.5:2), tp.y+(portrait?3.6:3.2), tp.z*0.4+(portrait?11:10));
+  // normally the camera sits a little ahead of him. While he is stuck on the big spike it eases round to the other side, back up the track,
+  // so the wall he ran into is behind him and you can see what happened
+  camSide+=((impaled.length?1:0)-camSide)*(1-Math.exp(-dt*2.2));
+  const want = new THREE.Vector3(tp.x+(portrait?0.5:2)-camSide*(portrait?4.5:6.5), tp.y+(portrait?3.6:3.2)-camSide*0.7, tp.z*0.4+(portrait?11:10)-camSide*2.5);
   camPos.lerp(want,1-Math.exp(-dt*4)); cam.position.copy(camPos);
   if(shake>0){ cam.position.x+=(Math.random()-.5)*shake; cam.position.y+=(Math.random()-.5)*shake; shake=Math.max(0,shake-dt*2.2); }
   look.lerp(new THREE.Vector3(tp.x+(portrait?0.3:1.5),tp.y+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
