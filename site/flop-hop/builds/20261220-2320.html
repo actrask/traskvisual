@@ -158,7 +158,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2244">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2244</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2320">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2320</span></div>
 </aside>
 
 <script>
@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2244'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2320'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -901,7 +901,13 @@ function pdJoint(j,k,d,boost=1){
 
 let inPit=false, pitFocus=new THREE.Vector3();
 let lastX=0, camChase=0, gliding=false, wings=null, btnState=-1, lurchCD=0, lastTripX=0;
+let camV=0, camGy=0;
 let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open side of a spike wall
+// forgiveness, all on the unseen controller rather than the limbs: a jump still works just after the ground has gone (coyote), a jump pressed just
+// before landing fires on landing (buffer), letting go early makes a short hop, and holding it softens gravity at the top to aim the landing
+const SHORT_HOP=false; // tap = short hop. Off: in testing a quick tap then fell short of the full-width grater strips, which were built for the full jump
+let coyoteT=0, jumpBufT=0, jumpRise=0, stallT=0, stallN=0, stuckT=0, stuckX=0, boostN=0;
+function nudge(vx,vz){ for(const p of B.list){ if(p.impaled) continue; p.body.applyImpulse({x:vx*p.body.mass(),y:0,z:vz*p.body.mass()},true); } }
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
 const grabT={armL:null,armR:null};
@@ -923,6 +929,11 @@ function control(){
   const h = hit?hit.timeOfImpact:9;
   sliding = grounded && !!groundCol && slideCols.has(groundCol.handle) && legs>0 && !flop;
   if(sliding) slideMom=0.5; else slideMom-=DT;
+  coyoteT = grounded&&jumpRise<=0 ? 0.1 : coyoteT-DT; jumpBufT = jp ? 0.12 : jumpBufT-DT;
+  if(jumpRise>0){ jumpRise+=DT;
+    if(tv.y<=-1.2 || dead || gliding || anyGrab() || (grounded && jumpRise>0.3)) jumpRise=0;
+    else if(SHORT_HOP && !inp.jump && tv.y>1 && jumpRise>0.07){ for(const p of B.list){ const lv=p.body.linvel(); if(lv.y>0) p.body.setLinvel({x:lv.x,y:lv.y*0.7,z:lv.z},true); } jumpRise=0; }
+    else if(inp.jump && Math.abs(tv.y)<1.2){ for(const p of B.list) p.body.applyImpulse({x:0,y:P.gravity*0.5*DT*p.body.mass(),z:0},true); } }
   const moving = Math.hypot(inp.x,inp.z)>0.15;
   if(sliding) yawGoal = Math.PI/2; else if(moving) yawGoal = Math.atan2(inp.x,inp.z);
   // stride rate follows ground speed so the feet keep pace with the floor instead of skating
@@ -1048,7 +1059,14 @@ function control(){
     if(over){ K.v=0; launched=true; slideMom=0.6; shake=Math.max(shake,0.25); } }
   lastX=tp.x;
   // jump
-  if(inp.jump && grounded && jumpCD<=0){ launch(P.jump); jumpCD=0.35; }
+  if(jumpCD<=0 && !dead && !anyGrab() && ((inp.jump && grounded) || (jumpBufT>0 && coyoteT>0))){ launch(P.jump); jumpCD=0.35; coyoteT=0; jumpBufT=0; jumpRise=DT; }
+  // snagged: pushing against a step or a lip and going nowhere gets a small hop up and over, so no ledge can hold him
+  { const hs2=Math.hypot(tv.x,tv.z), nearWall=WALLS.some(w=>tp.x>w.x-2.6 && tp.x<w.x+0.6), free=!dead && legs>0 && !flop && !sliding && !climbing && !anyGrab() && !impaled.length && !nearWall;
+    stallT = (free && moving && grounded && hs2<0.5) ? stallT+DT : 0;
+    if(stallT>0.3 && jumpCD<=0 && stallN<3){ stallN++; launch(P.jump*0.62); nudge(inp.x*1.6,inp.z*1.6); jumpCD=0.4; stallT=0; }
+    // stuck: holding a direction for five seconds without getting a metre gets a bigger boost, stronger each time until he is clear
+    if(Math.abs(tp.x-stuckX)>1){ stuckX=tp.x; stuckT=0; boostN=0; stallN=0; } else if(!free || !moving) stuckT=0;
+    else if((stuckT+=DT)>5){ stuckT=0; boostN=Math.min(3,boostN+1); launch(P.jump*(1+0.17*boostN)); setTimeout(()=>{ if(!dead) nudge(inp.x*2.5,inp.z*2.5); },260); jumpCD=0.5; popText(tp,'BOOST!'); gsnd('thud',0.3,1.5); } }
   updateGrab();
 }
 function launch(v){ launched=true; for(const p of B.list){ const lv=p.body.linvel(); p.body.applyImpulse({x:0,y:(v-lv.y)*p.body.mass(),z:0},true);} }
@@ -1570,7 +1588,7 @@ function shatter(c){
     links.push({body:rb,mesh:m}); debris.push({body:rb,mesh:m,t:9});
   }
   for(let k=0;k<22;k++) emit(pos.x,pos.y,pos.z,rnd(-4,4),rnd(1,5),rnd(-4,4),rnd(0.03,0.07),rnd(0.8,1.6),1,pick([0x9b6a3a,0xc48a4c,0x6e4422]));
-  popText(pos,pick(['KRUNCH!','KRAK!','SMASH!'])); sfx.crunch(); shake=Math.max(shake,0.2);
+  popText(pos,pick(['KRUNCH!','KRAK!','SMASH!'])); sfx.crunch();
 }
 const flash=new THREE.PointLight(0xffa040,0,14,1.6); scene.add(flash);
 const timers=[];
@@ -2140,12 +2158,15 @@ function updateGore(dt){
     for(let k=0;k<n;k++) emit(pos.x,pos.y,pos.z,lv.x+dir.x*sp+rnd(-jit,jit),lv.y+dir.y*sp+rnd(0,1.5),lv.z+dir.z*sp+rnd(-jit,jit),g.big?rnd(0.04,0.075):rnd(0.025,0.055),g.big?rnd(2.2,3):rnd(1,2),0,pick([0x7a0010,0x8e0616,0x9a0a1c]));
   }
   if(!dead && legsLeft()===0 && armsLeft()===0){ helplessT+=dt; if(helplessT>3) die('limbs'); } else helplessT=0;
+  if(dead && deadT>0.6 && inp.jump && !retryHeld && !pending && !replay){ respawn(false); }
+  retryHeld=inp.jump;
   if(dead){ deadT+=dt; if(deadWhy==="fall"?deadT>1.2 : inPit?(deadT>8 || pitEmpty>1) : deadT>2.4) respawn(false); }   // deadT runs on the slowed clock in the shaft, so this is a good long look
 }
 
 resetProps();
 
 // ---------- game state ----------
+let retryHeld=false, worstMs=0;
 let level=0, fails=0, t0=null, done=false, cp=checkpoints[0];
 const levelStart=l=>checkpoints.find(c=>c.lv===l);
 function respawn(byHand){
@@ -2155,7 +2176,7 @@ function respawn(byHand){
     p.body.setLinvel({x:0,y:0,z:0},true); p.body.setAngvel({x:0,y:0,z:0},true); }
   repairBunny(); resetProps();
   if(!byHand){ fails++; $('fails').textContent=failWord()+fails; }
-  camPos.set(cp.pos.x, cp.pos.y+3, 10);
+  camPos.set(cp.pos.x, cp.pos.y+3, 10); camGy=cp.pos.y; camV=0; coyoteT=jumpBufT=jumpRise=stallT=stuckT=0; boostN=0;
 }
 function tickCp(){ const x=T.body.translation().x; if(!dead && grounded) for(const c of checkpoints) if(c.lv===level && x>c.x+0.5 && c.x>cp.x) cp=c; }
 function animateObstacles(t){
@@ -2184,13 +2205,14 @@ function tickFps(now){
   if(!fpsT0){ fpsT0=now; fpsN=0; return; }
   fpsN++; const el=now-fpsT0; if(el<500) return;
   const ms=el/fpsN; fpsT0=now; fpsN=0;
-  if(fpsOn) $('fps').textContent=Math.round(1000/ms)+' fps'+(quality<1?' · '+Math.round(quality*100)+'%':'');
+  if(fpsOn) $('fps').textContent=Math.round(1000/ms)+' fps'+(quality<1?' · '+Math.round(quality*100)+'%':'')+(worstMs?' · worst '+Math.round(worstMs)+' ms':'');
   if(now<4000) return;                          // ignore start-up hitches
   bestMs=Math.max(1000/125,Math.min(bestMs,ms)); // the smoothest half-second seen is taken as what this screen can do
   if(ms>bestMs*1.3 && ms>1000/100){ if(++slowRuns>=3 && quality>0.7){ quality=Math.max(0.7,quality-0.1); slowRuns=0; dispatchEvent(new Event('resize')); } } else slowRuns=0;
 }
 function frame(now){
   if(paused){ last=now; if(now-pauseDraw>300){ pauseDraw=now; draw(); } requestAnimationFrame(frame); return; } // frozen: the clock, physics, replays and the level timer all wait
+  if(now>4000 && now-last<1000 && t0!==null) worstMs=Math.max(worstMs,now-last);   /* the longest single frame of this run, shown beside the frame rate */
   const dt=Math.min(0.1,(now-last)/1000); last=now;
   if(replay){ replayFrame(dt); tickFps(now); draw(); requestAnimationFrame(frame); return; }
   acc+=dt*(inPit?0.5:1);   // falling through the shaft plays at under half speed
@@ -2216,10 +2238,11 @@ function frame(now){
   tickFps(now);
   { // the buttons say what they will do right now: at a wall GRAB becomes CLIMB, in the air FLOP becomes GLIDE, and a short hint spells out the wall
     const w=!dead && !climbing && WALLS.find(w=>tp.x>w.x-2.4 && tp.x<w.x+0.5 && tp.y<w.top+0.9), air=!dead && !grounded && airT>0.1;
-    const st=(w?1:0)+(air?2:0)+(climbing?4:0); if(st!==btnState){ btnState=st; const gb=$('grabB'), fb=$('flopB'), hi=$('hint');
+    const rt=dead && deadT>0.6 && !pending;
+    const st=(w?1:0)+(air?2:0)+(climbing?4:0)+(rt?8:0); if(st!==btnState){ btnState=st; const gb=$('grabB'), fb=$('flopB'), hi=$('hint');
       gb.firstChild.textContent=(w||climbing)?'CLIMB':'GRAB'; gb.lastChild.textContent=(w||climbing)?'keep holding':'hold = climb'; gb.classList.toggle('hot',!!w);
       fb.firstChild.textContent=air?'GLIDE':'FLOP'; fb.lastChild.textContent=air?'hold':'in air = glide';
-      hi.textContent=matchMedia('(pointer:coarse)').matches?'Hold GRAB to climb':'Hold E (or Shift) to climb'; hi.classList.toggle('on',!!w); } }
+      hi.textContent=rt?(matchMedia('(pointer:coarse)').matches?'Tap JUMP to retry now':'Space: retry now'):matchMedia('(pointer:coarse)').matches?'Hold GRAB to climb':'Hold E (or Shift) to climb'; hi.classList.toggle('on',!!w||rt); } }
   tickComets(dt);
   { const L=levels[level]; L.carrot.rotation.y += dt*1.5; L.carrot.position.y = L.goal.y + Math.sin(now/400)*0.12; }
   const portrait = innerWidth<innerHeight;
@@ -2227,10 +2250,15 @@ function frame(now){
   // so the wall he ran into is behind him and you can see what happened
   camSide+=((impaled.length?1:0)-camSide)*(1-Math.exp(-dt*2.2));
   camChase+=((chase.Z&&!dead?1:0)-camChase)*(1-Math.exp(-dt*1.6)); // while the boulder is after him the camera pulls back and looks behind, so you can see it coming
-  const want = inPit ? new THREE.Vector3(tp.x+0.3,tp.y+1.0,portrait?15:13.5) : new THREE.Vector3(tp.x+(portrait?0.5:2)-camSide*(portrait?4.5:6.5)-camChase*(portrait?2.5:5), tp.y+(portrait?3.6:3.2)-camSide*0.7+camChase*1.2, tp.z*0.4+(portrait?11:10)-camSide*2.5+camChase*(portrait?7:5.5));
-  camPos.lerp(want,1-Math.exp(-dt*4)); cam.position.copy(camPos);
+  // leads further ahead and pulls back the faster he goes; rests during hops (holds its height while he is in the air, unless he rises or falls a long way)
+  { const lv=T.body.linvel(), calm=dead||impaled.length>0; camV+=((calm?0:lv.x)-camV)*(1-Math.exp(-dt*2.5));
+    const air=!grounded && !sliding && !climbing && !anyGrab() && !dead && !inPit;
+    if(!air) camGy+=(tp.y-camGy)*(1-Math.exp(-dt*8)); else camGy=Math.min(Math.max(camGy,tp.y-2.2),tp.y+1.2); }
+  const lead=Math.max(-2,Math.min(portrait?2.5:5.5,camV*0.32)), far=Math.max(0,Math.min(4,(Math.abs(camV)-6)*0.3)), cy=camGy;
+  const want = inPit ? new THREE.Vector3(tp.x+0.3,tp.y+1.0,portrait?15:13.5) : new THREE.Vector3(tp.x+lead+(portrait?0.5:2)-camSide*(portrait?4.5:6.5)-camChase*(portrait?2.5:5), cy+(portrait?3.6:3.2)-camSide*0.7+camChase*1.2, tp.z*0.4+far+(portrait?11:10)-camSide*2.5+camChase*(portrait?7:5.5));
+  camPos.lerp(want,1-Math.exp(-dt*(4+Math.min(5,Math.abs(camV)*0.25)))); cam.position.copy(camPos);
   if(shake>0){ cam.position.x+=(Math.random()-.5)*shake; cam.position.y+=(Math.random()-.5)*shake; shake=Math.max(0,shake-dt*2.2); }
-  look.lerp(new THREE.Vector3(tp.x+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),tp.y+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
+  look.lerp(new THREE.Vector3(tp.x+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
   sun.position.set(tp.x+6,tp.y+14,tp.z+8); sun.target.position.copy(tp);
   draw();
   requestAnimationFrame(frame);
@@ -2282,10 +2310,10 @@ function showWin(){
   $('msg').style.display='grid';
   $('again').onclick=()=>{ $('msg').style.display='none'; setLevel((level+1)%levels.length); };
 }
-function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
+function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
