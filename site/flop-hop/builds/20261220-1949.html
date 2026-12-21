@@ -151,7 +151,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1634">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1634</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1949">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1949</span></div>
 </aside>
 
 <script>
@@ -223,7 +223,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1634'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-1949'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -542,7 +542,29 @@ function bigSpike(x){ const y=gy(x-0.4)+1.12, L=2.5, R=0.3, g=new THREE.Group();
   for(let i=0;i<6;i++){ const a=i/6*Math.PI*2, b=add(new THREE.CylinderGeometry(0.05,0.05,0.05,6),boltM,-0.1); b.position.y=Math.cos(a)*0.42; b.position.z=Math.sin(a)*0.42; }
   const pad=new THREE.Mesh(new THREE.SphereGeometry(0.5,16,12),padM); pad.scale.x=0.4; pad.position.set(x-0.15,y,0); scene.add(pad); soft.push(pad);
   impalers.push({x,y,z:0,L,R}); }
-const bladeM=M.metal.clone(); bladeM.side=THREE.DoubleSide; // same polished steel (and reflections) as the other sharp things
+// a blade with a real ground edge: a flat plate that thins to nothing along its cutting side. pts: outline in x,y going round counter-clockwise,
+// cut[i]: that corner lies on the cutting edge. th: plate thickness, bw: how far back the bevel starts. Two material groups: plate (0) and bevel (1)
+function edgeGeo(pts,cut,th,bw){ const n=pts.length, h=th/2, V2=(x,y)=>new THREE.Vector2(x,y), P=pts.map(p=>V2(p[0],p[1]));
+  const eN=P.map((p,i)=>{ const d=P[(i+1)%n].clone().sub(p).normalize(); return V2(-d.y,d.x); });                        // inward normal of each side
+  const isCut=i=>cut[i]&&cut[(i+1)%n];
+  const inn=P.map((p,i)=>{ if(!cut[i]) return p.clone(); const a=(i+n-1)%n, m=V2(0,0); if(isCut(a)) m.add(eN[a]); if(isCut(i)) m.add(eN[i]); if(m.lengthSq()<1e-6) return p.clone();
+    m.normalize(); const ref=isCut(i)?eN[i]:eN[a]; return p.clone().addScaledVector(m,bw/Math.max(0.35,m.dot(ref))); });
+  const out2=P.map((p,i)=>{ const a=(i+n-1)%n; return eN[a].clone().add(eN[i]).normalize().negate(); });                 // outward direction at each corner
+  const A=[[],[]], N=[[],[]], va=new THREE.Vector3(), vb=new THREE.Vector3(), vn=new THREE.Vector3();
+  const tri=(g,a,b,c,na,nb,nc)=>{ va.subVectors(b,a); vb.subVectors(c,a); vn.crossVectors(va,vb); if(vn.dot(na)<0){ let t=b; b=c; c=t; t=nb; nb=nc; nc=t; }
+    for(const [p,q] of [[a,na],[b,nb],[c,nc]]){ A[g].push(p.x,p.y,p.z); N[g].push(q.x,q.y,q.z); } };
+  const V3=(v,z)=>new THREE.Vector3(v.x,v.y,z);
+  const faces=THREE.ShapeUtils.triangulateShape(inn,[]);
+  for(const s of [1,-1]){ const nz=new THREE.Vector3(0,0,s); for(const f of faces) tri(0,V3(inn[f[0]],s*h),V3(inn[f[1]],s*h),V3(inn[f[2]],s*h),nz,nz,nz); }
+  for(let i=0;i<n;i++){ const j=(i+1)%n, zi=cut[i]?0:h, zj=cut[j]?0:h;
+    if(cut[i]||cut[j]) for(const s of [1,-1]){ const ni=new THREE.Vector3(out2[i].x*h,out2[i].y*h,s*bw).normalize(), nj=new THREE.Vector3(out2[j].x*h,out2[j].y*h,s*bw).normalize();
+      const a=V3(inn[i],s*h), b=V3(P[i],s*zi), c=V3(P[j],s*zj), d=V3(inn[j],s*h); if(a.distanceTo(b)>1e-5) tri(1,a,b,c,ni,ni,nj); tri(1,a,c,d,ni,nj,nj); }
+    if(zi>0||zj>0){ const no=new THREE.Vector3(-eN[i].x,-eN[i].y,0), a=V3(P[i],zi), b=V3(P[i],-zi), c=V3(P[j],-zj), d=V3(P[j],zj); if(zi>0) tri(0,a,b,c,no,no,no); if(zj>0) tri(0,a,c,d,no,no,no); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([...A[0],...A[1]],3)); g.setAttribute('normal',new THREE.Float32BufferAttribute([...N[0],...N[1]],3));
+  g.addGroup(0,A[0].length/3,0); g.addGroup(A[0].length/3,A[1].length/3,1); return g; }
+const plateM=new THREE.MeshStandardMaterial({color:0xb4bec9,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2});      // the flat of the blade: brushed steel that still reads as steel when it reflects dark sky
+const edgeM=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:0.06,envMap:metalEnv,envMapIntensity:2,emissive:0xcfdae4,emissiveIntensity:0.55}); // the ground bevel: mirror bright, with a little light of its own so the edge always catches the eye
+const bladeM=[plateM,edgeM];
 // guillotine: a slanted blade in a tall frame. It hangs, drops fast, rests on the floor (a wall while it is down), then winches back up
 function guillotine(x,ph){ tallX.push(x); const y0=gy(x), TOP=3.5, g=new THREE.Group();
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
@@ -551,8 +573,7 @@ function guillotine(x,ph){ tallX.push(x); const y0=gy(x), TOP=3.5, g=new THREE.G
   for(const sz of [-1,1]) add(new THREE.BoxGeometry(0.1,5.5,0.08),steelM,0,2.75,sz*(W+0.05),f);
   add(new THREE.BoxGeometry(0.42,0.34,2*W+0.9),M.side,0,5.6,0,f); add(new THREE.BoxGeometry(0.5,0.1,0.6),steelM,0,5.82,0,f);
   // the blade: steel sheet with the classic slanted edge (low at the near side), under a heavy red block
-  const SL=0.55, sh=new THREE.Shape(); sh.moveTo(-W,0); sh.lineTo(W,SL); sh.lineTo(W,1.25); sh.lineTo(-W,1.25); sh.closePath();
-  const bg=new THREE.ExtrudeGeometry(sh,{depth:0.03,bevelEnabled:false}); bg.translate(0,0,-0.015); bg.rotateY(Math.PI/2);      // shape x -> world -z, so flip the slant below
+  const SL=0.55, bg=edgeGeo([[-W,0],[W,SL],[W,1.25],[-W,1.25]],[1,1,0,0],0.05,0.2); bg.rotateY(Math.PI/2);      // shape x -> world -z, so flip the slant below
   const bl=new THREE.Mesh(bg,bladeM); bl.castShadow=true; g.add(bl); sharp.push(bl);
   const foam=add(new THREE.BoxGeometry(0.3,1.25,2*W),padM,0,0.63,0); soft.push(foam);
   add(new THREE.BoxGeometry(0.4,0.5,2*W+0.1),M.bar,0,1.5,0); for(const bz of [-2,-1,0,1,2]) add(new THREE.CylinderGeometry(0.05,0.05,0.42,6),boltM,0,1.5,bz).rotation.z=Math.PI/2;
@@ -571,8 +592,8 @@ function cleaver(x,ph){ tallX.push(x); const HY=gy(x)+5.2, R=4.3, g=new THREE.Gr
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
   add(new THREE.CylinderGeometry(0.2,0.2,0.3,16),steelM,0,0,0).rotation.z=Math.PI/2;
   add(new THREE.BoxGeometry(0.1,R-1.0,0.16),steelM,0,-(R-1.0)/2,0);
-  const sh=new THREE.Shape(); sh.moveTo(-0.95,0.9); sh.lineTo(0.95,0.9); sh.lineTo(1.05,0.1); sh.absarc(0,0.1,1.05,0,Math.PI,true); sh.closePath(); // a crescent: straight back, curved cutting edge underneath
-  const bg=new THREE.ExtrudeGeometry(sh,{depth:0.03,bevelEnabled:false,curveSegments:20}); bg.translate(0,0,-0.015); bg.rotateY(Math.PI/2);
+  const op=[[0.95,0.9],[-0.95,0.9]], oc=[0,0]; for(let i=0;i<=72;i++){ const a=Math.PI+i/72*Math.PI; op.push([Math.cos(a)*1.05,0.1+Math.sin(a)*1.05]); oc.push(1); } // a crescent: straight back, curved cutting edge underneath
+  const bg=edgeGeo(op,oc,0.05,0.2); bg.rotateY(Math.PI/2);
   const bl=new THREE.Mesh(bg,bladeM); bl.position.y=-R; bl.castShadow=true; g.add(bl); sharp.push(bl);
   add(new THREE.BoxGeometry(0.16,0.22,2.0),M.bar,0,-R+0.92,0); for(const bz of [-0.7,0,0.7]) add(new THREE.CylinderGeometry(0.05,0.05,0.18,6),boltM,0,-R+0.92,bz).rotation.z=Math.PI/2;
   const pad=add(new THREE.SphereGeometry(1,16,12),padM,0,-R+0.1,0); pad.scale.set(0.25,1,1.05); soft.push(pad);
@@ -592,8 +613,7 @@ function rotor(x,ph){ tallX.push(x); const y0=gy(x), H=1.2, L=W+0.35, g=new THRE
   add(new THREE.CylinderGeometry(0.07,0.07,TOPY-H,10),steelM,0,(TOPY+H)/2,0,f); add(new THREE.CylinderGeometry(0.2,0.2,0.3,16),steelM,0,TOPY-0.1,0,f);
   add(new THREE.BoxGeometry(0.3,0.3,5.9),M.side,0,TOPY+0.2,-2.75,f); add(new THREE.BoxGeometry(0.3,30,0.3),M.side,0,TOPY-14.65,-5.6,f); add(new THREE.BoxGeometry(0.2,0.2,1.9),M.side,0,TOPY-0.55,-4.9,f).rotation.x=-Math.PI/4;
   add(new THREE.CylinderGeometry(0.26,0.26,0.2,20),steelM,0,H,0); add(new THREE.CylinderGeometry(0.12,0.12,0.08,6),boltM,0,H-0.14,0);
-  const sh=new THREE.Shape(); sh.moveTo(0.2,-0.13); sh.lineTo(L-0.25,-0.1); sh.lineTo(L,0.02); sh.lineTo(L-0.3,0.1); sh.lineTo(0.2,0.13); sh.closePath();
-  const bg=new THREE.ExtrudeGeometry(sh,{depth:0.025,bevelEnabled:false}); bg.translate(0,0,-0.0125); bg.rotateX(Math.PI/2);
+  const bg=edgeGeo([[0.2,-0.15],[L-0.25,-0.12],[L,0.02],[L-0.3,0.12],[0.2,0.15]],[1,1,1,1,1],0.04,0.075); bg.rotateX(Math.PI/2); // sword-like: both long edges and the tip are ground
   for(const s of [0,1]){ const bl=new THREE.Mesh(bg,bladeM); bl.position.y=H; bl.rotation.y=s*Math.PI; bl.castShadow=true; g.add(bl); sharp.push(bl);
     const pd=add(new THREE.BoxGeometry(L-0.3,0.16,0.3),padM,(s?-1:1)*(L/2+0.05),H,0); soft.push(pd); }
   const b=kin(x,y0,0,g,[]);
@@ -1591,23 +1611,47 @@ function impaleTick(){
 }
 // --- slicing: a blade cuts a body part in two along a flat plane ---
 // Nothing is re-meshed. The part and the cut-off piece draw the same model, each hidden on its far side of the cut by a clipping
-// plane (nearly free on the graphics card), and the inside of the shell is drawn flat dark red so the cut reads as solid.
-// Physics gets a second body for the piece, and both halves get a ball collider sized to what is left of them.
+// plane, and a flat cap (flesh, a ring of skin, a bone in the middle) closes the opening. Physics gets a second body for the piece.
+// To keep a cut from stalling the game, every bunny material carries two clipping planes from the start (parked far away until
+// used), so a cut only moves numbers around: no shader has to be rebuilt at the moment of impact.
 renderer.localClippingEnabled=true;
-const cuts=[], slicePieces=[], cutOf=new WeakMap(); let viewStep=Infinity;
-const insideM=new THREE.MeshBasicMaterial({color:0x5c0810,side:THREE.BackSide});
+const cuts=[], slicePieces=[], cutOf=new WeakMap(); let viewStep=Infinity, lastSliceT=-9;
 const FARP=new THREE.Plane(new THREE.Vector3(0,1,0),1e6), cutInv=new THREE.Matrix4(), cutV=new THREE.Vector3();
-function cutSetup(mesh,defs){ // give this mesh its own materials, all clipped by one shared list of planes
-  const c={mesh,defs,world:defs.map(()=>new THREE.Plane()),inside:null,mats:[]};
-  mesh.traverse(o=>{ if(!o.isMesh || o.userData.inside) return; if(o!==mesh || !mesh.userData.ownMat){ const src=o.material; o.material=src.clone(); o.material.onBeforeCompile=src.onBeforeCompile; o.material.customProgramCacheKey=src.customProgramCacheKey; }
-    o.material.clippingPlanes=c.world; o.material.clipShadows=true; o.material.needsUpdate=true; c.mats.push(o.material); });
-  const im=insideM.clone(); im.clippingPlanes=c.world; c.inside=new THREE.Mesh(mesh.geometry,im); c.inside.userData.inside=true; mesh.add(c.inside);
-  cutOf.set(mesh,c); cuts.push(c); return c; }
-function cutAdd(c,def){ c.defs.push(def); c.world.push(new THREE.Plane()); for(const m of c.mats) m.needsUpdate=true; c.inside.material.needsUpdate=true; }
+function ownMat(src){ const m=src.clone(); if(src.userData.plush) plushify(m); else { m.onBeforeCompile=src.onBeforeCompile; m.customProgramCacheKey=src.customProgramCacheKey; } return m; }
+function clipSync(c){ c.mesh.traverse(o=>{ if(!o.isMesh || o.userData.cap || o.material.clippingPlanes===c.world) return; if(o!==c.mesh || !c.keepMain) o.material=ownMat(o.material); o.material.clippingPlanes=c.world; o.material.clipShadows=true; }); }
+function clipReady(mesh,keepMain,skin,bone){ const c={mesh,keepMain,defs:[],world:[FARP.clone(),FARP.clone()],skin,bone}; clipSync(c); cutOf.set(mesh,c); return c; }
+const boneOf=n=>/torso/.test(n)?0.34:/head/.test(n)?0.28:/ear|tail/.test(n)?0:/foot|hand/.test(n)?0.16:0.2;   // the spine is the thick one; ears and tail have none
+for(const p of B.list) clipReady(p.mesh,true,p.base.getHex(),boneOf(p.name));
+// the face of a cut, painted once per skin color and bone size: red flesh, a thin ring of skin, a white bone with a spot of marrow
+const capTex={};
+function capTexture(skin,bone){ const k=skin+'|'+bone; if(capTex[k]) return capTex[k];
+  const cv=document.createElement('canvas'); cv.width=cv.height=128; const c=cv.getContext('2d');
+  c.fillStyle='#'+skin.toString(16).padStart(6,'0'); c.fillRect(0,0,128,128);
+  const g=c.createRadialGradient(64,64,4,64,64,58); g.addColorStop(0,'#a3141f'); g.addColorStop(0.7,'#8a0f19'); g.addColorStop(1,'#5e0910'); c.fillStyle=g; c.beginPath(); c.arc(64,64,57.5,0,7); c.fill();
+  c.strokeStyle='rgba(255,170,170,0.16)'; c.lineWidth=1.4; for(let i=0;i<9;i++){ const a=i*0.7+0.3, r=20+((i*37)%30); c.beginPath(); c.arc(64+Math.cos(a)*6,64+Math.sin(a)*6,r,a,a+0.9); c.stroke(); } // faint grain in the flesh
+  if(bone>0){ const r=bone*64; c.fillStyle='#d9cfc0'; c.beginPath(); c.arc(64,64,r+1.6,0,7); c.fill(); c.fillStyle='#fbf7ee'; c.beginPath(); c.arc(64,64,r,0,7); c.fill(); c.fillStyle='#c98a8f'; c.beginPath(); c.arc(64,64,r*0.36,0,7); c.fill(); }
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return capTex[k]=t; }
+const capMats=[];
+function capMat(tex,other){ const m=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}); m.clippingPlanes=[other]; return m; }
+capMats.push(capMat(capTexture(0xf7a8c4,0.2),FARP));   // one made up front so its shader is ready before the first cut
+{ const warm=new THREE.Mesh(new THREE.PlaneGeometry(0.001,0.001),capMats[0]); warm.frustumCulled=false; warm.position.y=-400; scene.add(warm); }
+// where a plane crosses the model: the outline of the opening, as a fan of triangles with the texture's circle stretched to fit it
+function capGeometry(mesh,lp){ const pos=mesh.geometry.attributes.position, idx=mesh.geometry.index, n=idx?idx.count:pos.count, P=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()], pts=[];
+  for(let i=0;i<n;i+=3){ const d=[0,0,0]; for(let k=0;k<3;k++){ P[k].fromBufferAttribute(pos,idx?idx.getX(i+k):i+k); d[k]=lp.distanceToPoint(P[k]); }
+    for(let k=0;k<3;k++){ const a=k, b=(k+1)%3; if((d[a]<0)!==(d[b]<0)) pts.push(P[a].clone().lerp(P[b],d[a]/(d[a]-d[b]))); } }
+  if(pts.length<6) return null;
+  const c=new THREE.Vector3(); for(const p of pts) c.add(p); c.divideScalar(pts.length);
+  const u=new THREE.Vector3(1,0,0); if(Math.abs(lp.normal.x)>0.9) u.set(0,1,0); u.cross(lp.normal).normalize(); const v=lp.normal.clone().cross(u);
+  const ring=pts.map(p=>{ const q=p.clone().sub(c); return {p,a:Math.atan2(q.dot(v),q.dot(u))}; }).sort((x,y)=>x.a-y.a).filter((e,i,arr)=>i===0||e.a-arr[i-1].a>0.02);
+  if(ring.length<5) return null;
+  const vp=[], uv=[];
+  for(let i=0;i<ring.length;i++){ const A=ring[i], Bn=ring[(i+1)%ring.length]; vp.push(c.x,c.y,c.z, A.p.x,A.p.y,A.p.z, Bn.p.x,Bn.p.y,Bn.p.z); uv.push(0.5,0.5, 0.5+0.5*Math.cos(A.a),0.5+0.5*Math.sin(A.a), 0.5+0.5*Math.cos(Bn.a),0.5+0.5*Math.sin(Bn.a)); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(vp,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); return g; }
+function addCut(c,plane,born,geo){ const i=c.defs.length; if(i>=2) return; if(!i) cuts.push(c); const d={plane,born,cap:null}; c.defs.push(d);
+  if(geo){ d.cap=new THREE.Mesh(geo,capMat(capTexture(c.skin,c.bone),c.world[1-i])); d.cap.userData.cap=true; c.mesh.add(d.cap); } }
 function updateCuts(){ // planes are stored in each mesh's own space and carried into the world every frame; in a replay a cut only shows once its moment has come
-  for(const c of cuts){ c.mesh.updateWorldMatrix(true,false); let any=false;
-    for(let i=0;i<c.defs.length;i++){ const d=c.defs[i]; if(d.born<=viewStep){ c.world[i].copy(d.plane).applyMatrix4(c.mesh.matrixWorld); any=true; } else c.world[i].copy(FARP); }
-    c.inside.visible=any; } }
+  for(const c of cuts){ c.mesh.updateWorldMatrix(true,false);
+    for(let i=0;i<2;i++){ const d=c.defs[i], on=d && d.born<=viewStep; if(on) c.world[i].copy(d.plane).applyMatrix4(c.mesh.matrixWorld); else c.world[i].copy(FARP); if(d && d.cap) d.cap.visible=on; } } }
 function halfStats(mesh,lp){ // where the model's points fall on each side of the cut: share, middle and reach of each half
   const pos=mesh.geometry.attributes.position, s=mesh.scale, out=[{n:0,c:new THREE.Vector3(),r:0},{n:0,c:new THREE.Vector3(),r:0}];
   for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.n++; h.c.add(cutV); }
@@ -1615,51 +1659,52 @@ function halfStats(mesh,lp){ // where the model's points fall on each side of th
   for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.r=Math.max(h.r,cutV.distanceTo(h.c)); }
   for(const h of out){ h.c.multiply(s); h.r*=Math.min(s.x,s.y,s.z); h.share=h.n/pos.count; }
   return out; }
-// cut one mesh/body along a world plane; the positive side stays with the body, the rest becomes a loose piece. Returns the piece, or null for a graze
-function sliceBody(mesh,body,wp,rad){
+// cut one mesh/body along a world plane; the positive side stays with the body, the rest becomes a loose piece. Returns the piece, or null for a graze.
+// lite: one of several cuts in the same instant, so it gets a smaller share of the blood
+function sliceBody(mesh,body,wp,rad,lite){
+  const old=cutOf.get(mesh); if(!old || old.defs.length>=2) return null;
   const t=body.translation(), q=body.rotation(); mesh.position.set(t.x,t.y,t.z); mesh.quaternion.set(q.x,q.y,q.z,q.w); mesh.updateWorldMatrix(true,false);
   const lp=wp.clone().applyMatrix4(cutInv.copy(mesh.matrixWorld).invert()), st=halfStats(mesh,lp);
   if(st[0].share<0.1 || st[1].share<0.1) return null;
-  const old=cutOf.get(mesh), m2=mesh.clone(true); m2.userData={};
-  for(const ch of [...m2.children]) if(ch.userData.inside) m2.remove(ch);
-  const c2=cutSetup(m2,[...(old?old.defs:[]).map(d=>({plane:d.plane.clone(),born:d.born})),{plane:lp.clone().negate(),born:stepN}]);
-  if(old) cutAdd(old,{plane:lp,born:stepN}); else cutSetup(mesh,[{plane:lp,born:stepN}]);
+  const geo=capGeometry(mesh,lp);
+  const kids=mesh.children.filter(ch=>ch.userData.cap); for(const ch of kids) mesh.remove(ch);       // caps are rebuilt for the copy, not cloned
+  const m2=mesh.clone(true); m2.userData={}; for(const ch of kids) mesh.add(ch);
+  const c2=clipReady(m2,false,old.skin,old.bone); for(const d of old.defs) addCut(c2,d.plane.clone(),d.born,d.cap&&d.cap.geometry); addCut(c2,lp.clone().negate(),stepN,geo);
+  clipSync(old); addCut(old,lp,stepN,geo);
   const lv=body.linvel(), av=body.angvel(), n=wp.normal;
   const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
   const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), col=world.createCollider(RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_LIMB),rb);
   scene.add(m2); links.push({body:rb,mesh:m2});
-  const piece={body:rb,mesh:m2,col,rad:r2,cutN:1,lastCut:{}}; slicePieces.push(piece);
-  // blood: a sheet of it from both faces of the cut
-  const cp=wp.projectPoint(new THREE.Vector3(t.x,t.y,t.z),new THREE.Vector3()), iq=Q(q).invert();
-  blood(cp,34,5,n.clone()); blood(cp,34,5,n.clone().negate());
+  const piece={body:rb,mesh:m2,col,rad:r2,lastCut:{}}; slicePieces.push(piece);
+  const cp=wp.projectPoint(new THREE.Vector3(t.x,t.y,t.z),new THREE.Vector3()), iq=Q(q).invert(), nb=lite?8:30;
+  blood(cp,nb,5,n.clone()); blood(cp,nb,5,n.clone().negate());
   const loc=cp.clone().sub(new THREE.Vector3(t.x,t.y,t.z)).applyQuaternion(iq);
-  gush.push({jr:null,part:{body},local:loc.clone(),dirL:n.clone().negate().applyQuaternion(iq),t:2.2,tt:0,big:true},{jr:null,part:{body:rb},local:loc.clone(),dirL:n.clone().applyQuaternion(iq),t:1.6,tt:0,big:true});
+  gush.push({jr:null,part:{body},local:loc.clone(),dirL:n.clone().negate().applyQuaternion(iq),t:lite?0.9:2.2,tt:0,big:!lite});
+  if(!lite) gush.push({jr:null,part:{body:rb},local:loc.clone(),dirL:n.clone().applyQuaternion(iq),t:1.4,tt:0,big:false});
   return {piece,keep:st[0]};
 }
 function slicePart(p,wp){ // a part of the living bunny meets a blade
   if(pg()){ bonk(V(p.body.translation()),true); return false; }
-  if((p.cutN||0)>=2) return false;
   const jr=jointOf(p), q=Q(p.body.rotation()), t=V(p.body.translation());
   const keepAt=(jr&&!jr.broken)? jr.lb.clone().applyQuaternion(q).add(t) : t;      // the half still joined to the body stays
   const plane=wp.clone(); if(plane.distanceToPoint(keepAt)<0) plane.negate();
-  if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
-  p.mesh.userData.ownMat=true;
-  const res=sliceBody(p.mesh,p.body,plane,p.rad); if(!res) return false;
+  const lite=goreClock-lastSliceT<0.3;
+  const res=sliceBody(p.mesh,p.body,plane,p.rad,lite); if(!res) return false;
   if(!p.shape0) p.shape0=p.col.shape;
   p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setTranslationWrtParent({x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
-  p.cutN=(p.cutN||0)+1; limbsLost++; dollDirty=true; p.dmg=Math.max(p.dmg,0.6); p.mesh.material.color.copy(p.base).lerp(BLOODC,0.5);
+  limbsLost++; dollDirty=true; p.dmg=Math.max(p.dmg,0.6); p.mesh.material.color.copy(p.base).lerp(BLOODC,0.5);
   if(jr && !jr.broken){ jr.cut=true; jr.loose=true; }
   // anything that was joined on beyond the cut goes with it
   for(const j2 of B.joints) if(j2.parent===p && !j2.broken && plane.distanceToPoint(j2.la.clone().applyQuaternion(q).add(t))<0) detach(j2.child);
-  gsnd('stab',0.9,1.1); gsnd('rip',0.5,1.1,0.02); sfx.splat(0.9); hitstop=0.08; shake=Math.max(shake,0.5);
-  if(p===T || p.name==='head'){ whimper(1); chaos(5); die('slice'); } else { whimper(0.85); chaos(2.5); }
+  if(!lite){ lastSliceT=goreClock; gsnd('stab',0.9,1.1); gsnd('rip',0.5,1.1,0.02); sfx.splat(0.9); hitstop=0.06; shake=Math.max(shake,0.5); }
+  if(p===T || p.name==='head'){ whimper(1); chaos(5); die('slice'); } else { if(!lite) whimper(0.85); chaos(lite?0.6:2.5); }
   return true;
 }
 function clearCuts(){ // back to whole: called when the bunny is put back together
-  for(const c of cuts){ if(c.inside.parent) c.inside.parent.remove(c.inside); c.inside.material.dispose(); for(const m of c.mats){ m.clippingPlanes=null; m.needsUpdate=true; } cutOf.delete(c.mesh); }
+  for(const c of cuts){ for(const d of c.defs) if(d.cap){ c.mesh.remove(d.cap); d.cap.material.dispose(); } c.defs.length=0; c.world[0].copy(FARP); c.world[1].copy(FARP); }
   cuts.length=0;
-  for(const s of slicePieces){ const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); } slicePieces.length=0;
-  for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.cutN=0; p.lastCut=null; }
+  for(const s of slicePieces){ const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); s.mesh.traverse(o=>{ if(o.isMesh && o.material.dispose) o.material.dispose(); }); } slicePieces.length=0;
+  for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.lastCut=null; }
   for(const j of B.joints) j.cut=false;
 }
 // --- blades. Each one answers a single question every step: is this point (with this radius) being cut right now, and along which plane? ---
@@ -1673,9 +1718,9 @@ function bladeTick(){
       if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
       slicePart(p,bladeP); }
     if(pg()) continue;
-    for(const s of [...slicePieces]){ if(s.cutN>=2 || slicePieces.length>26) continue; const t=hit(s,s.rad); if(!t) continue; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
+    for(const s of [...slicePieces]){ if(slicePieces.length>22 || cutOf.get(s.mesh).defs.length>=2) continue; const t=hit(s,s.rad); if(!t) continue; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
-      const r=sliceBody(s.mesh,s.body,bladeP.clone(),s.rad); if(r){ s.cutN++; r.piece.cutN=2; gsnd('stab',0.5,1.2); } } }
+      if(sliceBody(s.mesh,s.body,bladeP.clone(),s.rad,true)) gsnd('stab',0.4,1.2); } }
 }
 function stickIn(p,a,hitPos){ // leave a copy of the arrow lodged in the part
   const m=arrowMesh(a.fast), pq=Q(p.body.rotation()).invert();
