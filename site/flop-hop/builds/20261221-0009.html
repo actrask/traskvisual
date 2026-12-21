@@ -158,7 +158,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2352">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2352</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261221-0009">Sync this build to Trask Visual</a><span id="buildId">Build 20261221-0009</span></div>
 </aside>
 
 <script>
@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2352'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261221-0009'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -452,8 +452,10 @@ const slideCols = new Set();
     if(kind==='s') d.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
     const c=world.createCollider(d,groundBody); if(kind==='s') slideCols.add(c.handle); }
   const span=(X1-X0)/2, mid=(X0+X1)/2;
-  for(const z of [-W-0.25,W+0.25]) world.createCollider(RAPIER.ColliderDesc.cuboid(span,40,0.25).setTranslation(mid,-10,z).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setCollisionGroups(G_WORLD),groundBody);
-  for(const x of [X0-0.25,X1+0.25]) world.createCollider(RAPIER.ColliderDesc.cuboid(0.25,40,W).setTranslation(x,-10,0).setCollisionGroups(G_WORLD),groundBody);
+  // unseen rails down both sides and across the ends, reaching from below the deepest shaft to well above the highest flight, wherever the course goes
+  const yLo=Math.min(...segs.map(s=>Math.min(s.ay,s.by)))-RAV-8, yHi=Math.max(...segs.map(s=>Math.max(s.ay,s.by)))+45, yH=(yHi-yLo)/2, yM=(yHi+yLo)/2;
+  for(const z of [-W-0.25,W+0.25]) world.createCollider(RAPIER.ColliderDesc.cuboid(span,yH,0.25).setTranslation(mid,yM,z).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setCollisionGroups(G_WORLD),groundBody);
+  for(const x of [X0-0.25,X1+0.25]) world.createCollider(RAPIER.ColliderDesc.cuboid(0.25,yH,W).setTranslation(x,yM,0).setCollisionGroups(G_WORLD),groundBody);
 }
 // visuals: treads, risers, slides and side faces in one mesh; each level has its own colors
 { const pos=[], col=[], c=new THREE.Color(), BOT=Math.min(-75,...segs.map(s=>Math.min(s.ay,s.by)))-30;
