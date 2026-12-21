@@ -152,7 +152,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2035">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2035</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2043">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2043</span></div>
 </aside>
 
 <script>
@@ -224,7 +224,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2035'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2043'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1220,6 +1220,8 @@ try{
       vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
       fragmentShader:`uniform sampler2D tScene,tBlob; uniform vec2 px; varying vec2 vUv;
         void main(){ vec3 c=texture2D(tScene,vUv).rgb; float f=texture2D(tBlob,vUv).r;
+          // CRT color fringing: red and blue pulled apart along the scan lines, barely at the middle of the screen and more toward its sides
+          float ab=0.0006+0.0022*abs(vUv.x-0.5)*2.0; c.r=texture2D(tScene,vUv+vec2(ab,0.)).r; c.b=texture2D(tScene,vUv-vec2(ab,0.)).b;
           float fx=texture2D(tBlob,vUv+vec2(px.x,0.)).r-texture2D(tBlob,vUv-vec2(px.x,0.)).r;
           float fy=texture2D(tBlob,vUv+vec2(0.,px.y)).r-texture2D(tBlob,vUv-vec2(0.,px.y)).r;
           float a=smoothstep(0.40,0.46,f);
