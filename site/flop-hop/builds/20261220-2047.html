@@ -152,7 +152,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2043">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2043</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2047">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2047</span></div>
 </aside>
 
 <script>
@@ -224,7 +224,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2043'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2047'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -700,8 +700,23 @@ const CH_R=2.2, CH_AX=new THREE.Vector3(0,0,1); let chase=null;
   const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; const ball=new THREE.Mesh(new THREE.SphereGeometry(CH_R,28,18),new THREE.MeshStandardMaterial({map:tx,roughness:0.35})); ball.castShadow=true; g.add(ball); soft.push(ball); // family mode: a giant beach ball
   const body=kin(0,-300,0,g,[RAPIER.ColliderDesc.ball(CH_R)]);
   chase={body,g,Z:null,x:0,y:0,v:0,t:0,ang:0,snd:0}; }
-function chaseReset(){ if(chase.Z) chase.Z.on=false; for(const Z of chaseZones) Z.done=false; chase.Z=null; chase.body.setNextKinematicTranslation({x:0,y:-300,z:0}); }
+// the boulder breaking up: real lumps of rock (rough, flat-faced, each a different shape) that tumble, bounce and settle, then are cleared away
+const rockGeos=[0,1,2,3].map(k=>{ const g=new THREE.IcosahedronGeometry(1,k%2).toNonIndexed(), p=g.attributes.position, seen={};
+  for(let i=0;i<p.count;i++){ const key=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(3)).join(','); const f=seen[key]||(seen[key]=0.62+Math.random()*0.6); p.setXYZ(i,p.getX(i)*f,p.getY(i)*f*0.8,p.getZ(i)*f); } // push each corner in or out by its own amount
+  g.computeVertexNormals(); return g; });
+const rubbleBits=[];
+function rubble(x,y,v){ clearRubble();
+  for(let k=0;k<26;k++){ const big=k<11, r=big?rnd(0.34,0.62):rnd(0.13,0.26), a=Math.random()*6.28, d=Math.random()*CH_R*0.8;
+    const px=x+Math.cos(a)*d*0.8, py=Math.max(gy(x)+r+0.05,y+Math.sin(a)*d), pz=rnd(-W+0.6,W-0.6);
+    const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(px,py,pz).setLinvel(-rnd(0.5,5)+v*0.15,rnd(1,7),rnd(-3.5,3.5)).setAngvel({x:rnd(-7,7),y:rnd(-7,7),z:rnd(-7,7)}).setAngularDamping(0.4));
+    world.createCollider(RAPIER.ColliderDesc.ball(r*0.8).setDensity(2).setFriction(0.9).setRestitution(0.25).setCollisionGroups(G_LIMB),rb);
+    const m=new THREE.Mesh(rockGeos[k%4],rockM); m.scale.set(r*rnd(0.85,1.2),r*rnd(0.7,1.1),r*rnd(0.85,1.2)); m.castShadow=true; scene.add(m); links.push({body:rb,mesh:m}); rubbleBits.push({body:rb,mesh:m}); }
+  rubbleT=goreClock+7; }
+let rubbleT=0;
+function clearRubble(){ for(const b of rubbleBits){ const i=links.findIndex(l=>l.body===b.body); if(i>=0) links.splice(i,1); removeBody(b.body,b.mesh); } rubbleBits.length=0; }
+function chaseReset(){ clearRubble(); if(chase.Z) chase.Z.on=false; for(const Z of chaseZones) Z.done=false; chase.Z=null; chase.body.setNextKinematicTranslation({x:0,y:-300,z:0}); }
 function chaseTick(){
+  if(rubbleBits.length && goreClock>rubbleT && !replay && !pending) clearRubble();
   if(!chase.hz){ chase.hz=true; hazard.set(chase.body.collider(0).handle,{mul:1.8}); }
   const tp=T.body.translation();
   if(!chase.Z){ const Z=chaseZones.find(Z=>!Z.done && tp.x>Z.a+5 && tp.x<Z.b-8); if(!Z || dead) return;
@@ -715,7 +730,7 @@ function chaseTick(){
   if(c.v>3 && !dead && !pg() && Math.hypot(gap,tp.y-c.y)<CH_R*0.92) gib();                                                                                 // under it: flattened
   const stop=Z.b-CH_R-(pg()?1.3:0.15);
   if(c.x>=stop || (dead && c.t>1 && Math.abs(gap)>9)){ // meets the wall (or has done its work): breaks up
-    if(c.x>=stop){ shake=Math.max(shake,0.9); sfx.boom(); sfx.crunch(); for(let k=0;k<46;k++) emit(c.x+rnd(-1,1.6),c.y+rnd(-1.5,1.5),rnd(-2,2),rnd(-5,3),rnd(1,7),rnd(-4,4),rnd(0.08,0.24),rnd(1.2,2.4),1,pick([0x8a8496,0x6f6a7a,0xa39db0])); }
+    if(c.x>=stop){ shake=Math.max(shake,0.9); sfx.boom(); sfx.crunch(); rubble(c.x,c.y,c.v); }
     Z.on=false; Z.done=true; c.Z=null; c.body.setNextKinematicTranslation({x:0,y:-300,z:0}); } }
 function boulderTick(t){
   const px=T.body.translation().x;
