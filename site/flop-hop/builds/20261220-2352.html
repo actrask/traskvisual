@@ -158,7 +158,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2339">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2339</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2352">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2352</span></div>
 </aside>
 
 <script>
@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2339'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2352'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -907,6 +907,7 @@ let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open sid
 // forgiveness, all on the unseen controller rather than the limbs: a jump still works just after the ground has gone (coyote), a jump pressed just
 // before landing fires on landing (buffer), letting go early makes a short hop, and holding it softens gravity at the top to aim the landing
 const SHORT_HOP=false; // tap = short hop. Off: in testing a quick tap then fell short of the full-width grater strips, which were built for the full jump
+let gaitWas=false;
 let coyoteT=0, jumpBufT=0, jumpRise=0, stallT=0, stallN=0, stuckT=0, stuckX=0, boostN=0;
 function nudge(vx,vz){ for(const p of B.list){ if(p.impaled) continue; p.body.applyImpulse({x:vx*p.body.mass(),y:0,z:vz*p.body.mass()},true); } }
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
@@ -939,13 +940,16 @@ function control(){
   if(sliding) yawGoal = Math.PI/2; else if(moving) yawGoal = Math.atan2(inp.x,inp.z);
   // stride rate follows ground speed so the feet keep pace with the floor instead of skating
   const gait = moving&&grounded&&!sliding&&legs>0;
-  phase += DT*(moving&&(grounded||legs===0)? Math.min(17,Math.max(5,3.2*Math.hypot(tv.x,tv.z))) : 0);
+  phase += DT*(moving&&(grounded||legs===0)? Math.min(26,Math.max(5,3.4*Math.hypot(tv.x,tv.z))) : 0);
   // joint targets
   { const ph=Math.sin(phase)>=0; // one pat per foot plant, alternating pitch left and right; slower, softer pats when crawling
     if(ph!==prevPh && !flop){ if(gait) pat(0.07,ph?300:255); else if(legs===0 && moving && grounded && armsLeft()>0) pat(0.045,200); }
     prevPh=ph;
     if(grounded){ if(airT>0.2 && !flop && legs>0){ const hard=Math.min(1,Math.abs(fallVy)/12); pat(0.09+0.2*hard,215,Math.max(0.05,hard)); setTimeout(()=>pat(0.07+0.15*hard,250),75); } airT=0; }
     else { airT+=DT; fallVy=tv.y; } }
+  const slopeLean = gait ? Math.atan(gslope(tp.x))*Math.sin(yawGoal) : 0;   // on a slope the legs angle to meet the ground
+  // while he walks the feet are posed by the walk cycle, not dragged by the floor: they grip only when he is standing, landing or tumbling
+  if(gait!==gaitWas){ gaitWas=gait; for(const n of ['legL','shinL','footL','legR','shinR','footR']){ const p=B.parts[n]; if(p.fr0===undefined) p.fr0=p.col.friction(); p.col.setFriction(gait?0.02:p.fr0); } }
   const swing = moving&&grounded ? Math.sin(phase)*0.95 : (grounded?0:0.35);
   const Zax=new THREE.Vector3(0,0,1);
   for(const j of B.joints){
@@ -953,10 +957,10 @@ function control(){
     let k=P.limbK, d=P.limbD, boost=1; const s=-j.side; // s=+1 left, -1 right (matches the gait phase)
     switch(j.kind){
       case 'leg': if(gliding){ j.target.setFromAxisAngle(Zax,0.6*s).multiply(tmpQ.setFromAxisAngle(X,0.25)); k*=2; break; }
-        j.target.setFromAxisAngle(X, sliding? -1.35 : grounded? s*swing : -0.7); if(gait) k*=2.4; break;
+        j.target.setFromAxisAngle(X, sliding? -1.35 : gait? s*swing*0.9-0.32-slopeLean : grounded? s*swing : -0.7); if(gait){ k*=5; d*=2; boost=8; } break;   /* walking: the swing is centred ahead of the hips, so a foot reaches forward and plants instead of both trailing behind */
       case 'knee': if(gliding){ j.target.identity(); k*=2; break; }
-        j.target.setFromAxisAngle(X, sliding? 0.15 : gait? 1.2*Math.max(0,-s*Math.cos(phase)) : grounded? 0 : 1.0); if(gait) k*=2; break;
-      case 'ankle': j.target.setFromAxisAngle(X, gait? -0.25*s*Math.sin(phase) : 0); k*=0.8; break;
+        j.target.setFromAxisAngle(X, sliding? 0.15 : gait? 1.5*Math.max(0,-s*Math.cos(phase)) : grounded? 0 : 1.0); if(gait){ k*=4; d*=2; boost=4; } break;
+      case 'ankle': j.target.setFromAxisAngle(X, gait? -0.3*s*Math.sin(phase)+slopeLean : 0); if(gait){ k*=3; boost=2; } else k*=0.8; break;
       case 'arm':
         if(gliding){ j.target.setFromAxisAngle(Zax,1.45*s); k*=2.2; break; }
         if(climbing) j.target.setFromAxisAngle(X,-2.6+s*Math.sin(phase)*0.6);
@@ -1020,7 +1024,7 @@ function control(){
   if(climbing) return;
   // hover spring (springy legs); sits low on slides
   if(grounded && P.hover>0){
-    const f = ((sliding?0.85:gait?1.11+0.07*Math.abs(Math.sin(phase)):1.08)-h)*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
+    const f = ((sliding?0.85:gait?1.1-0.09*Math.abs(Math.sin(phase)):1.08)-h)*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
   if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
@@ -1733,7 +1737,7 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
   const xWires=(y,off)=>{ const xs=[]; for(let x=R.a+off;x<R.b-0.3;x+=1.1){ xs.push(x); bar(new THREE.CylinderGeometry(0.014,0.014,2*W,5),wireM,x,y,0,Math.PI/2); } rails(y); if(xs.length) layer('x',y,xs); };
   const zWires=(y,zs)=>{ for(const z of zs) bar(new THREE.CylinderGeometry(0.014,0.014,len,5),wireM,xm,y,z,0,Math.PI/2); rails(y); layer('z',y,zs); };
   // 1. razor wires
-  [3,4.6,6.2].forEach((d,i)=>xWires(R.y-d,i%2?1.1:0.55));
+  [3.4,5.8].forEach((d,i)=>xWires(R.y-d,i%2?1.1:0.55));
   // 2. saw gauntlet: axles across the shaft, each carrying a row of upright blades
   const sawG=BLADE[1]||(BLADE[1]=bladeGeo(1));
   [[8.6,[-2.2,-1.1,0,1.1,2.2],0.8],[10.6,[-1.65,-0.55,0.55,1.65],1.6]].forEach(([d,zs,off],ti)=>{ const y=R.y-d, xs=[];
@@ -2244,7 +2248,7 @@ function frame(now){
   if(now>4000 && now-last<1000 && t0!==null) worstMs=Math.max(worstMs,now-last);   /* the longest single frame of this run, shown beside the frame rate */
   const dt=Math.min(0.1,(now-last)/1000); last=now;
   if(replay){ replayFrame(dt); tickFps(now); draw(); requestAnimationFrame(frame); return; }
-  acc+=dt*(inPit?0.5:1);   // falling through the shaft plays at under half speed
+  if(!window.__hold) acc+=dt*(inPit?0.5:1);   /* __hold: test hook, time stands still but the picture keeps drawing */   // falling through the shaft plays at under half speed
   readInput();
   if(t0===null && (Math.abs(inp.x)+Math.abs(inp.z)>0 || inp.jump)) t0=simT;
   let steps=0;
