@@ -72,6 +72,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 #jumpB{width:92px;height:92px;background:var(--sun);color:#4a3400;font-size:19px;grid-row:span 2}
 #grabB{width:72px;height:72px;background:var(--mint);color:#0d3a31;font-size:16px}
 #flopB{width:72px;height:72px;background:#c9b8f0;color:#2e1f55;font-size:16px}
+.big small{display:block;font-size:9px;font-weight:700;line-height:1.1;opacity:.75;margin-top:1px}
+@keyframes hot{50%{box-shadow:0 5px 0 rgba(0,0,0,.35),0 0 0 7px rgba(255,255,255,.55)}}
+.big.hot{animation:hot .7s ease-in-out infinite;filter:brightness(1.12)}
+#hint{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);z-index:5;pointer-events:none;background:rgba(10,20,26,.82);color:#eaf6f2;font-weight:800;font-size:16px;padding:7px 16px;border-radius:999px;opacity:0;transition:opacity .25s;white-space:nowrap}
+#hint.on{opacity:1}
 #keys{position:fixed;left:12px;bottom:10px;font-size:13px;opacity:.7;z-index:3}
 @media (hover:none){#keys{display:none}}
 @media (hover:hover) and (pointer:fine){#pad,#btns{display:none}}
@@ -79,11 +84,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <div id="vhs"></div>
 <div id="pad"><div id="joy"><div id="knob"></div></div></div>
 <div id="btns">
-  <button class="big" id="grabB">GRAB</button>
+  <button class="big" id="grabB"><span>GRAB</span><small>hold = climb</small></button>
   <button class="big" id="jumpB">JUMP</button>
-  <button class="big" id="flopB">FLOP</button>
+  <button class="big" id="flopB"><span>FLOP</span><small>in air = glide</small></button>
 </div>
-<div id="keys">Move: WASD / arrows · Jump: Space · Grab: hold E or Shift (hold at a pink wall to climb) · Flop: hold F · R: checkpoint</div>
+<div id="hint"></div>
+<div id="keys">Move: WASD / arrows · Jump: Space · Grab + climb: hold E or Shift · Flop: hold F (in the air: glide) · R: checkpoint</div>
 
 <style>
 #vhs{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55));}
@@ -152,7 +158,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2047">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2047</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2056">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2056</span></div>
 </aside>
 
 <script>
@@ -224,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2047'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2056'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -366,7 +372,7 @@ const signsLater=[], tallX=[], signX=[]; // signs go in last, once every tall po
 const S=(dx,lines,dy=0)=>{ const x=lx+dx; signsLater.push(()=>sign(x,lines,dy)); };
 // The course is one long way down: plain ground always falls away a little (TILT), 'dip' is a steeper run, 'hill' a hump to crest.
 // 'even' is truly flat, for the few things that need it (bar rides, arrow runs, pit floors).
-const TILT=0.045, flat=l=>to(l,-l*TILT), even=l=>to(l,0), ramp=(l,dy)=>to(l,dy), dip=(l,drop)=>to(l,-drop);
+const TILT=0.1, flat=l=>to(l,-l*TILT), even=l=>to(l,0), ramp=(l,dy)=>to(l,dy), dip=(l,drop)=>to(l,-drop);
 const hill=(l,h)=>{ const n=Math.ceil(l/0.6); let py=0; for(let i=1;i<=n;i++){ const t=i/n, y=h*Math.pow(Math.sin(Math.PI*t),2)-TILT*l*t; to(l/n,y-py); py=y; } };
 const stairsUp=(n,run=0.6,rise=0.35)=>{ for(let i=0;i<n;i++){ to(0,rise); to(run,0); } };
 const stairsDown=(n,run=0.6,rise=0.35)=>{ for(let i=0;i<n;i++){ to(run,0); to(0,-rise); } };
@@ -375,7 +381,7 @@ const slide=(l,drop)=>{ const n=Math.ceil(l/0.5); let py=0;
 const begin=()=>{ if(lv>=0){ to(0,Math.max(9,9-ly)); even(4); to(0,-9); } lv++; /* each level starts back up at the same height, so the whole course doesn't sink out of range */ levels.push({x0:lx}); at(checkpoint,2); };
 // a long straight to build speed on, ending in a wall with one large spike at chest height; go around the spike (or brake) and climb
 const chaseZones=[];
-const sprint=len=>{ at(checkpoint,0.8); S(3.2,['RUN!','BOULDER!']); const a=lx; dip(len,len*0.075); const b=lx; chaseZones.push({a,b,on:false,done:false}); S(-15,['BIG SPIKE','GO AROUND']); at(bigSpike,0); wall(); };
+const sprint=len=>{ at(checkpoint,0.8); S(3.2,['RUN!','BOULDER!']); const a=lx; dip(len,len*0.15); const b=lx; chaseZones.push({a,b,on:false,done:false}); S(-15,['BIG SPIKE','GO AROUND']); at(bigSpike,0); wall(); };
 // a slide that ends in a kicker: the faster you come down, the further it throws you, on to a long downhill to land on
 const kickers=[];
 const kicker=(l,drop)=>{ S(-2.4,['HOLD ON!']); slide(l,drop); let py=0; for(let i=1;i<=9;i++){ const t=i/9, y=1.0*t*t; to(4.5/9,y-py,'s'); py=y; } kickers.push({x:lx,up:0.44}); to(0,-3.4); dip(30,7.5); at(checkpoint,-3); };
@@ -391,29 +397,29 @@ const arrowRun=len=>{ S(-2.6,['ARROWS!','FLOP TO DUCK']); const a=lx; even(len);
 
 // Level 1: the tour
 begin(); flat(8); S(1.5,['GUILLOTINE','TIME IT']); flat(10); at(guillotine,-4.5,0); S(-2.2,['SLIDE!','STEER ↑ ↓']);
-slide(12,5); at(crateWall,1.6); flat(5); pit(4,3.5); flat(4); wall(); hill(11,1.7); flat(7); at(saw,-2.5);
+slide(12,5); at(crateWall,1.6); flat(5); pit(4,3.5); flat(4); wall(); hill(11,1.7); flat(2); even(6); at(saw,-2.8);
 stairsUp(10); at(hammer,1.6,0); flat(5); at(checkpoint,-3.2); S(-1,['STEER AROUND','THE SPIKES']);
 at(spikesAt,3.6,1.2,-W,0); at(spikesAt,12.2,1.2,0,W); slide(16,7); at(barrel,1.6,-1.9); at(barrel,1.6,1.9); at(checkpoint,2.6);
-flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(4); arrowRun(13); flat(1.5); wall(); flat(3.5); S(1.5,['BLADES!','FLOP TO DUCK']); flat(11); at(rotor,-5,0); sprint(46); flat(4);
+flat(6.5); spikeRide(7); flat(3); boulderRamp(10,3.5); at(checkpoint,0.2); flat(4); arrowRun(13); flat(1.5); wall(); flat(3.5); S(1.5,['BLADES!','FLOP TO DUCK']); flat(3); even(9); at(rotor,-4.5,0); sprint(46); flat(4);
 kicker(20,11); flat(7); S(-6,['DO NOT HIT','THE BARREL']); at(pile,-2.4); finish();
 
 // Level 2: all downhill
 begin(); flat(4); S(-1.5,['MIND THE','HAMMERS']);
 flat(3); at(hammer,0,0); flat(4.5); at(hammer,0,1.3); flat(4.5); at(hammer,0,2.6); flat(3); at(checkpoint,-1.5); flat(12); at(cleaver,-9,0); at(cleaver,-5.5,1.6); at(checkpoint,-1);
-tumble(8); hill(12,2); flat(3); pit(4.5,4); flat(5); at(saw,-2.4); flat(2.5); wall();
+tumble(8); hill(12,2); flat(3); pit(4.5,4); even(6); at(saw,-3); flat(2.5); wall();
 flat(12); at(guillotine,-8.5,0.2); at(guillotine,-4.5,0.7); S(-2.5,['BOULDERS','BEHIND YOU!']); boulderRamp(20,-6.5); flat(5); at(checkpoint,-3.5);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9.5,1.2,0,W); at(spikesAt,15,1.2,-W,0); slide(20,8); at(barrel,1.8,0); at(checkpoint,3.2);
 flat(3); sprint(54); flat(6); spikeRide(10); flat(4); arrowRun(14); flat(1.5); wall(); flat(3.5);
 dip(9,2.2); hill(10,1.5); kicker(22,13); flat(7); at(crateWall,-3); finish();
 
 // Level 3: the climb
-begin(); flat(19); at(rotor,-6,0.5); at(checkpoint,-1); pit(4,4); flat(2); stairsUp(8); flat(7); at(saw,-3.5); S(-6.2,['BOULDERS','AHEAD']);
+begin(); flat(10); even(9); at(rotor,-4.5,0.5); at(checkpoint,-1); pit(4,4); flat(2); stairsUp(8); even(7); at(saw,-3.5); S(-6.2,['BOULDERS','AHEAD']);
 boulderRamp(13,4.5); flat(4.5); at(checkpoint,-4.2); at(hammer,-1.6,0.6);
 wall(); flat(3); wall(); dip(10,2.6); hill(9,1.4); flat(2); arrowRun(15); flat(4); spikeRide(13); flat(3);
-stairsUp(6); flat(6.5); at(saw,-3.2); at(checkpoint,-0.2); S(-1.2,['LONG WAY','DOWN']);
+stairsUp(6); even(6.5); at(saw,-3.2); at(checkpoint,-0.2); S(-1.2,['LONG WAY','DOWN']);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9,1.2,0,W); at(spikesAt,14,1.2,-W,0); at(spikesAt,18.5,1.2,0,W); slide(24,11);
 at(barrel,1.8,-1.9); at(barrel,1.8,1.9); at(crateWall,4.2); flat(8); at(checkpoint,-2.5);
-sprint(60); flat(16); at(cleaver,-12,0); at(guillotine,-8,0.4); at(rotor,-3.5,1); at(checkpoint,-0.5); stairsUp(5); flat(3); at(hammer,0,1); flat(5); tumble(6); flat(3.5); kicker(24,14); flat(7); at(pile,-2.4); finish();
+sprint(60); flat(8); at(cleaver,-4,0); even(9); at(guillotine,-8.2,0.4); at(rotor,-4.2,1); at(checkpoint,-0.5); stairsUp(5); flat(3); at(hammer,0,1); flat(5); tumble(6); flat(3.5); kicker(24,14); flat(7); at(pile,-2.4); finish();
 const X1=lx;
 
 // ground height lookup (5 cm steps) for blood and props
@@ -871,7 +877,7 @@ function pdJoint(j,k,d,boost=1){
   j.parent.body.applyTorqueImpulse(tq.negate(),true);
 }
 
-let lastX=0, camChase=0;
+let lastX=0, camChase=0, gliding=false, wings=null, btnState=-1;
 let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open side of a spike wall
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
@@ -881,7 +887,9 @@ const solidGrab = ()=>['armL','armR'].some(n=>grabs[n]&&grabT[n]&&!grabT[n].isDy
 function control(){
   const legs = legsLeft();
   dizzy-=DT;
-  const flop = inp.flop || dead || dizzy>0;
+  // flying squirrel: flop held in mid-air spreads arms and legs, slows the fall and drives him forward. On the ground flop is still flop
+  gliding = inp.flop && !dead && dizzy<=0 && !grounded && airT>0.1 && (legs+armsLeft())>0;
+  const flop = (inp.flop && !gliding) || dead || dizzy>0;
   const jp = inp.jump && !prevJump; prevJump = inp.jump;
   grabCD-=DT; jumpCD-=DT;
   const tp=V(T.body.translation()), tv=V(T.body.linvel()), tq=Q(T.body.rotation());
@@ -909,17 +917,21 @@ function control(){
     if(j.broken) continue;
     let k=P.limbK, d=P.limbD, boost=1; const s=-j.side; // s=+1 left, -1 right (matches the gait phase)
     switch(j.kind){
-      case 'leg': j.target.setFromAxisAngle(X, sliding? -1.35 : grounded? s*swing : -0.7); if(gait) k*=2.4; break;
-      case 'knee': j.target.setFromAxisAngle(X, sliding? 0.15 : gait? 1.2*Math.max(0,-s*Math.cos(phase)) : grounded? 0 : 1.0); if(gait) k*=2; break;
+      case 'leg': if(gliding){ j.target.setFromAxisAngle(Zax,0.6*s).multiply(tmpQ.setFromAxisAngle(X,0.25)); k*=2; break; }
+        j.target.setFromAxisAngle(X, sliding? -1.35 : grounded? s*swing : -0.7); if(gait) k*=2.4; break;
+      case 'knee': if(gliding){ j.target.identity(); k*=2; break; }
+        j.target.setFromAxisAngle(X, sliding? 0.15 : gait? 1.2*Math.max(0,-s*Math.cos(phase)) : grounded? 0 : 1.0); if(gait) k*=2; break;
       case 'ankle': j.target.setFromAxisAngle(X, gait? -0.25*s*Math.sin(phase) : 0); k*=0.8; break;
       case 'arm':
+        if(gliding){ j.target.setFromAxisAngle(Zax,1.45*s); k*=2.2; break; }
         if(climbing) j.target.setFromAxisAngle(X,-2.6+s*Math.sin(phase)*0.6);
         else if(legs===0) j.target.setFromAxisAngle(X,-1.7+s*Math.sin(phase)*0.9);
         else if(inp.grab) j.target.setFromAxisAngle(X,-1.9).multiply(tmpQ.setFromAxisAngle(Zax,0.15*s));
         else if(sliding) j.target.setFromAxisAngle(X,-2.9).multiply(tmpQ.setFromAxisAngle(Zax,0.45*s));
         else j.target.setFromAxisAngle(X,grounded?-s*swing*1.1:-2.6).multiply(tmpQ.setFromAxisAngle(Zax,grounded?0:0.5*s));
         k*=inp.grab?1.4:gait?1.1:0.6; break;
-      case 'elbow': j.target.setFromAxisAngle(X, (inp.grab||sliding)? -0.1 : climbing? -0.5 : gait? -0.9 : grounded? -0.25 : -0.4); k*=inp.grab?1.4:0.8; break;
+      case 'elbow': if(gliding){ j.target.identity(); k*=2; break; }
+        j.target.setFromAxisAngle(X, (inp.grab||sliding)? -0.1 : climbing? -0.5 : gait? -0.9 : grounded? -0.25 : -0.4); k*=inp.grab?1.4:0.8; break;
       case 'ear': case 'eartip': // ears are nearly weightless while attached, so a gentle spring keeps them standing; flop or damage lets them hang
         j.child.body.setGravityScale((flop||j.loose)?1:0.04,false);
         k=P.earK; d=1.4; boost=j.kind==='ear'?7:4; j.target.setFromAxisAngle(X,j.kind==='ear'?-0.12:-0.08); break;
@@ -951,12 +963,16 @@ function control(){
   const fwd = new THREE.Vector3(0,0,1).applyQuaternion(tq);
   const lean = sliding ? new THREE.Vector3(-0.2,0,inp.z*0.2) : new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(moving?0.18:0);
   if(gait){ const sw=Math.sin(phase)*0.07; lean.x+=-inp.z*sw; lean.z+=inp.x*sw; } // hips sway side to side with each step
-  const wantUp = Y.clone().add(lean).normalize();
+  let wantUp = Y.clone().add(lean).normalize();
+  const gdir = gliding ? (Math.hypot(tv.x,tv.z)>1 ? new THREE.Vector3(tv.x,0,tv.z).normalize() : new THREE.Vector3(Math.sin(yawGoal),0,Math.cos(yawGoal))) : null;
+  if(gliding) wantUp = gdir.clone().multiplyScalar(0.96).add(new THREE.Vector3(0,0.28,0)).normalize();   // head first, nose a little up
   const tilt = up.clone().cross(wantUp);
   let dy = yawGoal-Math.atan2(fwd.x,fwd.z); dy=Math.atan2(Math.sin(dy),Math.cos(dy)); if(gait) dy+=Math.sin(phase)*0.2;
   const av=V(T.body.angvel()), I=B.mass;
-  const kU = P.upright*(grounded?1:0.35)*(anyGrab()?0.25:1);
-  const torque = tilt.multiplyScalar(kU).add(new THREE.Vector3(0,dy*kU*0.5,0))
+  const kU = P.upright*(gliding?1.1:grounded?1:0.35)*(anyGrab()?0.25:1);
+  // gliding: instead of turning to face a heading, roll about the spine until the belly faces the ground
+  const turn = gliding ? up.clone().multiplyScalar(fwd.clone().cross(new THREE.Vector3(0,-1,0)).dot(up)*kU*0.6) : new THREE.Vector3(0,dy*kU*0.5,0);
+  const torque = tilt.multiplyScalar(kU).add(turn)
     .sub(av.multiplyScalar(Math.sqrt(kU)*1.6));
   T.body.applyTorqueImpulse(torque.multiplyScalar(I*0.05*DT),true);
   if(climbing) return;
@@ -965,6 +981,14 @@ function control(){
     const f = ((sliding?0.85:gait?1.11+0.07*Math.abs(Math.sin(phase)):1.08)-h)*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
+  if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
+    for(const p of B.list){ const lv=p.body.linvel(); if(lv.y<-2.3) p.body.applyImpulse({x:0,y:(-2.3-lv.y)*p.body.mass()*Math.min(1,6*DT),z:0},true); }
+    const hs=Math.hypot(tv.x,tv.z); if(hs<17) T.body.applyImpulse({x:gdir.x*6.5*DT*B.mass,y:0,z:gdir.z*6.5*DT*B.mass},true);
+    T.body.applyImpulse({x:0,y:0,z:(inp.z*4-tv.z)*Math.min(1,3*DT)*B.mass*0.6},true); }
+  if(wings||gliding){ // the flaps of skin between arm and leg, only seen while gliding
+    if(!wings){ wings=[]; for(const sx of [1,-1]){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([0.18*sx,0.3,0, 0.95*sx,0.28,0, 0.72*sx,-0.6,0, 0.18*sx,0.3,0, 0.72*sx,-0.6,0, 0.18*sx,-0.45,0],3)); g.computeVertexNormals();
+        const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xf9bcd3,roughness:0.9,side:THREE.DoubleSide,transparent:true,opacity:0.9})); m.visible=false; T.mesh.add(m); wings.push(m); } }
+    for(const m of wings) m.visible=gliding && armsLeft()>0 && legs>0; }
   if(sliding){ // slides: gravity pulls you downhill, the stick only steers side to side
     const s=gslope(tp.x), ax=-P.gravity*s/(1+s*s);
     T.body.applyImpulse({x:(ax-(s>0.05?0:tv.x*0.3))*DT*B.mass, y:0, z:(inp.z*5.5-tv.z)*Math.min(1,7*DT)*B.mass*0.8},true); // no drag on the way up a kicker
@@ -1236,7 +1260,7 @@ try{
       fragmentShader:`uniform sampler2D tScene,tBlob; uniform vec2 px; varying vec2 vUv;
         void main(){ vec3 c=texture2D(tScene,vUv).rgb; float f=texture2D(tBlob,vUv).r;
           // CRT color fringing: red and blue pulled apart along the scan lines, barely at the middle of the screen and more toward its sides
-          float ab=0.0006+0.0022*abs(vUv.x-0.5)*2.0; c.r=texture2D(tScene,vUv+vec2(ab,0.)).r; c.b=texture2D(tScene,vUv-vec2(ab,0.)).b;
+          float ab=0.0003+0.0011*abs(vUv.x-0.5)*2.0; c.r=texture2D(tScene,vUv+vec2(ab,0.)).r; c.b=texture2D(tScene,vUv-vec2(ab,0.)).b;
           float fx=texture2D(tBlob,vUv+vec2(px.x,0.)).r-texture2D(tBlob,vUv-vec2(px.x,0.)).r;
           float fy=texture2D(tBlob,vUv+vec2(0.,px.y)).r-texture2D(tBlob,vUv-vec2(0.,px.y)).r;
           float a=smoothstep(0.40,0.46,f);
@@ -2035,6 +2059,12 @@ function frame(now){
       m.quaternion.set(p[3]*b+c[3]*sg,p[4]*b+c[4]*sg,p[5]*b+c[5]*sg,p[6]*b+c[6]*sg).normalize(); } }
   const tp=T.mesh.position.clone(); // camera follows the blended position, so it doesn't shimmer against the bunny
   tickFps(now);
+  { // the buttons say what they will do right now: at a wall GRAB becomes CLIMB, in the air FLOP becomes GLIDE, and a short hint spells out the wall
+    const w=!dead && !climbing && WALLS.find(w=>tp.x>w.x-2.4 && tp.x<w.x+0.5 && tp.y<w.top+0.9), air=!dead && !grounded && airT>0.1;
+    const st=(w?1:0)+(air?2:0)+(climbing?4:0); if(st!==btnState){ btnState=st; const gb=$('grabB'), fb=$('flopB'), hi=$('hint');
+      gb.firstChild.textContent=(w||climbing)?'CLIMB':'GRAB'; gb.lastChild.textContent=(w||climbing)?'keep holding':'hold = climb'; gb.classList.toggle('hot',!!w);
+      fb.firstChild.textContent=air?'GLIDE':'FLOP'; fb.lastChild.textContent=air?'hold':'in air = glide';
+      hi.textContent=matchMedia('(pointer:coarse)').matches?'Hold GRAB to climb':'Hold E (or Shift) to climb'; hi.classList.toggle('on',!!w); } }
   tickComets(dt);
   { const L=levels[level]; L.carrot.rotation.y += dt*1.5; L.carrot.position.y = L.goal.y + Math.sin(now/400)*0.12; }
   const portrait = innerWidth<innerHeight;
@@ -2100,7 +2130,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
