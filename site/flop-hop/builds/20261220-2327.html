@@ -158,7 +158,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2320">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2320</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2327">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2327</span></div>
 </aside>
 
 <script>
@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2320'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2327'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -394,6 +394,7 @@ const trips=[];
 // which is one long cheese grater; miss it and you slide the whole way down on your front
 const graterSlope=()=>{ at(checkpoint,0.5); S(1.5,["DON'T TRIP",'GRAB THE BAR']); dip(15,4.2); const xt=lx, yt=ly; dip(3,0.9); const a=lx, ya=ly; to(22,-9.2,'s'); const b=lx, yb=ly; even(7);
   trips.push({x:xt}); later.push(()=>{ tripWire(xt); spikes(a+0.3,b-0.3,-W,W); zip(xt+2.4,yt-0.72+2.9,b+2.6,yb+2.9); }); at(checkpoint,-2.5); };
+const CELL=0.3; // size of a square of the shaft floor's heap map
 const ravines=[], RAV=29, pitSpin=[], MUSH=[0xb8405a,0xd9788a,0x8e0616,0xc65a72,0x9a0a1c];
 // a bar to ride across a ravine: miss it, or let go early, and it is a long way down on to rock
 const spikeRide=len=>{ S(-3.6,['JUMP + GRAB','THE BAR'],1.4); even(1.4); const a=lx, y=ly; to(0,-RAV); to(len,0,'v'); to(0,RAV); const b=lx; even(1.4);
@@ -1757,16 +1758,37 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
       const drum=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,2*W-0.1,16),M.bar); drum.rotation.x=Math.PI/2; r.add(drum);
       const sp=new THREE.InstancedMesh(cone,M.metal,12*9); let n=0; for(let a=0;a<12;a++) for(let i=0;i<9;i++){ const an=a/12*Math.PI*2+(i%2)*0.26; LM.compose(new THREE.Vector3(Math.cos(an)*0.62,Math.sin(an)*0.62,-W+0.4+i*(2*W-0.8)/8),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),an-Math.PI/2),new THREE.Vector3(1,1,1)); sp.setMatrixAt(n++,LM); } r.add(sp);
       const body=kin(x,y,0,r,[RAPIER.ColliderDesc.cylinder(W-0.05,0.56).setRotation(rq).setFriction(1.4)]); sharp.push(r); R.rollers.push({body,x,y,dir:(k+ri)%2?1:-1,a:0}); } });
-  R.yRoll=R.y-23.2; R.yOut=R.y-27.4; R.floor=R.y-RAV; R.fill=0; R.shown=0;
-  // the slush: nothing at first; it rises as remains arrive
-  const pg0=new THREE.PlaneGeometry(len,2*W,Math.max(3,Math.round(len*1.5)),9); pg0.rotateX(-Math.PI/2); const pos=pg0.attributes.position; for(let i=0;i<pos.count;i++) pos.setY(i,0.09*Math.sin(pos.getX(i)*3.1+pos.getZ(i))+0.07*Math.cos(pos.getZ(i)*3.7+pos.getX(i)*1.3)+0.04*Math.sin(pos.getX(i)*7.3)); pg0.computeVertexNormals();
-  const sl=new THREE.Mesh(pg0,new THREE.MeshStandardMaterial({color:0x8a2236,roughness:0.32,metalness:0.05,envMap:metalEnv,envMapIntensity:0.35,flatShading:true})); sl.position.set(xm,R.floor,0); sl.visible=false; grp.add(sl); R.slush=sl; }
+  R.yRoll=R.y-23.2; R.yOut=R.y-27.4; R.floor=R.y-RAV;
+  // nothing lies on the floor to begin with. What comes out of the machinery lands there as loose bits and heaps up where it falls
+  R.nx=Math.max(2,Math.ceil(len/CELL)); R.nz=Math.ceil(2*W/CELL); R.heap=new Float32Array(R.nx*R.nz); }
+// --- leftovers: small lumps of what used to be bunny. They drop out of the machinery, land on the floor (or on the lumps already there) and stay,
+//     so the bottom of the shaft fills only with what has really come through, death after death ---
+const BITN=1500, bitGeo=(()=>{ const g=new THREE.IcosahedronGeometry(1,1), p=g.attributes.position; for(let i=0;i<p.count;i++){ const k=1+0.28*Math.sin(p.getX(i)*5.1+p.getY(i)*3.3)+0.2*Math.cos(p.getZ(i)*4.7+p.getX(i)*2.1); p.setXYZ(i,p.getX(i)*k,p.getY(i)*k,p.getZ(i)*k); } g.computeVertexNormals(); return g; })();
+const bitMesh=new THREE.InstancedMesh(bitGeo,new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.38,metalness:0.02,flatShading:true,envMap:metalEnv,envMapIntensity:0.25}),BITN); bitMesh.frustumCulled=false; bitMesh.castShadow=false; scene.add(bitMesh);
+const bits=[], bitFall=[], BITC=[0x7a0010,0x7a0010,0x8e0616,0x8e0616,0x9a0a1c,0x9a0a1c,0xb0102a,0xb0102a,0xb8405a,0xc65a72,0xd9475f,0xf59ac4,0xfbf7ee], bitS=new THREE.Vector3(), bitP=new THREE.Vector3(), bitCol=new THREE.Color(); let bitNext=0;
+{ LM.makeScale(0,0,0); for(let i=0;i<BITN;i++){ bitMesh.setMatrixAt(i,LM); bitMesh.setColorAt(i,bitCol.setHex(BITC[0])); bits.push({on:false,p:new THREE.Vector3(),v:new THREE.Vector3(),q:new THREE.Quaternion(),ax:new THREE.Vector3(1,0,0),w:0,s:new THREE.Vector3(),R:null}); } }
+function addBit(R,x,y,z){ const i=bitNext; bitNext=(bitNext+1)%BITN; const b=bits[i], r=rnd(0.06,0.15);
+  if(b.on){ const k=bitFall.indexOf(b); if(k>=0) bitFall.splice(k,1); }                       // out of spare lumps: the oldest, long since buried, is used again
+  b.on=true; b.i=i; b.R=R; b.p.set(x,y,z); b.v.set(rnd(-1.6,1.6),rnd(-2,0.5),rnd(-1.6,1.6)); b.s.set(r*rnd(0.7,1.5),r*rnd(0.5,1),r*rnd(0.7,1.5)); b.ax.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize(); b.w=rnd(-8,8); b.q.setFromAxisAngle(b.ax,rnd(0,6));
+  bitMesh.setColorAt(i,bitCol.setHex(pick(BITC))); bitMesh.instanceColor.needsUpdate=true; bitFall.push(b); }
+function bitTick(){ if(!bitFall.length) return;
+  for(let k=bitFall.length-1;k>=0;k--){ const b=bitFall[k], R=b.R; b.v.y-=P.gravity*DT; b.p.addScaledVector(b.v,DT); b.q.premultiply(tmpQ.setFromAxisAngle(b.ax,b.w*DT));
+    if(b.p.x<R.a+0.15){ b.p.x=R.a+0.15; b.v.x=Math.abs(b.v.x)*0.3; } else if(b.p.x>R.b-0.15){ b.p.x=R.b-0.15; b.v.x=-Math.abs(b.v.x)*0.3; }
+    if(b.p.z<-W+0.15){ b.p.z=-W+0.15; b.v.z=Math.abs(b.v.z)*0.3; } else if(b.p.z>W-0.15){ b.p.z=W-0.15; b.v.z=-Math.abs(b.v.z)*0.3; }
+    let cx=Math.min(R.nx-1,Math.max(0,Math.floor((b.p.x-R.a)/CELL))), cz=Math.min(R.nz-1,Math.max(0,Math.floor((b.p.z+W)/CELL)));
+    if(b.p.y<=R.floor+R.heap[cz*R.nx+cx]+b.s.y*0.6){
+      // landed. A lump on a steep heap rolls down to the lowest place beside it, so heaps spread instead of growing into towers
+      for(let n=0;n<4;n++){ let bx=cx, bz=cz, bh=R.heap[cz*R.nx+cx]-0.1; for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){ const x2=cx+dx, z2=cz+dz; if(x2<0||z2<0||x2>=R.nx||z2>=R.nz) continue; const h2=R.heap[z2*R.nx+x2]; if(h2<bh){ bh=h2; bx=x2; bz=z2; } } if(bx===cx&&bz===cz) break; b.p.x+=(bx-cx)*CELL; b.p.z+=(bz-cz)*CELL; cx=bx; cz=bz; }
+      const c=cz*R.nx+cx; b.p.y=R.floor+R.heap[c]+b.s.y*0.55; R.heap[c]+=4.19*b.s.x*b.s.y*b.s.z/(CELL*CELL)/0.62; bitFall.splice(k,1);
+      if(Math.random()<0.2) emit(b.p.x,b.p.y+0.05,b.p.z,rnd(-1,1),rnd(0.5,2),rnd(-1,1),rnd(0.02,0.04),rnd(0.3,0.6),0,0x8e0616); }
+    LM.compose(b.p,b.q,b.s); bitMesh.setMatrixAt(b.i,LM); }
+  bitMesh.instanceMatrix.needsUpdate=true; }
 function mush(R,x,y,z,n){ for(let i=0;i<n;i++) emit(x+rnd(-.2,.2),y+rnd(-.15,.15),z+rnd(-.2,.2),rnd(-1.6,1.6),rnd(-3,0.5),rnd(-1.6,1.6),rnd(0.05,0.11),rnd(1.5,2.5),0,pick(MUSH));
   for(let i=0;i<Math.ceil(n/5);i++) emitCurl(x+rnd(-.2,.2),y,z+rnd(-.2,.2),rnd(-1.5,1.5),rnd(-2,1),rnd(-1.5,1.5),pick([0xf59ac4,0xffd3e6,0xb0102a,0xd9475f]));
-  R.fill=Math.min(4,R.fill+n*0.0013); }
+  for(let i=0;i<Math.ceil(n*0.7);i++) addBit(R,x+rnd(-.25,.25),y+rnd(-.2,.1),z+rnd(-.25,.25)); }
 const dropPiece=(i)=>{ const s2=slicePieces[i]; for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s2.body) gush.splice(k,1); const li=links.findIndex(l=>l.body===s2.body); if(li>=0) links.splice(li,1); removeBody(s2.body,s2.mesh); const ci=cuts.indexOf(cutOf.get(s2.mesh)); if(ci>=0) cuts.splice(ci,1); slicePieces.splice(i,1); };
 let pitR=null, pitSnd=0, pitEmpty=0; // pitEmpty: how long the shaft has had nothing left falling in it
-function ravineTick(){ const t=T.body.translation();
+function ravineTick(){ const t=T.body.translation(); bitTick();
   for(const R of ravines){ if(t.x<R.a-14||t.x>R.b+14){ continue; }
     if(pg()){ if(!dead && t.x>R.a && t.x<R.b && t.y<R.y-5){ bonk(V(t),true); die('fall'); } continue; }
     const inX=x=>x>R.a-0.3 && x<R.b+0.3, xm=(R.a+R.b)/2;
@@ -1797,12 +1819,10 @@ function ravineTick(){ const t=T.body.translation();
           if(holder.chew>=1) mince(o); } } }
     for(let i=slicePieces.length-1;i>=0;i--) if(things.some(o=>o.gone && o.s===slicePieces[i])) dropPiece(i);
     if(!dead && inX(t.x) && t.y<R.yOut) die('minced');
-    // slush level follows what has arrived
-    if(R.fill>R.shown+0.002){ R.shown+=(R.fill-R.shown)*Math.min(1,DT*0.8); R.slush.visible=true; R.slush.position.y=R.floor+R.shown; }
     // where to look: the middle of whatever is still falling
     if(pitR===R){ let n=0; const c=new THREE.Vector3(); for(const o of things) if(!o.gone && o.q.y>R.floor+0.6){ c.add(o.q); n++; }
       if(n){ c.divideScalar(n); c.y=Math.min(c.y,t.y+1.5); } else c.set(xm,R.floor+1.5,0);
-      pitFocus.lerp(c,inPit?Math.min(1,DT*3.5):1); inPit=true; pitEmpty=n?0:pitEmpty+DT; } }
+      pitFocus.lerp(c,inPit?Math.min(1,DT*3.5):1); inPit=true; pitEmpty=(n||bitFall.length)?0:pitEmpty+DT; } }
 }
 function spikeCheck(){
   if(grace>0) return;
@@ -1993,15 +2013,15 @@ function clearCuts(){ // back to whole: called when the bunny is put back togeth
 const bladeP=new THREE.Plane(), XN=new THREE.Vector3(1,0,0), YN=new THREE.Vector3(0,1,0), ZN=new THREE.Vector3(0,0,1);
 const bladePlane=(b,t)=>b.axis==='x'?bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)):b.axis==='z'?bladeP.setFromNormalAndCoplanarPoint(ZN,cutV.set(t.x,t.y,b.z)):bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
 function bladeTick(){
-  const tx=T.body.translation().x;
+  const tx=T.body.translation().x; let budget=2; /* cuts allowed this step; any more wait for the next one, a sixtieth of a second later */
   for(const b of blades){ if(Math.abs((b.cx??b.x)-tx)>(b.reach||9)) continue; b.update();
     const hit=(o,rad)=>{ o.lastCut=o.lastCut||{}; if((o.lastCut[b.id]||-9)>goreClock-1) return null; const t=o.body.translation(); return b.test(t,rad)?t:null; };
     for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
-      const t=hit(p,p.rad); if(!t) continue; p.lastCut[b.id]=goreClock;
+      const t=hit(p,p.rad); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
       bladePlane(b,t);
       slicePart(p,bladeP); }
     if(pg()) continue;
-    for(const s of [...slicePieces]){ if(slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
+    for(const s of [...slicePieces]){ if(slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; if(budget<=0) continue; budget--; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       bladePlane(b,t);
       if(sliceBody(s.mesh,s.body,bladeP.clone(),s.rad,true)) gsnd('stab',0.4,1.2); } }
 }
@@ -2219,6 +2239,7 @@ function frame(now){
   readInput();
   if(t0===null && (Math.abs(inp.x)+Math.abs(inp.z)>0 || inp.jump)) t0=simT;
   let steps=0;
+  if(inPit){ hitstop=0; shake=Math.min(shake,0.12); }
   while(acc>=DT && steps<5 && !replay){ if(hitstop>0){hitstop-=DT; acc-=DT; steps++; continue;} control(); animateObstacles(simT); physStep(); simT+=DT; acc-=DT; steps++; }
   if(steps===5) acc=0;
   const bp=T.body.translation();
@@ -2313,7 +2334,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
