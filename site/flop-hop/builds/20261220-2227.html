@@ -158,7 +158,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2211">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2211</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2227">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2227</span></div>
 </aside>
 
 <script>
@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2211'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2227'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -389,10 +389,15 @@ const wall=()=>{ S(-3,['HOLD GRAB','TO CLIMB'],-0.4); at(x=>WALLS.push({x,top:gy
 // graters to get past: one strip right across to jump, or a run of half-width beds to weave between
 const graterJump=len=>{ S(-3,['CHEESE GRATER','JUMP IT']); even(1); const a=lx; even(len); later.push(()=>spikes(a,a+len,-W,W)); even(1.5); };
 const graterWeave=()=>{ S(-3,['CHEESE GRATERS','WEAVE']); even(1); const a=lx; even(19); later.push(()=>{ spikes(a,a+3,-W,0.3); spikes(a+8,a+11,-0.3,W); spikes(a+16,a+19,-W,0.3); }); even(1); }; // 5 m between beds: room to cross over at a run
-const ravines=[], RAV=13;
+const trips=[];
+// the grater slope: a steep run down to a trip wire. It pitches you into the air under a zip bar: catch it and you ride down over the incline below,
+// which is one long cheese grater; miss it and you slide the whole way down on your front
+const graterSlope=()=>{ at(checkpoint,0.5); S(1.5,["DON'T TRIP",'GRAB THE BAR']); dip(15,4.2); const xt=lx, yt=ly; dip(3,0.9); const a=lx, ya=ly; to(22,-9.2,'s'); const b=lx, yb=ly; even(7);
+  trips.push({x:xt}); later.push(()=>{ tripWire(xt); spikes(a+0.3,b-0.3,-W,W); zip(xt+2.4,yt-0.72+2.9,b+2.6,yb+2.9); }); at(checkpoint,-2.5); };
+const ravines=[], RAV=13, pitSpin=[], MUSH=[0xb8405a,0xd9788a,0x8e0616,0xc65a72,0x9a0a1c];
 // a bar to ride across a ravine: miss it, or let go early, and it is a long way down on to rock
 const spikeRide=len=>{ S(-3.6,['JUMP + GRAB','THE BAR'],1.4); even(1.4); const a=lx, y=ly; to(0,-RAV); to(len,0,'v'); to(0,RAV); const b=lx; even(1.4);
-  ravines.push({a,b,y}); later.push(()=>ride(a-1.9,b+1.9,y)); at(checkpoint,0.6); };
+  const R={a,b,y}; ravines.push(R); later.push(()=>{ ride(a-1.9,b+1.9,y); ravineBuild(R); }); at(checkpoint,0.6); };
 const boulderRamp=(l,dy)=>{ const a=lx; ramp(l,dy); const b=lx; boulderZones.push({a,b,up:dy>0,last:-9,n:0}); };
 const finish=()=>{ even(9); at(goal,-2.5); };
 // steep steps the bunny tumbles down, and holes it drops into and walks back out of; neither kills
@@ -412,7 +417,7 @@ kicker(20,11); flat(7); S(-6,['DO NOT HIT','THE BARREL']); at(pile,-2.4); finish
 begin(); flat(4); S(-1.5,['MIND THE','HAMMERS']);
 flat(3); at(hammer,0,0); flat(4.5); at(hammer,0,1.3); flat(4.5); at(hammer,0,2.6); flat(3); at(checkpoint,-1.5); flat(12); at(cleaver,-9,0); at(cleaver,-5.5,1.6); at(checkpoint,-1);
 tumble(8); hill(12,2); flat(3); graterWeave(); flat(2); pit(4.5,4); even(6); at(saw,-3); flat(2.5); wall();
-flat(12); at(guillotine,-8.5,0.2); at(guillotine,-4.5,0.7); S(-2.5,['BOULDERS','BEHIND YOU!']); boulderRamp(20,-6.5); flat(5); at(checkpoint,-3.5);
+flat(12); at(guillotine,-8.5,0.2); at(guillotine,-4.5,0.7); graterSlope(); flat(4); S(-2.5,['BOULDERS','BEHIND YOU!']); boulderRamp(20,-6.5); flat(5); at(checkpoint,-3.5);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9.5,1.2,0,W); at(spikesAt,15,1.2,-W,0); slide(20,8); at(barrel,1.8,0); at(checkpoint,3.2);
 flat(3); sprint(54); flat(6); spikeRide(10); flat(4); arrowRun(14); flat(1.5); wall(); flat(3.5);
 dip(9,2.2); hill(10,1.5); kicker(22,13); flat(7); at(crateWall,-3); finish();
@@ -423,7 +428,7 @@ boulderRamp(13,4.5); flat(4.5); at(checkpoint,-4.2); at(hammer,-1.6,0.6);
 wall(); flat(3); wall(); dip(10,2.6); hill(9,1.4); flat(2); graterJump(3); graterWeave(); flat(2); arrowRun(15); flat(4); spikeRide(13); flat(3);
 stairsUp(6); even(6.5); at(saw,-3.2); at(checkpoint,-0.2); S(-1.2,['LONG WAY','DOWN']);
 at(spikesAt,4,1.2,-W,0); at(spikesAt,9,1.2,0,W); at(spikesAt,14,1.2,-W,0); at(spikesAt,18.5,1.2,0,W); slide(24,11);
-at(barrel,1.8,-1.9); at(barrel,1.8,1.9); at(crateWall,4.2); flat(8); at(checkpoint,-2.5);
+at(barrel,1.8,-1.9); at(barrel,1.8,1.9); at(crateWall,4.2); flat(8); graterSlope(); flat(3);
 sprint(60); flat(8); at(cleaver,-4,0); even(9); at(guillotine,-8.2,0.4); at(rotor,-4.2,1); at(checkpoint,-0.5); stairsUp(5); flat(3); at(hammer,0,1); flat(5); tumble(6); flat(3.5); kicker(24,14); flat(7); at(pile,-2.4); finish();
 const X1=lx;
 
@@ -694,6 +699,15 @@ function arrowZone(x0,x1){ tallX.push(x1); arrowZones.push({x0,x1,last:-9,n:0});
     const box=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.55,0.5),M.bar); box.position.set(x1,y+1.38,z); box.castShadow=true; scene.add(box);
     const hole=new THREE.Mesh(new THREE.CircleGeometry(0.1,12),M.black); hole.position.set(x1-0.251,y+1.38,z); hole.rotation.y=-Math.PI/2; scene.add(hole); } }
 // the ride: a bar that carries you over a spike bed if you jump and grab it
+function tripWire(x){ const y=gy(x); for(const z of [-W+0.1,W-0.1]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,0.5,8),steelM); p.position.set(x,y+0.25,z); p.castShadow=true; scene.add(p); }
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,2*W-0.2,5),new THREE.MeshStandardMaterial({color:0xffe14d,emissive:0x6b5a00})); w.rotation.x=Math.PI/2; w.position.set(x,y+0.3,0); scene.add(w); }
+function zip(x0,y0,x1,y1){ const R={x0,x1,y:y0,hz:2.6,ph:0,zip:{y0,y1,L:Math.hypot(x1-x0,y1-y0),s:0,v:0,idle:0}}, g=new THREE.Group();
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,R.hz*2,10),new THREE.MeshStandardMaterial({color:0xff2bd6,roughness:0.4,emissive:0x5a0a48})); bar.rotation.x=Math.PI/2; g.add(bar);
+  for(const z of [-R.hz,R.hz]){ const r=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.0,6),M.pole); r.position.set(0,0.5,z); g.add(r); const wh=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.06,12),steelM); wh.rotation.x=Math.PI/2; wh.position.set(0,1.0,z); g.add(wh); }
+  R.body=kin(x0,y0,0,g,[]); rides.push(R);
+  const a=Math.atan2(y1-y0,x1-x0), L=R.zip.L+1.2;
+  for(const z of [-R.hz,R.hz]){ const c=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,L,5),steelM); c.rotation.z=a-Math.PI/2; c.position.set((x0+x1)/2,(y0+y1)/2+1.0,z); scene.add(c); }
+  for(const [x,y] of [[x0-0.6,y0+1.0-0.6*Math.tan(a)],[x1+0.6,y1+1.0+0.6*Math.tan(a)]]){ tallX.push(x); const h=y-gy(x)+0.3, p=new THREE.Mesh(new THREE.BoxGeometry(0.2,h,0.2),M.side); p.position.set(x,gy(x)+h/2,-R.hz); p.castShadow=true; scene.add(p); const tb=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,2*R.hz+0.3),M.side); tb.position.set(x,y,0); scene.add(tb); } }
 function ride(x0,x1,y0){ const R={x0,x1,y:y0+2.55,hz:2.6,ph:rides.length*2.5}, g=new THREE.Group();
   const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,R.hz*2,10),new THREE.MeshStandardMaterial({color:0xff2bd6,roughness:0.4,emissive:0x5a0a48})); bar.rotation.x=Math.PI/2; g.add(bar);
   for(const z of [-R.hz,R.hz]){ const r=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.5,6),M.pole); r.position.set(0,0.75,z); g.add(r); }
@@ -885,7 +899,7 @@ function pdJoint(j,k,d,boost=1){
   j.parent.body.applyTorqueImpulse(tq.negate(),true);
 }
 
-let lastX=0, camChase=0, gliding=false, wings=null, btnState=-1, lurchCD=0;
+let lastX=0, camChase=0, gliding=false, wings=null, btnState=-1, lurchCD=0, lastTripX=0;
 let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open side of a spike wall
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
@@ -1297,7 +1311,7 @@ try{
   }
 }catch(e){ blobOK=false; hideU.value=0; }
 function draw(){
-  updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60);
+  updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
@@ -1633,7 +1647,7 @@ function replayFrame(dt){
       putP(k,sc,x,y,z,h,f.k[k],f.p[o+5],f.p[o+6],f.p[o+7]); } else zeroP(k); }
   endParticles();
   for(const p of B.list) for(const s of p.stumps) s.visible = f.step>=s.userData.born;
-  for(let k=0;k<B.list.length;k++) applyGrate(B.list[k],f.g[k]);
+  for(let k=0;k<B.list.length;k++){ const p=B.list[k]; applyGrate(p,f.g[k]); if(p.mincedStep!=null){ const on=f.step>=p.mincedStep; p.mesh.scale.set(on?0.001:p.scale0[0],on?0.001:p.scale0[1],on?0.001:p.scale0[2]); } }
   for(const [i,mm] of r.spl) sMesh.setMatrixAt(i, sStep[i]<=f.step?mm:zero); sMesh.instanceMatrix.needsUpdate=true;
   const c=T.mesh.position; if(!r.focus) r.focus=c.clone(); else r.focus.lerp(c,1-Math.exp(-dt*5));
   r.ang+=dt*0.12;
@@ -1648,7 +1662,7 @@ function endReplay(){ viewStep=Infinity;
   for(const m of r.all) m.visible=true;
   for(const m of r.ghosts) scene.remove(m);
   for(const [i,mm] of r.spl) sMesh.setMatrixAt(i,mm); sMesh.instanceMatrix.needsUpdate=true;
-  for(const p of B.list){ for(const s of p.stumps) s.visible=true; applyGrate(p,p.grate); }
+  for(const p of B.list){ for(const s of p.stumps) s.visible=true; applyGrate(p,p.grate); if(p.mincedStep!=null) p.mesh.scale.setScalar(0.001); }
   for(let k=0;k<PN;k++) if(plife[k]<=0) zeroP(k);
   endParticles();
   $('rp').style.display='none'; resize();
@@ -1682,7 +1696,41 @@ function updateCurls(dt){ let any=false;
       if(c.p.y<g){ c.p.y=g; if(Math.abs(c.v.y)<1.2){ c.w=0; c.v.set(0,0,0); } else { c.v.y*=-0.3; c.v.x*=0.5; c.v.z*=0.5; c.w*=0.5; } } }
     const k=c.s*Math.min(1,c.life*2); curlMesh.setMatrixAt(i,m4.compose(c.p,c.q,sv.set(k,k,k))); }
   if(any) curlMesh.instanceMatrix.needsUpdate=true; }
-function ravineTick(){ if(dead) return; const t=T.body.translation(); for(const R of ravines) if(t.x>R.a && t.x<R.b && t.y<R.y-RAV+2.2){ if(pg()){ bonk(V(t),true); die('fall'); } else gib(); } }
+// The ravine under a grab bar is a shaft with three layers, each worse than the last, over a vat of pudding:
+//   3 m down, razor wires strung across (anything that meets one is cut front from back);
+//   6 m down, a dicing grid, wires both ways;
+//   9.5 m down, spiked rollers that mince whatever reaches them and drop it into the vat as mush.
+function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(); scene.add(grp); sharp.push(grp);
+  const wireM=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:0.1,envMap:metalEnv,envMapIntensity:2,emissive:0xbfd0dc,emissiveIntensity:0.5});
+  const bar=(geo,m,x,y,z,rx=0,rz=0)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.x=rx; o.rotation.z=rz; grp.add(o); return o; };
+  const y1=R.y-3, y2=R.y-6, y3=R.y-9.5, xs=[], xs2=[], zs=[-1.8,-0.6,0.6,1.8];
+  for(let x=R.a+0.55;x<R.b-0.3;x+=1.1){ xs.push(x); bar(new THREE.CylinderGeometry(0.014,0.014,2*W,5),wireM,x,y1,0,Math.PI/2); }
+  for(const z of [-W+0.05,W-0.05]){ bar(new THREE.BoxGeometry(len,0.1,0.1),steelM,xm,y1,z); bar(new THREE.BoxGeometry(len,0.1,0.1),steelM,xm,y2,z); bar(new THREE.BoxGeometry(len,0.1,0.1),steelM,xm,y2-0.5,z); }
+  for(const z of zs) bar(new THREE.CylinderGeometry(0.014,0.014,len,5),wireM,xm,y2,z,0,Math.PI/2);
+  for(let x=R.a+1.1;x<R.b-0.3;x+=1.1){ xs2.push(x); bar(new THREE.CylinderGeometry(0.014,0.014,2*W,5),wireM,x,y2-0.5,0,Math.PI/2); }
+  const near=(arr,v)=>arr.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
+  const layer=(axis,y,arr)=>{ const o={id:'p'+blades.length,axis,x:xm,cx:xm,reach:len/2+6,y,z:0,update(){},
+      test(t,rad){ if(t.x<R.a||t.x>R.b||Math.abs(t.y-y)>Math.max(rad,0.28)) return false; const w=near(arr,axis==='z'?t.z:t.x); if(Math.abs(w-(axis==='z'?t.z:t.x))>rad+0.03) return false; if(axis==='z') o.z=w; else o.x=w; return true; } }; blades.push(o); };
+  layer('x',y1,xs); layer('z',y2,zs); layer('x',y2-0.5,xs2);
+  // the rollers: pairs turning toward each other, bristling with spikes
+  const cone=new THREE.ConeGeometry(0.07,0.3,6); let k=0;
+  for(let x=R.a+0.75;x<R.b-0.4;x+=1.45,k++){ const r=new THREE.Group(); r.position.set(x,y3,0); grp.add(r); pitSpin.push([r,k%2?1:-1]);
+    const drum=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,2*W-0.1,16),M.bar); drum.rotation.x=Math.PI/2; r.add(drum);
+    const sp=new THREE.InstancedMesh(cone,M.metal,12*9); let n=0; for(let a=0;a<12;a++) for(let i=0;i<9;i++){ const an=a/12*Math.PI*2+(i%2)*0.26; LM.compose(new THREE.Vector3(Math.cos(an)*0.62,Math.sin(an)*0.62,-W+0.4+i*(2*W-0.8)/8),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),an-Math.PI/2),new THREE.Vector3(1,1,1)); sp.setMatrixAt(n++,LM); } r.add(sp); }
+  // the vat: a thick pink-red pudding with a slow swell
+  const pg0=new THREE.PlaneGeometry(len,2*W,Math.max(2,Math.round(len)),6); pg0.rotateX(-Math.PI/2); const pos=pg0.attributes.position; for(let i=0;i<pos.count;i++) pos.setY(i,0.1*Math.sin(pos.getX(i)*2.1)+0.08*Math.cos(pos.getZ(i)*2.7+pos.getX(i))); pg0.computeVertexNormals();
+  const pud=new THREE.Mesh(pg0,new THREE.MeshStandardMaterial({color:0xa83250,roughness:0.18,metalness:0.1,envMap:metalEnv,envMapIntensity:0.5})); pud.position.set(xm,R.y-RAV+0.7,0); grp.add(pud); R.pud=pud; R.y3=y3; }
+function mush(x,y,z,n){ for(let i=0;i<n;i++) emit(x+rnd(-.2,.2),y+rnd(-.15,.15),z+rnd(-.2,.2),rnd(-1.6,1.6),rnd(-3,0.5),rnd(-1.6,1.6),rnd(0.05,0.11),rnd(1.5,2.5),0,pick(MUSH)); }
+function ravineTick(){ const t=T.body.translation();
+  for(const R of ravines){ if(t.x<R.a-12||t.x>R.b+12) continue;
+    if(pg()){ if(!dead && t.x>R.a && t.x<R.b && t.y<R.y-RAV+2.2){ bonk(V(t),true); die('fall'); } continue; }
+    const inX=x=>x>R.a-0.2 && x<R.b+0.2;
+    for(const p of B.list){ if(p.mincedStep!=null) continue; const q=p.body.translation(); if(!inX(q.x) || q.y>R.y3+0.35) continue;      // into the rollers: gone, and out the bottom as mush
+      p.mincedStep=stepN; p.mesh.scale.setScalar(0.001); mush(q.x,R.y3-0.4,q.z,p===T?26:9); if(goreClock>R.snd||!R.snd){ R.snd=goreClock+0.12; gsnd('squish',0.7,0.7); gsnd('crack',0.5,0.8,0.03); shake=Math.max(shake,0.25); }
+      if(p===T){ chaos(5); die('minced'); } else if(p.name==='head' && !dead){ die('minced'); } }
+    for(let i=slicePieces.length-1;i>=0;i--){ const s2=slicePieces[i], q=s2.body.translation(); if(!inX(q.x) || q.y>R.y3+0.35) continue;
+      mush(q.x,R.y3-0.4,q.z,6); for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s2.body) gush.splice(k,1); const li=links.findIndex(l=>l.body===s2.body); if(li>=0) links.splice(li,1); removeBody(s2.body,s2.mesh); const ci=cuts.indexOf(cutOf.get(s2.mesh)); if(ci>=0) cuts.splice(ci,1); slicePieces.splice(i,1); }
+    if(!dead && inX(t.x) && t.y<R.y3) die('minced'); } }
 
 function spikeCheck(){
   if(grace>0) return;
@@ -1717,7 +1765,7 @@ function spikeCheck(){
     if(!plush && Math.random()<0.35) splat(t.x,gyy+0.05,t.z,rnd(0.05,0.1),gslope(t.x),v.x,v.z,false);
     if(grindSnd<=0) whimper(0.45+0.55*g);
     if(grindSnd<=0){ grindSnd=0.09; noise(.12,900+sp*120,500,.35,'bandpass',4); shake=Math.max(shake,0.06); }
-    if(p===T){ if(g>=1) gib(); }
+    if(p===T){ if(g>=1 && !dead){ chaos(5); whimper(1); die('grated'); } }   // ground down to a nub: what is left of him slides on
     else if(jr && !jr.broken){ if(g>=1) detach(p); else if(g>0.45 && g0<=0.45) loosen(jr); }
   }
 }
@@ -1864,23 +1912,24 @@ function slicePart(p,wp){ // a part of the living bunny meets a blade
 function clearCuts(){ // back to whole: called when the bunny is put back together
   for(const c of cuts){ for(const d of c.defs) if(d.cap){ c.mesh.remove(d.cap); d.cap.material.dispose(); } c.defs.length=0; c.world[0].copy(FARP); c.world[1].copy(FARP); }
   cuts.length=0;
-  for(const s of slicePieces){ const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); s.mesh.traverse(o=>{ if(o.isMesh && o.material.dispose) o.material.dispose(); }); } slicePieces.length=0;
+  for(const s of slicePieces){ for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s.body) gush.splice(k,1); const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); s.mesh.traverse(o=>{ if(o.isMesh && o.material.dispose) o.material.dispose(); }); } slicePieces.length=0;
   for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.lastCut=null; }
   for(const j of B.joints) j.cut=false;
 }
 // --- blades. Each one answers a single question every step: is this point (with this radius) being cut right now, and along which plane? ---
-const bladeP=new THREE.Plane(), XN=new THREE.Vector3(1,0,0), YN=new THREE.Vector3(0,1,0);
+const bladeP=new THREE.Plane(), XN=new THREE.Vector3(1,0,0), YN=new THREE.Vector3(0,1,0), ZN=new THREE.Vector3(0,0,1);
+const bladePlane=(b,t)=>b.axis==='x'?bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)):b.axis==='z'?bladeP.setFromNormalAndCoplanarPoint(ZN,cutV.set(t.x,t.y,b.z)):bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
 function bladeTick(){
   const tx=T.body.translation().x;
-  for(const b of blades){ if(Math.abs(b.x-tx)>9) continue; b.update();
+  for(const b of blades){ if(Math.abs((b.cx??b.x)-tx)>(b.reach||9)) continue; b.update();
     const hit=(o,rad)=>{ o.lastCut=o.lastCut||{}; if((o.lastCut[b.id]||-9)>goreClock-1) return null; const t=o.body.translation(); return b.test(t,rad)?t:null; };
     for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
       const t=hit(p,p.rad); if(!t) continue; p.lastCut[b.id]=goreClock;
-      if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
+      bladePlane(b,t);
       slicePart(p,bladeP); }
     if(pg()) continue;
     for(const s of [...slicePieces]){ if(slicePieces.length>22 || goreClock-s.born<0.7 || cutOf.get(s.mesh).defs.length>=2) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
-      if(b.axis==='x') bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)); else bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
+      bladePlane(b,t);
       if(sliceBody(s.mesh,s.body,bladeP.clone(),s.rad,true)) gsnd('stab',0.4,1.2); } }
 }
 function stickIn(p,a,hitPos){ // leave a copy of the arrow lodged in the part
@@ -2012,7 +2061,7 @@ function repairBunny(){
     if(jr.broken){ jr.joint=mkJoint(jr.kind,jr.la,jr.lb,jr.parent.body,jr.child.body); jr.broken=false; }
     jr.loose=false; jr.stumps.length=0; jr.child.col.setCollisionGroups(G_BUNNY); B.colliders.add(jr.child.col.handle);
   }
-  for(const p of B.list){ p.stumps.forEach(s=>p.mesh.remove(s)); p.stumps.length=0; p.dmg=0; p.grate=0; p.grN=null; p.mesh.scale.set(...(p.scale0||(p.scale0=[1,1,1]))); p.mesh.material.color.copy(p.base); }
+  for(const p of B.list){ p.stumps.forEach(s=>p.mesh.remove(s)); p.stumps.length=0; p.dmg=0; p.grate=0; p.grN=null; p.mincedStep=null; p.mesh.scale.set(...(p.scale0||(p.scale0=[1,1,1]))); p.mesh.material.color.copy(p.base); }
   for(const e of B.eyes){ e.popped=false; e.e.visible=e.h.visible=true; }
   gush.length=0; chaosLog.length=0; dizzy=0; dead=false; deadT=0; helplessT=0; grace=0.8; dollDirty=true;
 }
@@ -2057,7 +2106,14 @@ function tickCp(){ const x=T.body.translation().x; if(!dead && grounded) for(con
 function animateObstacles(t){
   for(const o of spinners) o.body.setNextKinematicRotation(tmpQ.setFromAxisAngle(Y,t*1.6+o.ph));
   for(const o of hammers) o.body.setNextKinematicRotation(tmpQ.setFromAxisAngle(X,Math.sin(t*1.7+o.ph)*1.05));
-  for(const R of rides) R.body.setNextKinematicTranslation({x:rideX(R,t),y:R.y,z:0});
+  for(const R of rides){ if(!R.zip){ R.body.setNextKinematicTranslation({x:rideX(R,t),y:R.y,z:0}); continue; }
+    // a zip bar waits at the top; take hold and it runs away down its cable, gathering speed, and goes back up once you have let go
+    const Zp=R.zip, held=grabT.armL===R.body||grabT.armR===R.body;
+    if(held){ Zp.v=Math.min(11,Zp.v+7*DT); Zp.s=Math.min(Zp.L,Zp.s+Zp.v*DT); Zp.idle=0; if(Zp.s>=Zp.L){ releaseGrabs(); grabCD=0.7; } }   // end of the line: it lets you down else if(Zp.s>0){ Zp.idle+=DT; if(Zp.idle>1.4||dead){ Zp.s=0; Zp.v=0; } }
+    const k=Zp.s/Zp.L; R.body.setNextKinematicTranslation({x:R.x0+(R.x1-R.x0)*k,y:Zp.y0+(Zp.y1-Zp.y0)*k,z:0}); }
+  for(const Tr of trips) if(!dead && lastTripX<Tr.x && T.body.translation().x>=Tr.x && grounded){ const v=T.body.linvel(); if(v.x>3){   // caught the wire at a run: pitched forward and up, head over heels
+      for(const p of B.list){ const lv=p.body.linvel(); p.body.setLinvel({x:v.x*0.95+0.8,y:4.8,z:lv.z*0.5},true); } T.body.setAngvel({x:0,y:0,z:-5.5},true); launched=true; gsnd('thud',0.45,1.3); whimper(0.3); shake=Math.max(shake,0.2); } }
+  lastTripX=T.body.translation().x;
   boulderTick(t);
 }
 
@@ -2174,7 +2230,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
