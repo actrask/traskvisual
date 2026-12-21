@@ -158,7 +158,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2140">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2140</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2211">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2211</span></div>
 </aside>
 
 <script>
@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-2140'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2211'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -885,7 +885,7 @@ function pdJoint(j,k,d,boost=1){
   j.parent.body.applyTorqueImpulse(tq.negate(),true);
 }
 
-let lastX=0, camChase=0, gliding=false, wings=null, btnState=-1;
+let lastX=0, camChase=0, gliding=false, wings=null, btnState=-1, lurchCD=0;
 let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open side of a spike wall
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
@@ -950,7 +950,14 @@ function control(){
     if(flop){ k*=0.04; d*=0.3; }
     pdJoint(j,k,d,boost);
   }
-  if(flop){ climbing=false; return; }
+  if(flop){ climbing=false;
+    // flat on the floor but not helpless: hold a direction and he throws himself that way in quick low lurches, never rising enough to catch an arrow
+    lurchCD-=DT;
+    if(inp.flop && !dead && dizzy<=0 && moving && grounded && lurchCD<=0){ lurchCD=0.36; const n=Math.hypot(inp.x,inp.z), dx=inp.x/n, dz=inp.z/n;
+      for(const p of B.list){ if(p.impaled) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x+(dx*5.2-lv.x)*0.9,y:Math.min(Math.max(lv.y,0.4),1.2),z:lv.z+(dz*5.2-lv.z)*0.9},true); }
+      gsnd('thud',0.1,1.2); }
+    if(!moving) lurchCD=Math.min(lurchCD,0.05);   // the first lurch comes at once when a direction is pressed
+    return; }
   // walls: hold GRAB next to a wall and the bunny hauls itself up and over, no timing needed
   const wl = WALLS.find(w=>tp.x>w.x-1.1 && tp.x<w.x+0.3 && tp.y<w.top+1.6);
   climbing = !!wl && inp.grab && armsLeft()>0;
@@ -990,8 +997,8 @@ function control(){
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
   if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
-    for(const p of B.list){ const lv=p.body.linvel(); if(lv.y<-2.3) p.body.applyImpulse({x:0,y:(-2.3-lv.y)*p.body.mass()*Math.min(1,6*DT),z:0},true); }
-    const hs=Math.hypot(tv.x,tv.z); if(hs<17) T.body.applyImpulse({x:gdir.x*6.5*DT*B.mass,y:0,z:gdir.z*6.5*DT*B.mass},true);
+    for(const p of B.list){ const lv=p.body.linvel(); if(lv.y<-3.9) p.body.applyImpulse({x:0,y:(-3.9-lv.y)*p.body.mass()*Math.min(1,4.5*DT),z:0},true); }
+    const hs=Math.hypot(tv.x,tv.z); if(hs<13.5) T.body.applyImpulse({x:gdir.x*4.2*DT*B.mass,y:0,z:gdir.z*4.2*DT*B.mass},true);
     T.body.applyImpulse({x:0,y:0,z:(inp.z*4-tv.z)*Math.min(1,3*DT)*B.mass*0.6},true); }
   if(wings||gliding){ // the flaps of skin between arm and leg, only seen while gliding
     if(!wings){ wings=[]; for(const sx of [1,-1]){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([0.18*sx,0.3,0, 0.95*sx,0.28,0, 0.72*sx,-0.6,0, 0.18*sx,0.3,0, 0.72*sx,-0.6,0, 0.18*sx,-0.45,0],3)); g.computeVertexNormals();
