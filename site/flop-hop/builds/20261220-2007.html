@@ -93,14 +93,15 @@ body.edgy #vcr{display:block}
 @keyframes flick{50%{opacity:.85}}
 #pops{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
 .pop{position:absolute;font:clamp(30px,8vw,52px)/1 'Bangers',Impact,sans-serif;letter-spacing:1px;-webkit-text-stroke:2px #1a0610;text-shadow:4px 4px 0 #1a0610;white-space:nowrap;animation:pop .9s ease-out forwards}
-@keyframes pop{0%{transform:translate(-50%,-50%) scale(.2) rotate(var(--r))}18%{transform:translate(-50%,-60%) scale(1.25) rotate(var(--r))}100%{transform:translate(-50%,-140%) scale(1) rotate(var(--r));opacity:0}}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(.15) rotate(var(--r))}16%{transform:translate(-50%,-56%) scale(1.113) rotate(var(--r))}28%{transform:translate(-50%,-58%) scale(1) rotate(var(--r))}70%{transform:translate(-50%,-70%) scale(1) rotate(var(--r));opacity:1}100%{transform:translate(-50%,-120%) scale(1) rotate(var(--r));opacity:0}}
 </style>
 <div id="pops"></div>
 <div id="vcr">PLAY ▶ <span id="tc">00:00:00</span></div>
 <style>
 #rp{position:fixed;inset:0;z-index:8;display:none;pointer-events:none;box-shadow:inset 0 0 0 6px #ff2bd6}
 #rpT{position:absolute;top:max(64px,calc(env(safe-area-inset-top) + 56px));left:50%;transform:translateX(-50%);font:clamp(26px,7vw,40px)/1 'VT323',monospace;color:#fff;background:#d0082a;padding:4px 14px;white-space:nowrap;animation:blink 1s steps(2) infinite}
-#rpW{position:absolute;left:50%;bottom:9%;transform:translateX(-50%) rotate(-4deg);font:clamp(40px,12vw,84px)/1 'Bangers',Impact,sans-serif;color:#fff35c;-webkit-text-stroke:2px #1a0610;text-shadow:5px 5px 0 #1a0610;white-space:nowrap}
+@keyframes wordIn{0%{transform:translateX(-50%) rotate(-4deg) scale(.15);opacity:0}55%{transform:translateX(-50%) rotate(-4deg) scale(1.113);opacity:1}78%{transform:translateX(-50%) rotate(-4deg) scale(.97)}100%{transform:translateX(-50%) rotate(-4deg) scale(1)}}
+#rpW{position:absolute;left:50%;bottom:9%;transform:translateX(-50%) rotate(-4deg);transform-origin:50% 60%;animation:wordIn .5s cubic-bezier(.2,.9,.3,1) both;font:clamp(60px,18vw,126px)/1 'Bangers',Impact,sans-serif;color:#fff35c;-webkit-text-stroke:2px #1a0610;text-shadow:5px 5px 0 #1a0610;white-space:nowrap}
 #rp i{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);font:20px/1 'VT323',monospace;font-style:normal;color:#fff;opacity:.8}
 @keyframes blink{50%{opacity:.35}}
 body:has(#rp[style*="block"]) #modeB, body:has(#rp[style*="block"]) #hud, body:has(#rp[style*="block"]) #dollBox, body:has(#rp[style*="block"]) #btns, body:has(#rp[style*="block"]) #pad, body:has(#rp[style*="block"]) #keys{visibility:hidden}
@@ -151,7 +152,7 @@ body.pg #dollBox{display:none}
   <p>Floppy versus controllable is the whole game. Move these while you play.</p>
   <div id="sliders"></div>
   <div class="row"><button id="defB">Defaults</button><button id="sillyB">Extra floppy</button></div>
-  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-1954">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-1954</span></div>
+  <div id="syncBox"><a id="syncA" target="_blank" rel="noopener" href="https://traskvisual.art/flop-hop/sync/#20261220-2007">Sync this build to Trask Visual</a><span id="buildId">Build 20261220-2007</span></div>
 </aside>
 
 <script>
@@ -223,7 +224,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261220-1954'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261220-2007'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1136,7 +1137,7 @@ function pat(vol,pitch,land=0){ if(!ac||muted) return; // land: 0 a step, otherw
   const p=pitch*rnd(0.9,1.1); noise(.04,1500,500,vol,'bandpass',1.2); tone(.055,p,p*0.6,vol*0.5,'sine'); }
 
 // --- particles: blood, wood, fire, smoke ---
-const PN=900, px=new Float32Array(PN), py=new Float32Array(PN), pz=new Float32Array(PN),
+const PN=1300, px=new Float32Array(PN), py=new Float32Array(PN), pz=new Float32Array(PN),
   pvx=new Float32Array(PN), pvy=new Float32Array(PN), pvz=new Float32Array(PN), plife=new Float32Array(PN),
   pmax=new Float32Array(PN), psz=new Float32Array(PN), pkind=new Uint8Array(PN);
 let pNext=0;
@@ -1195,7 +1196,7 @@ try{
   }
 }catch(e){ blobOK=false; hideU.value=0; }
 function draw(){
-  updateCuts();
+  updateCuts(); updatePools(1/60);
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
@@ -1256,6 +1257,29 @@ const sMesh=new THREE.InstancedMesh(sGeo,new THREE.MeshStandardMaterial({color:0
 sMesh.frustumCulled=false; sMesh.receiveShadow=true; scene.add(sMesh);
 for(let i=0;i<SN;i++) sMesh.setMatrixAt(i,zero);
 const sq=new THREE.Quaternion(), sq2=new THREE.Quaternion(), sv=new THREE.Vector3(), ss=new THREE.Vector3(), sn=new THREE.Vector3();
+// --- puddles: where a heavy stream keeps landing, blood gathers into a glossy pool that spreads as more arrives ---
+const POOLN=20, pools=[], poolGeo=new THREE.BufferGeometry(); let poolNext=0;
+{ const N=36, v=[0,0,0], ix=[]; for(let i=0;i<N;i++){ const t=i/N*Math.PI*2, r=1+0.13*Math.sin(3*t+0.7)+0.08*Math.sin(5*t+2)+0.05*Math.sin(8*t+4); v.push(Math.cos(t)*r,0,Math.sin(t)*r); ix.push(0,1+(i+1)%N,1+i); }
+  poolGeo.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); poolGeo.setIndex(ix); poolGeo.computeVertexNormals(); }
+const poolMesh=new THREE.InstancedMesh(poolGeo,new THREE.MeshStandardMaterial({color:0x4d0408,roughness:0.05,metalness:0.2,envMap:metalEnv,envMapIntensity:0.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),POOLN);
+poolMesh.frustumCulled=false; poolMesh.receiveShadow=true; for(let i=0;i<POOLN;i++) poolMesh.setMatrixAt(i,zero); scene.add(poolMesh);
+function poolAt(x,y,z,size){
+  let p=pools.find(p=>Math.hypot(p.x-x,p.z-z)<p.want+0.45 && Math.abs(p.y-y)<0.3);
+  if(!p){ const sl=gslope(x); if(Math.abs(sl)>0.45) return;                                  // not on steep ground or stair faces
+    let i=poolNext; if(pools.length<POOLN) poolNext++; else { let k=0; for(let j=1;j<pools.length;j++) if(pools[j].want<pools[k].want) k=j; i=pools[k].i; pools.splice(k,1); } // when all are in use, the smallest puddle gives up its place
+    p={i,x,y,z,sl,r:0,want:0.12,yaw:Math.random()*6.28,sq:rnd(0.8,1),hist:[]}; pools.push(p); }
+  // spread as it fills, but never past the edge of the track or over a step
+  const room=Math.min(1.25,W-Math.abs(p.z)+0.05), a=p.want*p.want+size*size*9; let w=Math.min(room,Math.sqrt(a));
+  if(Math.abs(gy(p.x+w)-(p.y+p.sl*w))>0.1 || Math.abs(gy(p.x-w)-(p.y-p.sl*w))>0.1) w=p.want;
+  p.want=Math.max(p.want,w); }
+function updatePools(dt){ // live: ease toward the size owed; in a replay: show the size it had at that moment
+  for(const p of pools){ let r;
+    if(replay){ r=0; for(const h of p.hist){ if(h[0]<=viewStep) r=h[1]; else break; } }
+    else { p.r+=(p.want-p.r)*(1-Math.exp(-dt*2.5)); r=p.r; const last=p.hist[p.hist.length-1]; if(!last || r-last[1]>0.03){ p.hist.push([stepN,r]); if(p.hist.length>60) p.hist.splice(1,1); } }
+    if(r<0.02){ poolMesh.setMatrixAt(p.i,zero); continue; }
+    sn.set(-p.sl,1,0).normalize(); sq.setFromUnitVectors(Y,sn).multiply(sq2.setFromAxisAngle(Y,p.yaw));
+    poolMesh.setMatrixAt(p.i,m4.compose(sv.set(p.x,p.y+0.016,p.z),sq,ss.set(r,1,r*p.sq))); }
+  poolMesh.instanceMatrix.needsUpdate=true; }
 function splat(x,y,z,r,slope=0,vx=0,vz=0,sat=true){
   const sp=Math.hypot(vx,vz), yaw=sp>0.3?Math.atan2(-vz,vx):Math.random()*6.28, st=Math.min(2.2,sp*0.22);
   sn.set(-slope,1,0).normalize(); sq.setFromUnitVectors(Y,sn).multiply(sq2.setFromAxisAngle(Y,yaw));
@@ -1278,7 +1302,10 @@ function updateParticles(dt){
     if(Math.abs(pz[i])>W-0.02){ pz[i]=Math.sign(pz[i])*(W-0.02); pvz[i]*=-0.2; }
     if(k<=1){ const g=gy(px[i]);
       if(py[i]<g){
-        if(oy>=g-0.12){ if(k===0){ splat(px[i],g,pz[i],psz[i]*rnd(2.2,4.2),gslope(px[i]),pvx[i],pvz[i]); plife[i]=0; zeroP(i); continue; }
+        if(oy>=g-0.12){ if(k===0){ const big=psz[i]>0.034, sx=px[i], sz=pz[i], vx=pvx[i], vz=pvz[i]; splat(sx,g,sz,psz[i]*rnd(2.2,4.2),gslope(sx),vx,vz); plife[i]=0; zeroP(i);
+            if(big){ poolAt(sx,g,sz,psz[i]);                                                    // fat drops gather into a puddle where they land...
+              if(Math.random()<0.4) for(let j=0;j<2;j++) emit(sx,g+0.03,sz,vx*0.25+rnd(-1.6,1.6),rnd(1.4,3.2),vz*0.25+rnd(-1.6,1.6),rnd(0.016,0.026),rnd(0.5,0.9),0,0x8e0616); } // ...and kick up small ones, which are too small to splash again
+            continue; }
           py[i]=g+psz[i]; pvy[i]*=-0.3; pvx[i]*=0.5; pvz[i]*=0.5; }
         else { plife[i]=0; zeroP(i); continue; }
       } }
@@ -1471,8 +1498,8 @@ const BIGPG=['BOINK!','WHOOPS!','OOF!','KABLOOEY!','UH OH!','BONK!'];
 const BIG=['KABLOOEY!','CARNAGE!','OH NO!','SPLORCH!','YIKES!','BUNNY DOWN!'];
 const chaosLog=[]; let replayCD=0, pending=null, replay=null;
 function hype(word){ const el=document.createElement('span'); el.className='pop'; el.textContent=word;
-  el.style.left='50%'; el.style.top='34%'; el.style.fontSize='clamp(48px,14vw,96px)'; el.style.color=pick(POPC); el.style.setProperty('--r',rnd(-10,10)+'deg');
-  $('pops').appendChild(el); setTimeout(()=>el.remove(),950); }
+  el.style.left='50%'; el.style.top='34%'; el.style.fontSize=`min(144px,${Math.min(21,165/word.length).toFixed(1)}vw)`; el.style.animationDuration='1.2s'; el.style.color=pick(POPC); el.style.setProperty('--r',rnd(-10,10)+'deg');
+  $('pops').appendChild(el); setTimeout(()=>el.remove(),1250); }
 function chaos(pts){
   chaosLog.push([goreClock,pts]); while(chaosLog.length&&chaosLog[0][0]<goreClock-1.2) chaosLog.shift();
   if(chaosLog.reduce((a,c)=>a+c[1],0)>=4 && !pending && !replay && replayCD<=0){ pending={step:stepN,word:pick(pg()?BIGPG:BIG)}; hype(pending.word); }
@@ -1486,7 +1513,7 @@ function startReplay(){
   const spl=[]; for(let i=0;i<SN;i++) if(sStep[i]>=from){ const mm=new THREE.Matrix4(); sMesh.getMatrixAt(i,mm); spl.push([i,mm]); }
   for(const f of frames){ f.map=new Map(); for(let i=0;i<f.n;i++) f.map.set(f.meshes[i],i*7); }
   replay={frames,t:0,all,ghosts,spl,ang:rnd(-0.5,0.5),start:performance.now(),focus:null,skip:false,imp:impaleStep>=from};
-  $('rpW').textContent=word; $('rp').style.display='block';
+  $('rpW').textContent=word; $('rpW').style.fontSize=`min(126px,${Math.min(18,150/word.length).toFixed(1)}vw)`; $('rp').style.display='block'; // long words shrink to fit the screen
   cam.fov=38; cam.updateProjectionMatrix(); tone(.5,300,90,.3,'sawtooth');
 }
 function replayFrame(dt){
@@ -1603,7 +1630,8 @@ function impaleTick(){
       impaleStep=stepN; p.impaled=true; impaled.push({part:p,joint:world.createImpulseJoint(jd,groundBody,p.body,true)});
       const at=new THREE.Vector3(pos.x,pos.y,pos.z), pq=Q(q).invert();
       blood(at,46,6,new THREE.Vector3(1,0.3,0)); blood(at,30,5,new THREE.Vector3(-1,0.2,0));
-      for(const dir of [1,-1]) gush.push({jr:null,part:p,local:new THREE.Vector3(dir*0.12,0,0).applyQuaternion(pq),dirL:new THREE.Vector3(dir,0.25,0).applyQuaternion(pq),t:3,tt:0,big:true});
+      gush.push({jr:null,part:p,local:new THREE.Vector3(-0.12,0,0).applyQuaternion(pq),dirL:new THREE.Vector3(-1,0.3,0).applyQuaternion(pq),t:3.4,tt:0,big:true,far:true}, // out along the spike, back down the track
+        {jr:null,part:p,local:new THREE.Vector3(0.12,0,0).applyQuaternion(pq),dirL:new THREE.Vector3(1,0.2,0).applyQuaternion(pq),t:2,tt:0});                           // the wall side only runs
       gsnd('stab',0.9,0.8); gsnd('rip',0.6,0.8,0.03); sfx.splat(1); whimper(1); hitstop=0.1; shake=Math.max(shake,0.7); chaos(5); p.dmg=1; p.mesh.material.color.copy(p.base).lerp(BLOODC,0.7);
       if(p===T || p.name==='head') die('impale'); } }
   // a limb held on the spike: keep pulling away (or jump) and it tears off and stays behind
@@ -1870,9 +1898,12 @@ function updateGore(dt){
   for(let i=gush.length-1;i>=0;i--){ const g=gush[i]; g.t-=dt; g.tt+=dt; if(g.t<=0){ gush.splice(i,1); continue; }
     const q=Q(g.part.body.rotation()), pos=V(g.part.body.translation()).add(g.local.clone().applyQuaternion(q));
     const dir=(g.dirL||g.local).clone().normalize().applyQuaternion(q), pulse=Math.sin(g.tt*16)>0?1:0.25;
-    const n=g.big ? Math.round(9*Math.min(1,g.t)*(0.6+0.4*pulse)) : g.drip ? (Math.random()<0.5?1:0) : Math.round((P.edge>=2?5:3)*pulse*Math.min(1,g.t));
-    const sp=g.big?8:g.drip?0.8:4, lv=g.part.body.linvel();
-    for(let k=0;k<n;k++) emit(pos.x,pos.y,pos.z,lv.x+dir.x*sp+rnd(-.6,.6),lv.y+dir.y*sp+rnd(0,1.5),lv.z+dir.z*sp+rnd(-.6,.6),rnd(0.025,0.055),rnd(1,2),0,pick([0x7a0010,0x8e0616,0x9a0a1c]));
+    // drops per second, not per drawn frame (a fast screen used to pour twice as much and run the store of drops dry, which cut streams off in mid-air).
+    // A big stream is fewer, fatter drops that live long enough to reach the floor; 'far' ones are thrown harder
+    const rate=g.big ? 210*Math.min(1,g.t)*(0.6+0.4*pulse) : g.drip ? 30 : (P.edge>=2?300:180)*pulse*Math.min(1,g.t);
+    g.acc=(g.acc||0)+rate*dt; const n=Math.floor(g.acc); g.acc-=n;
+    const sp=g.far?12.5:g.big?8:g.drip?0.8:4, lv=g.part.body.linvel(), jit=g.big?0.45:0.6;
+    for(let k=0;k<n;k++) emit(pos.x,pos.y,pos.z,lv.x+dir.x*sp+rnd(-jit,jit),lv.y+dir.y*sp+rnd(0,1.5),lv.z+dir.z*sp+rnd(-jit,jit),g.big?rnd(0.04,0.075):rnd(0.025,0.055),g.big?rnd(2.2,3):rnd(1,2),0,pick([0x7a0010,0x8e0616,0x9a0a1c]));
   }
   if(!dead && legsLeft()===0 && armsLeft()===0){ helplessT+=dt; if(helplessT>3) die('limbs'); } else helplessT=0;
   if(dead){ deadT+=dt; if(deadT>(deadWhy==='fall'?1.2:2.4)) respawn(false); }
@@ -2006,7 +2037,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
