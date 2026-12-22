@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-0457'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-0501'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -432,18 +432,18 @@ const boxesOn=(dx,n=3)=>{ const x=lx+dx; later.push(()=>{ for(let k=0;k<n;k++) c
 function mystery(x){ mysterySpots.push([x,gy(x)+0.66,0]); }
 // the gauntlet: a suit of armor from the box, then a long grater you can only cross wearing it, with arrows and blades on the way. It takes most of the suit.
 // What follows is the same game with nothing between him and the blades.
-const gauntlet=()=>{ at(checkpoint,0.8); S(2,['ARMOR INSIDE','SMASH IT']); flat(7); at(mystery,-2.5); S(1,['ARMOR ONLY',"DON'T STOP"]); flat(5); even(1); const a=lx; grate(22); const b=lx; later.push(()=>{ arrowZone(a,b); for(const z of spikeZones) if(Math.abs(z.x0-a)<0.1) z.walk=true; }); at(pizza,-14,0.4); at(slicer,-6.5,0.2); even(1.5); flat(5); at(checkpoint,-3); S(-1,['NO ARMOR NOW','CAREFUL']); };
+const gauntlet=()=>{ at(checkpoint,0.8); S(2,['ARMOR INSIDE','SMASH IT']); flat(7); at(mystery,-2.5); S(1,['ARMOR ONLY',"DON'T STOP"]); flat(5); even(1); const a=lx; grate(22); const b=lx; later.push(()=>{ arrowZone(a,b); for(const z of spikeZones) if(Math.abs(z.x0-a)<0.1) z.walk=true; }); at(pizza,-14,0.4); at(slicer,-6.5,0.2); even(1.5); flat(5); at(checkpoint,-3); S(-1,['SMASH BOXES','REBUILD']); flat(7); at(boxHeap,-3); };
 // three blades close together, no armor to lean on: each one has to be read and timed
-const triple=()=>{ S(1,['TRIPLE THREAT','NO ARMOR']); flat(4); even(20); at(slicer,-15.5,0.1); at(pizza,-10,0.9); at(scissors,-4.5,0.45); flat(3); at(checkpoint,-1.5); };
+const triple=()=>{ S(1,['TRIPLE THREAT','NO ARMOR']); flat(4); even(20); at(slicer,-15.5,0.1); at(pizza,-10,0.9); at(scissors,-4.5,0.45); flat(3); at(checkpoint,-1.5); flat(6); at(boxHeap,-3); };
 // a chase run: a long way downhill with something coming after him, spears on stands to get round at full speed, and three spikes and a wall at the bottom
 const chaseRun=(len,kind)=>{ at(checkpoint,0.8); S(3.2,['RUN!',kind==='reel'?'SAW REEL!':'BOULDER!']); S(11,['SPEARS!','WEAVE']); const a=lx; dip(len,len*0.2); const b=lx; chaseZones.push({a,b,on:false,done:false,kind});
   const lanes=[-1.7,1.5,-0.1,1.7,-1.5,0.3]; let k=0; for(let d=18;d<len-13;d+=10.5){ const x=a+d, z=lanes[k++%6]; later.push(()=>{ spear(x,z);
       for(let i=0;i<3;i++) crateSpots.push([x-3.4-i*0.95,gy(x-3.4-i*0.95)+0.45,z+(i-1)*0.35,0.4]); }); }   // boxes right in the spear's lane: worth a plate, if you turn away in time
-  S(-15,['3 SPIKES','SQUEEZE BY']); at(bigSpikes,0); wall(); };
+  S(-15,['3 SPIKES','SQUEEZE BY']); at(bigSpikes,0); wall(); flat(7); at(boxHeap,-3); };
 
 // Level 1: Bounce House. One idea: the bounce pad. Shown where nothing can go wrong, then over a gap you can walk out of, then with something
 // real underneath, then twisted (flop on it to go further; land pad to pad), then one big one over the shaft.
-begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); flat(15); S(-9,['SMASH 6 BOXES','= ARMOR PLATE']); at(crateWall,-4);
+begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); flat(15); S(-9,['SMASH BOXES','= ARMOR']); at(crateWall,-4);
 S(1,['BOUNCE','THE GAP']); flat(5); bpad(12); pit(2.6,5.5); flat(4); at(checkpoint,-2);
 S(1.5,['CHEESE GRATER','BOUNCE IT']); flat(5); bpad(12); grate(6.2); even(1); flat(8); at(crateWall,-3); at(checkpoint,-0.5);
 S(1,['BOUNCE UP','OR CLIMB']); flat(5); bpad(13.5); even(2.5); ledge(3.6); flat(5); at(checkpoint,-3);
@@ -459,7 +459,7 @@ S(1,['THE BIG ONE']); dip(14,3.6); bpad(20,3,7); even(1); chasm(9); even(6); at(
 
 // Level 2: Belt Line. One idea: the conveyor. It helps, then it won't wait for you, then it runs the wrong way, then it does the moving
 // while you lie flat under the blades, then one long line with everything on it.
-begin(); flat(6); S(2,['CONVEYOR','HOP ON']); S(6.5,['SMASH 6 BOXES','= ARMOR PLATE']); flat(5); boxesOn(1.5); belt(14,4); flat(8); at(checkpoint,-3);
+begin(); flat(6); S(2,['CONVEYOR','HOP ON']); S(6.5,['SMASH BOXES','= ARMOR']); flat(5); boxesOn(1.5); belt(14,4); flat(8); at(checkpoint,-3);
 S(1,["IT WON'T WAIT",'TIME THE BLADE']); flat(4); belt(13,3.5); at(guillotine,-4.5,0); flat(6); at(checkpoint,-3);
 S(1,['WRONG WAY!','KEEP RUNNING']); flat(4); even(1); grate(2.4); belt(12,-3.5); flat(6); at(checkpoint,-3.5);
 gauntlet(); S(1,['BOXES','INCOMING']); flat(4); belt(10,-2); boxesOn(-6,4); flat(5);
@@ -473,7 +473,7 @@ at(hammer,-36,0); at(guillotine,-27,0.5); at(pizza,-15,1); at(cleaver,-5,0); eve
 
 // Level 3: Windy Gap. One idea: wind, and flop is how you catch it. Jump, hold flop, float. Shown over a hole with stairs out, then over graters,
 // then up a cliff, then turned round: a crosswind, where spreading out is the last thing you want. Then the long float over the shaft.
-begin(); flat(8); at(crateWall,-3.5); S(-6.5,['SMASH 6 BOXES','= ARMOR PLATE']); S(2,['JUMP, THEN','HOLD FLOP']); flat(5); to(0,-2.6); fan(7); stairsUp(13); flat(5); at(checkpoint,-2);
+begin(); flat(8); at(crateWall,-3.5); S(-6.5,['SMASH BOXES','= ARMOR']); S(2,['JUMP, THEN','HOLD FLOP']); flat(5); to(0,-2.6); fan(7); stairsUp(13); flat(5); at(checkpoint,-2);
 S(1,['FLOAT OVER','THE GRATERS']); flat(5); even(1.2); fan(4); grate(5); fan(4); grate(5); even(2); flat(6); at(checkpoint,-4);
 S(1,['FLOAT UP','OR CLIMB']); flat(5); even(1.2); fan(5.5,10); ledge(5); flat(6); at(checkpoint,-4);
 gauntlet();
@@ -574,6 +574,8 @@ function kin(x,y,z,mesh,colliders){
   mesh.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;}); scene.add(mesh); links.push({body:rb,mesh}); return rb;
 }
 // crates: a wall to smash through, or a pile around a barrel
+// a heap of boxes right across the track, three high in the middle: something to plough through
+function boxHeap(x){ for(let r=0;r<3;r++) for(let k=r;k<6-r;k++) crateSpots.push([x+(r%2)*0.2, gy(x)+0.45+r*0.86, -2.15+k*0.86+(r*0.43)-r*0.43+ (r?0:0), 0.42]); }
 function crateWall(x){ for(let r=0;r<2;r++) for(let k=0;k<6;k++) crateSpots.push([x, gy(x)+0.5+r*1.0, -2.5+k*1.0, 0.48]); }
 function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.push([x+dx*0.95, gy(x)+0.45, z*0.95, 0.43]); barrel(x,0); }
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
@@ -1752,7 +1754,12 @@ function resetProps(){
 }
 function shatter(c){
   if(!c.alive) return; c.alive=false; if(c.mystery) mysteryPop(V(c.body.translation()));
-  else if(!pg() && Math.abs(c.body.translation().x-T.body.translation().x)<14 && !dead){ if(++bolts>=BOLTS){ bolts=0; if(!giveArmor(1)) bolts=BOLTS-1; } else tone(0.07,900+bolts*90,900+bolts*90,0.07,'triangle'); armorHud(); }
+  else if(!pg() && Math.abs(c.body.translation().x-T.body.translation().x)<14 && !dead){ const bp=c.body.translation(), tp2=T.body.translation();
+    boxRun=goreClock<boxRunT?boxRun+1:1; boxRunT=goreClock+1.6; tone(0.08,700*Math.pow(1.122,Math.min(12,boxRun)),700*Math.pow(1.122,Math.min(12,boxRun)),0.09,'triangle');
+    for(let k=0;k<7;k++){ const u=rnd(0.5,0.9); emit(bp.x,bp.y,bp.z,(tp2.x-bp.x)/u+rnd(-1,1),(tp2.y+0.3-bp.y)/u+3.5,(tp2.z-bp.z)/u+rnd(-1,1),0.045,u,2,pick([0xffe08a,0xffc04a,0xffffff])); }   // gold flies from the box to him
+    if(++bolts>=BOLTS){ bolts=0; if(!giveArmor(1)) bolts=BOLTS-1; }
+    if(boxRun===5){ giveArmor(1); [0,0.06,0.12,0.18,0.26].forEach((d,i)=>setTimeout(()=>tone(0.18,780*Math.pow(1.19,i),780*Math.pow(1.19,i),0.15,'triangle'),d*1000)); shake=Math.max(shake,0.18); }   // five in a row: a bonus plate
+    armorHud(); }
   const pos=V(c.body.translation()), cm=c.mesh.material, ch=cm.color.getHex(); removeBody(c.body,c.mesh);
   const h=c.h*0.5;
   for(let i=0;i<6;i++){
@@ -2408,12 +2415,25 @@ const ARMOR=[
   ...[['greaveL2','legL'],['greaveR2','legR']].map(([nm,pt])=>[nm,pt,()=>{ const m=armorPiece(royalM,new THREE.CapsuleGeometry(0.185,0.16,5,16),0,0,0);
       const cop=armorPiece(trimM,new THREE.SphereGeometry(0.09,12,8,0,Math.PI*2,0,Math.PI*0.5),0,-0.07,0.15,m); cop.rotation.x=Math.PI/2; armorPiece(gemM,new THREE.OctahedronGeometry(0.035,0),0,-0.07,0.235,m);                 // knee cop and gem
       for(const y of [0.09,-0.02]){ const b=armorPiece(trimM,new THREE.TorusGeometry(0.186,0.016,6,22),0,y,0,m); b.rotation.x=Math.PI/2; } return m; }])];
-let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=6;
-function armorHud(){ const el=$('armorH'); if(!el) return; el.textContent=(armor.length?'Armor '+armor.length+'/'+ARMOR.length:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=armor.length?'#ffd98a':'#ff8fa3'; }
+// --- third layer: crystal. It only comes from smashing boxes, on top of a full gold suit: glowing, faceted, see-through ---
+const crystalM=new THREE.MeshStandardMaterial({color:0x9ff8ff,emissive:0x2fd8ff,emissiveIntensity:1.1,roughness:0.08,metalness:0.3,flatShading:true,transparent:true,opacity:0.6,depthWrite:false,envMap:metalEnv,envMapIntensity:1.6});
+const shardM=new THREE.MeshStandardMaterial({color:0xd8fdff,emissive:0x55ecff,emissiveIntensity:1.8,roughness:0.05,flatShading:true});
+const shards=(par,pts,len=0.2,r=0.045)=>{ for(const [x,y,z,rx,rz] of pts){ const c=armorPiece(shardM,new THREE.ConeGeometry(r,len,5),x,y,z,par); c.rotation.set(rx||0,0,rz||0); } };
+ARMOR.push(
+  ['chest3','torso',()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.52,1),0,0.03,0); m.scale.set(0.86,1,0.86); shards(m,[[0.3,0.36,0,0,-0.7],[-0.3,0.36,0,0,0.7],[0,0.3,-0.36,-0.8,0],[0.24,0.3,-0.26,-0.6,-0.5],[-0.24,0.3,-0.26,-0.6,0.5]],0.3,0.06); armorGlow(m,2.1,0.05); return m; }],
+  ['helm3','head',()=>{ const m=new THREE.Group(); for(let k=0;k<7;k++){ const a=k/7*Math.PI*2, c=armorPiece(shardM,new THREE.ConeGeometry(0.05,0.26+0.1*(k%2),5),Math.cos(a)*0.34,0.3,Math.sin(a)*0.34,m); c.rotation.set(Math.sin(a)*0.35,0,-Math.cos(a)*0.35); }
+      const ring=armorPiece(crystalM,new THREE.TorusGeometry(0.36,0.05,5,14),0,0.2,0,m); ring.rotation.x=Math.PI/2; armorGlow(m,1.7,0.3); return m; }],
+  ...[['guardL3','armL',-1],['guardR3','armR',1]].map(([nm,pt,sx])=>[nm,pt,()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.25,0),0,0.08,0); shards(m,[[sx*0.2,0.16,0,0,-sx*0.9],[sx*0.12,0.24,0.1,0.4,-sx*0.5],[sx*0.12,0.24,-0.1,-0.4,-sx*0.5]],0.24,0.05); return m; }]),
+  ...[['greaveL3','legL'],['greaveR3','legR']].map(([nm,pt])=>[nm,pt,()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.24,0),0,0,0); m.scale.set(1,1.15,1); shards(m,[[0,-0.02,0.24,1.5,0],[0.16,0.1,0.14,0.9,-0.8],[-0.16,0.1,0.14,0.9,0.8]],0.18,0.04); return m; }]));
+const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
+let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
+let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=2;
+function armorHud(){ const el=$('armorH'); if(!el) return; el.textContent=(armor.length?'Armor '+armor.length+'/'+ARMOR.length:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=armor.length>SUIT?'#8ff4ff':armor.length?'#ffd98a':'#ff8fa3'; }
 function giveArmor(n){ if(pg()) return 0; let got=0;
   for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
     const mesh=make(); mesh.castShadow=true; part.mesh.add(mesh); armor.push({name,part,mesh}); got++; }
-  if(got){ const t=T.body.translation(); for(let k=0;k<14*got;k++) emit(t.x+rnd(-.4,.4),t.y+rnd(-.3,.8),t.z+rnd(-.4,.4),rnd(-2,2),rnd(1,5),rnd(-2,2),rnd(0.03,0.05),rnd(0.4,0.9),2,pick([0xffe08a,0xffffff,0xffc04a]));
+  if(got){ const t=T.body.translation(); { const el=$('armorH'); if(el && el.animate) el.animate([{transform:'scale(1.9)',filter:'brightness(2.2)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:420,easing:'ease-out'}); }
+    for(let k=0;k<18;k++){ const a=k/18*Math.PI*2; emit(t.x+Math.cos(a)*0.5,t.y+0.2,t.z+Math.sin(a)*0.5,Math.cos(a)*5,rnd(0.5,2),Math.sin(a)*5,0.04,rnd(0.3,0.5),2,armor.length>SUIT?0x8ff4ff:0xffe08a); } for(let k=0;k<14*got;k++) emit(t.x+rnd(-.4,.4),t.y+rnd(-.3,.8),t.z+rnd(-.4,.4),rnd(-2,2),rnd(1,5),rnd(-2,2),rnd(0.03,0.05),rnd(0.4,0.9),2,pick([0xffe08a,0xffffff,0xffc04a]));
     [0,0.07,0.14].forEach((d,i)=>setTimeout(()=>tone(0.16,660*Math.pow(1.335,i),660*Math.pow(1.335,i),0.16,'triangle'),d*1000)); gsnd('metal',0.35,1.7); }
   armorHud(); return got; }
 function clearArmor(){ for(const a of armor) a.part.mesh.remove(a.mesh); armor=[]; armorT=0; bolts=0; armorHud(); }
@@ -2429,7 +2449,7 @@ function chinkOff(a){ armor.splice(armor.indexOf(a),1);
 let crushT=0;
 function armorCrush(){ const n=armor.length; while(armor.length) chinkOff(armor[armor.length-1]); armorT=0; crushT=0.8; if(n){ gsnd('metalH',0.9,1.1); gsnd('metal',0.8,1.4,0.04); shake=Math.max(shake,0.5); } armorHud(); return n; }
 function armorSave(p){ if(dead || pg() || crushT>0) return false; if(armorT>0) return true; if(!armor.length) return false;
-  const up=q=>{ const j=jointOf(q); return j?j.parent:null; }; let a=null; for(let q=p;q && !a;q=up(q)) a=armor.findLast(e=>e.part===q); if(!a) a=armor.findLast(e=>e.name.endsWith('2'))||armor[armor.length-1];   /* the plate on the part that was hit, outer layer first */
+  const up=q=>{ const j=jointOf(q); return j?j.parent:null; }; const outer=(list)=>list.slice().sort((x,y)=>y.name.slice(-1)-x.name.slice(-1))[0]; let a=null; for(let q=p;q && !a;q=up(q)) a=outer(armor.filter(e=>e.part===q)); if(!a) a=outer(armor);   /* the plate on the part that was hit, outer layer first */
   chinkOff(a); armorT=0.55;
   gsnd('metal',0.75,1.9); gsnd('metalH',0.4,1.5,0.03); tone(0.22,1900,1300,0.1,'triangle'); shake=Math.max(shake,0.22); armorHud(); return true; }
 function armorTick(){ armorT-=DT; crushT-=DT; for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i]; if(goreClock<b.t) continue; const k=links.findIndex(l=>l.body===b.body); if(k>=0) links.splice(k,1); removeBody(b.body,b.mesh); armorBits.splice(i,1); } }
@@ -2443,7 +2463,7 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
   const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,mystery:true}; props.push(pr); propByCol.set(col.handle,pr); }
 function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
   for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
-  if(near && !pg() && armor.length<ARMOR.length){ giveArmor(ARMOR.length); }                         // the power-up: a full suit of armor
+  if(near && !pg() && armor.length<ARMOR.length){ giveArmor(armor.length<SUIT?SUIT-armor.length:3); }                         // the power-up: a full suit of armor
   else if(r<0.85 && near){ // it was a spring
     for(const p of B.list){ const jr=jointOf(p); if(p.impaled || (p!==T && jr && jr.broken)) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:15,z:lv.z},true); } padT=4; tone(0.4,160,700,0.24,'sine'); }
   else { // a shower of small boxes (each one counts toward a plate)
@@ -2506,7 +2526,7 @@ function hitPart(p,dv,soft=false){ // soft: a knock against something that isn't
 function hitProp(pr,F,other){
   if(!pr.alive) return;
   const dv=F*DT/pr.body.mass();
-  if(pr.type==='crate'){ const pb=partByCol.get(other); if(dv>5 || (pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[1],pb.pv[2])>4)) shatter(pr); }
+  if(pr.type==='crate'){ const pb=partByCol.get(other); if(dv>5 || (pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[1],pb.pv[2])>1.6)) shatter(pr); }
   else if((partByCol.has(other) && dv>0.6) || dv>4){ pr.alive=false; const pos=V(pr.body.translation()); removeBody(pr.body,pr.mesh); explode(pos); }
 }
 
