@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Flop Hop 2</title>
+<title>Flop Hop</title>
+<meta name="game" content="flop-hop-2">
 <meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides, walls you climb by holding grab, bars you grab to ride over spike beds, saw bars, swinging hammers, rolling boulders, exploding barrels, pits and steep stairs to tumble down, and arrow volleys you duck by going limp. A family mode has no gore or sharp objects: hazards bonk the bunny dizzy. Two optional cartoon-gore modes let limbs dislocate, tear off and be stitched back on. Big moments trigger a slow-motion instant replay. Touch or keyboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Bangers&family=VT323&display=swap" rel="stylesheet">
@@ -46,7 +47,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 #msg button{pointer-events:auto;margin-top:12px;border:0;border-radius:999px;background:var(--pink);color:#3a0f26;font-weight:800;padding:10px 22px;font-size:17px}
 </style>
 <div id="hud">
-  <div id="ttl"><h1>Flop Hop 2 <small id="modeT"></small></h1><div id="by">Designed by Andrew Trask</div></div>
+  <div id="ttl"><h1>Flop Hop <small id="modeT"></small></h1><div id="by">Designed by Andrew Trask</div></div>
   <span class="chip" id="lvl">Level 1</span>
   <span class="chip" id="time">0.0s</span>
   <span class="chip" id="fails">Deaths 0</span>
@@ -230,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-0420'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-0444'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2643,7 +2644,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 // --- leaderboard: fastest time per level, kept on traskvisual.art; regular and family mode have separate boards ---
-const LB_URL=(/(^|\.)traskvisual\.art$/.test(location.hostname)?'':'https://traskvisual.art')+'/api/flop-hop-scores';
+const LB_URL=(/(^|\.)traskvisual\.art$/.test(location.hostname)?'':'https://traskvisual.art')+'/api/flop-hop-2-scores';
 let lbData=null;
 const lbKey=l=>(pg()?'pg':'reg')+'-'+l;
 const lbTuned=()=>['limbK','limbD','earK','upright','hover','speed','jump','gravity'].some(k=>P[k]!==DEF[k]); // changed physics sliders make times unfair
@@ -2651,8 +2652,8 @@ const esc=t=>String(t).replace(/[^A-Z0-9]/g,'');
 async function lbFetch(){ try{ const r=await fetch(LB_URL,{cache:'no-store'}); const j=await r.json(); if(!j.boards) return false; lbData=j.boards; return true; }catch(e){ return false; } }
 function lbList(l,me){ const rows=((lbData&&lbData[lbKey(l)])||[]).slice(0,10); // always ten numbered places; empty ones show dashes
   return '<ol class="lbL">'+Array.from({length:10},(_,i)=>{ const r=rows[i]; return r?`<li${me&&r.name===me.name&&r.ms===me.ms?' class="me"':''}><i>${i+1}</i><span>${esc(r.name)}</span>${(r.ms/1000).toFixed(1)}s</li>`:`<li style="opacity:.35"><i>${i+1}</i><span>---</span></li>`; }).join('')+'</ol>'; }
-const LB_OFF='The leaderboard could not be reached from here. It works when you play at traskvisual.art/flop-hop.';
-async function lbAfterWin(l,ms){ return; /* this game has no board of its own yet, and must not write to the first game's */ const box=$('lbBox'); if(!box) return; const ok=await lbFetch(); const still=()=>$('lbBox')===box && level===l; if(!still()) return;
+const LB_OFF='The leaderboard could not be reached from here. It works when you play at traskvisual.art/flop-hop-2.';
+async function lbAfterWin(l,ms){ const box=$('lbBox'); if(!box) return; const ok=await lbFetch(); const still=()=>$('lbBox')===box && level===l; if(!still()) return;
   if(!ok){ box.textContent=LB_OFF; return; }
   const rows=lbData[lbKey(l)]||[], makes=rows.length<10 || ms<rows[rows.length-1].ms; let ini=''; try{ ini=esc((localStorage.getItem('flophop2-ini')||'').toUpperCase()).slice(0,3); }catch(e){}
   const head=`<div style="font-weight:800;margin-top:4px">Fastest times · Level ${l+1}${pg()?' · Family':''}</div>`;
@@ -2668,7 +2669,7 @@ async function lbOpen(l=level){ const el=$('lb'), inn=$('lbIn'); el.style.displa
   const paint=()=>{ inn.innerHTML=`<b>Fastest times</b><div style="opacity:.75;margin-bottom:6px">${pg()?'Family mode':'Regular mode'}</div><div>${levels.map((_,i)=>`<button data-l="${i}" class="${i===l?'on':''}">Level ${i+1}</button>`).join('')}</div>${lbData?lbList(l):'<p style="opacity:.7">Loading…</p>'}<button id="lbX">Close</button>`;
     inn.querySelectorAll('button[data-l]').forEach(b=>b.onclick=()=>{ l=+b.dataset.l; paint(); }); $('lbX').onclick=()=>{ el.style.display='none'; }; };
   paint(); const ok=await lbFetch(); if(el.style.display==='none') return; if(ok) paint(); else if(!lbData) inn.innerHTML=`<b>Fastest times</b><p style="opacity:.8">${LB_OFF}</p><button id="lbX">Close</button>`, $('lbX').onclick=()=>{ el.style.display='none'; }; }
-$('lbB').style.display='none';
+$('lbB').onclick=()=>lbOpen();
 $('by').append(' · v'+BUILD.slice(2)); // version: the build stamp, kept small beside the credit
 $('lb').addEventListener('pointerdown',e=>{ if(e.target===$('lb')) $('lb').style.display='none'; });
 // --- pause (button, P or Esc, and automatically when the page is hidden) and full screen ---
