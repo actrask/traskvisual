@@ -135,7 +135,7 @@ body.pg #dollBox{display:none}
 <ellipse id="d_legL" class="ok" cx="24.5" cy="67" rx="4" ry="6"/><ellipse id="d_shinL" class="ok" cx="24.5" cy="78" rx="3.4" ry="5.5"/><ellipse id="d_footL" class="ok" cx="23" cy="87.5" rx="5" ry="2.8"/>
 <ellipse id="d_legR" class="ok" cx="35.5" cy="67" rx="4" ry="6"/><ellipse id="d_shinR" class="ok" cx="35.5" cy="78" rx="3.4" ry="5.5"/><ellipse id="d_footR" class="ok" cx="37" cy="87.5" rx="5" ry="2.8"/>
 <ellipse class="ok" cx="30" cy="50" rx="10" ry="12.5"/><circle id="d_head" class="ok" cx="30" cy="28" r="8.5"/>
-</svg><span id="lost">Limbs lost 0</span></div>
+</svg><span id="lost">Limbs lost 0</span><span id="armorH" style="display:block;font-size:10px;margin-top:2px;color:#ffd98a;white-space:nowrap"></span></div>
 <style>
 #tune{position:fixed;top:0;right:0;bottom:0;width:min(330px,88vw);background:var(--panel);backdrop-filter:blur(8px);padding:max(64px,calc(env(safe-area-inset-top) + 56px)) 18px 20px;overflow-y:auto;z-index:7;transform:translateX(105%);transition:transform .25s;touch-action:pan-y}
 #tune.open{transform:none}
@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261221-2146'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-0117'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -431,12 +431,13 @@ const boxesOn=(dx,n=3)=>{ const x=lx+dx; later.push(()=>{ for(let k=0;k<n;k++) c
 function mystery(x){ mysterySpots.push([x,gy(x)+0.66,0]); }
 // a chase run: a long way downhill with something coming after him, spears on stands to get round at full speed, and three spikes and a wall at the bottom
 const chaseRun=(len,kind)=>{ at(checkpoint,0.8); S(3.2,['RUN!',kind==='reel'?'SAW REEL!':'BOULDER!']); S(11,['SPEARS!','WEAVE']); const a=lx; dip(len,len*0.2); const b=lx; chaseZones.push({a,b,on:false,done:false,kind});
-  const lanes=[-1.7,1.5,-0.1,1.7,-1.5,0.3]; let k=0; for(let d=18;d<len-13;d+=10.5){ const x=a+d, z=lanes[k++%6]; later.push(()=>spear(x,z)); }
+  const lanes=[-1.7,1.5,-0.1,1.7,-1.5,0.3]; let k=0; for(let d=18;d<len-13;d+=10.5){ const x=a+d, z=lanes[k++%6]; later.push(()=>{ spear(x,z);
+      for(let i=0;i<3;i++) crateSpots.push([x-3.4-i*0.95,gy(x-3.4-i*0.95)+0.45,z+(i-1)*0.35,0.4]); }); }   // boxes right in the spear's lane: worth a plate, if you turn away in time
   S(-15,['3 SPIKES','SQUEEZE BY']); at(bigSpikes,0); wall(); };
 
 // Level 1: Bounce House. One idea: the bounce pad. Shown where nothing can go wrong, then over a gap you can walk out of, then with something
 // real underneath, then twisted (flop on it to go further; land pad to pad), then one big one over the shaft.
-begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); flat(15);
+begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); flat(15); S(-9,['SMASH 6 BOXES','= ARMOR PLATE']); at(crateWall,-4);
 S(1,['BOUNCE','THE GAP']); flat(5); bpad(12); pit(2.6,5.5); flat(4); at(checkpoint,-2);
 S(1.5,['CHEESE GRATER','BOUNCE IT']); flat(5); bpad(12); grate(6.2); even(1); flat(8); at(crateWall,-3); at(checkpoint,-0.5);
 S(1,['BOUNCE UP','OR CLIMB']); flat(5); bpad(13.5); even(2.5); ledge(3.6); flat(5); at(checkpoint,-3);
@@ -451,7 +452,7 @@ S(1,['THE BIG ONE']); dip(14,3.6); bpad(20,3,7); even(1); chasm(9); even(6); at(
 
 // Level 2: Belt Line. One idea: the conveyor. It helps, then it won't wait for you, then it runs the wrong way, then it does the moving
 // while you lie flat under the blades, then one long line with everything on it.
-begin(); flat(6); S(2,['CONVEYOR','HOP ON']); flat(5); boxesOn(1.5); belt(14,4); flat(8); at(checkpoint,-3);
+begin(); flat(6); S(2,['CONVEYOR','HOP ON']); S(6.5,['SMASH 6 BOXES','= ARMOR PLATE']); flat(5); boxesOn(1.5); belt(14,4); flat(8); at(checkpoint,-3);
 S(1,["IT WON'T WAIT",'TIME THE BLADE']); flat(4); belt(13,3.5); at(guillotine,-4.5,0); flat(6); at(checkpoint,-3);
 S(1,['WRONG WAY!','KEEP RUNNING']); flat(4); even(1); grate(2.4); belt(12,-3.5); flat(6); at(checkpoint,-3.5);
 S(1,['WHAT IS','IN THE BOX?']); flat(4); belt(10,-2); at(mystery,-1.5); boxesOn(-5,2); flat(5);
@@ -464,7 +465,7 @@ at(hammer,-36,0); at(guillotine,-27,0.5); at(pizza,-15,1); at(cleaver,-5,0); eve
 
 // Level 3: Windy Gap. One idea: wind, and flop is how you catch it. Jump, hold flop, float. Shown over a hole with stairs out, then over graters,
 // then up a cliff, then turned round: a crosswind, where spreading out is the last thing you want. Then the long float over the shaft.
-begin(); flat(8); S(2,['JUMP, THEN','HOLD FLOP']); flat(5); to(0,-2.6); fan(7); stairsUp(13); flat(5); at(checkpoint,-2);
+begin(); flat(8); at(crateWall,-3.5); S(-6.5,['SMASH 6 BOXES','= ARMOR PLATE']); S(2,['JUMP, THEN','HOLD FLOP']); flat(5); to(0,-2.6); fan(7); stairsUp(13); flat(5); at(checkpoint,-2);
 S(1,['FLOAT OVER','THE GRATERS']); flat(5); even(1.2); fan(4); grate(5); fan(4); grate(5); even(2); flat(6); at(checkpoint,-4);
 S(1,['FLOAT UP','OR CLIMB']); flat(5); even(1.2); fan(5.5,10); ledge(5); flat(6); at(checkpoint,-4);
 S(1,['WHAT IS','IN THE BOX?']); flat(6); at(mystery,-2); flat(4);
@@ -854,7 +855,7 @@ function reelBite(c){ let n=0;   // whatever the reel reaches is cut along the n
     let z=REELZ[0]; for(const k of REELZ) if(Math.abs(k-t.z)<Math.abs(z-t.z)) z=k; if(Math.abs(z-t.z)>p.rad+0.14) continue;
     p.lastCut=p.lastCut||{}; const id='reel'+z; if((p.lastCut[id]||-9)>goreClock-1) continue; p.lastCut[id]=goreClock; n++;
     slicePart(p,reelPlane.setFromNormalAndCoplanarPoint(ZN,cutV.set(t.x,t.y,z))); }
-  const t=T.body.translation(); if(!dead && Math.hypot(t.x-c.x,t.y-c.y)<CH_R*0.7){ chaos(5); die('sliced'); }
+  const t=T.body.translation(); if(!dead && armorT<=0 && !armor.length && Math.hypot(t.x-c.x,t.y-c.y)<CH_R*0.7){ chaos(5); die('sliced'); }
   if(n && goreClock>c.bite){ c.bite=goreClock+0.12; gsnd('stab',0.6,0.9); gsnd('metal',0.3,1.3); } }
 // the boulder breaking up: lumps of rock that tumble, bounce and settle, then are cleared away
 const rockGeos=[0,1,2,3].map(k=>lumpGeo(20+k*3.7,0.3,22,0.8));   // the pieces it breaks into are small boulders of the same kind, each its own shape
@@ -1620,6 +1621,7 @@ function loosen(jr,dry=false){ if(pg()) return; // dry: popped out by a fall or 
 function detach(part,q=1){ // q: how violently it comes away. 1 is torn off; near 0 it has been worn through and simply drops, with a little blood
   if(pg()) return false;
   const jr=jointOf(part); if(!jr||jr.broken) return false;
+  if(armorSave(part)) return false;
   { const gk=/^(arm|fore)/.test(part.name)?'arm'+part.name.slice(-1):null; if(gk&&grabs[gk]){ world.removeImpulseJoint(grabs[gk],true); grabs[gk]=null; } }
   world.removeImpulseJoint(jr.joint,true); jr.broken=true; jr.loose=false; jr.tDet=0; dollDirty=true; limbsLost++;
   for(const c of chain(part)){ c.body.setGravityScale(1,true); c.col.setCollisionGroups(G_LIMB); B.colliders.delete(c.col.handle); }
@@ -1726,11 +1728,12 @@ function resetProps(){
   props.length=0;
   for(const d of debris) removeBody(d.body,d.mesh); debris.length=0;
   for(const e of eyeballs) removeBody(e.body,e.mesh); eyeballs.length=0;
-  clearBoulders(); clearArrows(); chaseReset(); inPit=false; pitR=null; pitEmpty=0; grindT=9; grFocusOn=false;
+  clearBoulders(); clearArrows(); chaseReset(); clearArmor(); inPit=false; pitR=null; pitEmpty=0; grindT=9; grFocusOn=false;
   crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel); mysterySpots.forEach(makeMystery);
 }
 function shatter(c){
   if(!c.alive) return; c.alive=false; if(c.mystery) mysteryPop(V(c.body.translation()));
+  else if(!pg() && Math.abs(c.body.translation().x-T.body.translation().x)<14 && !dead){ if(++bolts>=BOLTS){ bolts=0; if(!giveArmor(1)) bolts=BOLTS-1; } else tone(0.07,900+bolts*90,900+bolts*90,0.07,'triangle'); armorHud(); }
   const pos=V(c.body.translation()), cm=c.mesh.material, ch=cm.color.getHex(); removeBody(c.body,c.mesh);
   const h=c.h*0.5;
   for(let i=0;i<6;i++){
@@ -2019,6 +2022,7 @@ function spikeCheck(){
     const t=p.body.translation(); let over=false;
     for(const z of spikeZones) if(t.x>z.x0 && t.x<z.x1 && t.z>z.z0 && t.z<z.z1 && t.y-gy(t.x)<0.62){ over=true; break; }
     if(!over) continue;
+    if(armorSave(p)) continue;
     grindT=0; gn++; grSum.add(t);
     const jr=jointOf(p), on=p===T||(jr&&!jr.broken), v=on?T.body.linvel():p.body.linvel(), sp=Math.hypot(v.x,v.z), g0=p.grate;   /* a part still on him wears at the speed he is travelling, not the speed of a swinging foot */
     // once he is dead nothing is left half done: whatever lies on the grater is taken all the way down, even if it has stopped sliding
@@ -2081,6 +2085,7 @@ function impaleTick(){
       const pr=p===T?0.2:0.1, lat=Math.hypot(t.y-S.y,t.z-S.z); if(lat>S.R*(1-d/S.L)+pr) continue;
       const v=p.body.linvel();
       if(v.x<6){ if(v.x>0.4 && pokeCD<=0 && !dead){ pokeCD=0.35; hitPart(p,7); const m=p.body.mass(); p.body.applyImpulse({x:-3*m,y:0,z:0},true); T.body.applyImpulse({x:-2.5*B.mass,y:0,z:0},true); } continue; } // slow: a jab and a shove back
+      if(armorSave(p)){ for(const q2 of B.list){ const lv=q2.body.linvel(); q2.body.setLinvel({x:-4.5,y:Math.max(lv.y,2.5),z:lv.z+(t.z>S.z?2.5:-2.5)},true); } continue; }   // a plate turns the point: he is thrown back and aside
       // fast: slide on to the spike, deeper the faster he was going, and lock there
       const nx=Math.min(S.x-(p===T?0.3:0.16),t.x+Math.max(0.3,Math.min(1.6,v.x*0.09))), pos={x:nx,y:S.y+(t.y-S.y)*0.25,z:S.z+(t.z-S.z)*0.25};
       p.body.setTranslation(pos,true); p.body.setLinvel({x:0,y:0,z:0},true); p.body.setAngvel({x:0,y:0,z:0},true);
@@ -2175,6 +2180,7 @@ function sliceBody(mesh,body,wp,rad,lite){
 }
 function slicePart(p,wp){ // a part of the living bunny meets a blade
   if(pg()){ bonk(V(p.body.translation()),true); return false; }
+  if(armorSave(p)) return false;
   const jr=jointOf(p), q=Q(p.body.rotation()), t=V(p.body.translation());
   const keepAt=(jr&&!jr.broken)? jr.lb.clone().applyQuaternion(q).add(t) : t;      // the half still joined to the body stays
   const plane=wp.clone(); if(plane.distanceToPoint(keepAt)<0) plane.negate();
@@ -2222,6 +2228,7 @@ function arrowHit(a,p,hitPos){
   const m=p.body.mass();
   p.body.applyImpulse({x:-a.v*0.12*Math.max(m,0.02),y:0.5*m,z:0},true); T.body.applyImpulse({x:-a.v*0.05*B.mass,y:0,z:0},true);
   if(pg()){ stickIn(p,a,hitPos); bonk(hitPos,a.fast); return true; }
+  if(armorSave(p)) return true;   // the arrow glances off a plate
   const jr=jointOf(p), key=keyOf(p.name);
   if(!a.fast){ // lodges: a sharp spurt, a slow bleed, and the joint gives (a second hit on a dangling limb takes it off)
     stickIn(p,a,hitPos); blood(hitPos,26,4,new THREE.Vector3(-1,0.2,0)); gsnd('stab',0.55,1); sfx.splat(0.45); whimper(0.55); shake=Math.max(shake,0.18); chaos(1);
@@ -2318,6 +2325,36 @@ function fh2Tick(){ padT-=DT; const t=T.body.translation(), tv=T.body.linvel(), 
   for(const o of belts){ if(Math.abs((o.a+o.b)/2-t.x)>50) continue; const k=Math.min(1,5*DT);
     if(limp || legsLeft()===0 || sliding) for(const p of B.list){ const q=p.body.translation(); if(q.x<o.a || q.x>o.b || q.y-gy(q.x)>0.5 || p.impaled) continue; const lv=p.body.linvel(); p.body.applyImpulse({x:(o.v-lv.x)*k*p.body.mass(),y:0,z:0},true); }
     for(const pr of props){ if(!pr.alive) continue; const q=pr.body.translation(); if(q.x<o.a || q.x>o.b || q.y-gy(q.x)>1.2) continue; const lv=pr.body.linvel(); pr.body.applyImpulse({x:(o.v-lv.x)*k*pr.body.mass(),y:0,z:0},true); } } }
+// ===== armor =====
+// Gold plates the bunny wears: a chest plate, a helmet and two shoulder guards. Each plate takes one thing that would have hurt him (a blade, a spike,
+// an arrow, a grater, a limb being torn off) and is knocked off in a shower of sparks instead, and he is safe for a moment after. Plates come from the
+// mystery box (a full suit) and from smashing boxes (one plate for every six).
+const armorM=new THREE.MeshStandardMaterial({color:0xffcf6a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.4,emissive:0x3a2600});
+const ARMOR=[
+  ['chest','torso',()=>{ const g=new THREE.CapsuleGeometry(0.345,0.3,6,16); g.scale(1,0.92,1); const m=new THREE.Mesh(g,armorM); m.position.y=0.03; const stud=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8),M.bar); stud.position.set(0,0.12,0.34); m.add(stud); return m; }],
+  ['helmet','head',()=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(0.355,20,12,0,Math.PI*2,0,Math.PI*0.5),armorM); m.position.y=0.03; const rim=new THREE.Mesh(new THREE.TorusGeometry(0.355,0.03,8,24),armorM); rim.rotation.x=Math.PI/2; m.add(rim);
+      const crest=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.14,0.5),M.bar); crest.position.y=0.36; m.add(crest); return m; }],
+  ['guardL','armL',()=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,10),armorM); m.scale.set(1,0.85,1); m.position.y=0.06; return m; }],
+  ['guardR','armR',()=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,10),armorM); m.scale.set(1,0.85,1); m.position.y=0.06; return m; }]];
+let armor=[], armorT=0, bolts=0; const armorBits=[], BOLTS=6;
+function armorHud(){ const el=$('armorH'); if(!el) return; el.textContent=(armor.length?'Armor '+'◆'.repeat(armor.length)+'◇'.repeat(ARMOR.length-armor.length):'No armor')+' · boxes '+bolts+'/'+BOLTS; }
+function giveArmor(n){ if(pg()) return 0; let got=0;
+  for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
+    const mesh=make(); mesh.castShadow=true; part.mesh.add(mesh); armor.push({name,part,mesh}); got++; }
+  if(got){ const t=T.body.translation(); for(let k=0;k<14*got;k++) emit(t.x+rnd(-.4,.4),t.y+rnd(-.3,.8),t.z+rnd(-.4,.4),rnd(-2,2),rnd(1,5),rnd(-2,2),rnd(0.03,0.05),rnd(0.4,0.9),2,pick([0xffe08a,0xffffff,0xffc04a]));
+    [0,0.07,0.14].forEach((d,i)=>setTimeout(()=>tone(0.16,660*Math.pow(1.335,i),660*Math.pow(1.335,i),0.16,'triangle'),d*1000)); gsnd('metal',0.35,1.7); }
+  armorHud(); return got; }
+function clearArmor(){ for(const a of armor) a.part.mesh.remove(a.mesh); armor=[]; armorT=0; bolts=0; armorHud(); }
+// something is about to hurt this part. If he has a plate left it takes the blow, comes off, and he is untouchable for a moment
+function armorSave(p){ if(dead || pg()) return false; if(armorT>0) return true; if(!armor.length) return false;
+  const up=q=>{ const j=jointOf(q); return j?j.parent:null; }; let a=null; for(let q=p;q && !a;q=up(q)) a=armor.find(e=>e.part===q); if(!a) a=armor[armor.length-1];
+  armor.splice(armor.indexOf(a),1); armorT=0.75;
+  const wp=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(); a.mesh.updateWorldMatrix(true,false); a.mesh.matrixWorld.decompose(wp,wq,ws); a.part.mesh.remove(a.mesh); scene.add(a.mesh); a.mesh.position.copy(wp); a.mesh.quaternion.copy(wq); a.mesh.scale.copy(ws);
+  const tv=T.body.linvel(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(wp.x,wp.y,wp.z).setRotation(wq).setLinvel(tv.x*0.4+rnd(-3,3),rnd(4,8),rnd(-4,4)).setAngvel({x:rnd(-12,12),y:rnd(-12,12),z:rnd(-12,12)}));
+  world.createCollider(RAPIER.ColliderDesc.ball(0.14).setDensity(1.5).setFriction(0.6).setRestitution(0.45).setCollisionGroups(G_LIMB),rb); links.push({body:rb,mesh:a.mesh}); armorBits.push({body:rb,mesh:a.mesh,t:goreClock+5});
+  for(let k=0;k<26;k++) emit(wp.x,wp.y,wp.z,rnd(-6,6),rnd(0,7),rnd(-6,6),rnd(0.025,0.05),rnd(0.25,0.7),2,pick([0xfff06a,0xffb02e,0xffffff]));
+  gsnd('metal',0.75,1.9); gsnd('metalH',0.4,1.5,0.03); tone(0.22,1900,1300,0.1,'triangle'); shake=Math.max(shake,0.22); armorHud(); return true; }
+function armorTick(){ armorT-=DT; for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i]; if(goreClock<b.t) continue; const k=links.findIndex(l=>l.body===b.body); if(k>=0) links.splice(k,1); removeBody(b.body,b.mesh); armorBits.splice(i,1); } }
 // the mystery box: nobody knows what is in it until it is broken
 const qTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#7a4a00'; x.font='900 104px system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('?',64,70);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
@@ -2326,22 +2363,21 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=qMat;
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
   const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,mystery:true}; props.push(pr); propByCol.set(col.handle,pr); }
-function mysteryPop(pos){ const r=Math.random(), t=T.body.translation();
-  if(r<0.4){ // a shower of small boxes
+function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
+  for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
+  if(r<0.7 && near && !pg() && armor.length<ARMOR.length){ giveArmor(ARMOR.length); }                         // the power-up: a full suit of armor
+  else if(r<0.85 && near){ // it was a spring
+    for(const p of B.list){ const jr=jointOf(p); if(p.impaled || (p!==T && jr && jr.broken)) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:15,z:lv.z},true); } padT=4; tone(0.4,160,700,0.24,'sine'); }
+  else { // a shower of small boxes (each one counts toward a plate)
     for(let i=0;i<9;i++){ makeCrate([pos.x+rnd(-0.6,0.6),pos.y+0.4+i*0.12,pos.z+rnd(-0.6,0.6),0.26]); props[props.length-1].body.setLinvel({x:rnd(-2,5),y:rnd(5,10),z:rnd(-3,3)},true); }
-    [0,0.09,0.18,0.27].forEach((d,i)=>setTimeout(()=>tone(0.14,520*Math.pow(1.26,i),520*Math.pow(1.26,i),0.14,'triangle'),d*1000)); }
-  else if(r<0.75){ // it was a spring
-    if(Math.hypot(t.x-pos.x,t.z-pos.z)<4){ for(const p of B.list){ const jr=jointOf(p); if(p.impaled || (p!==T && jr && jr.broken)) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:15,z:lv.z},true); } padT=4; }
-    tone(0.4,160,700,0.24,'sine'); for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f])); }
-  else { // a barrel, on its way down, a little way ahead
-    makeBarrel([pos.x+4.5,pos.y+10,rnd(-1,1)]); tone(1.1,1500,260,0.12,'sine'); } }
+    [0,0.09,0.18,0.27].forEach((d,i)=>setTimeout(()=>tone(0.14,520*Math.pow(1.26,i),520*Math.pow(1.26,i),0.14,'triangle'),d*1000)); } }
 function physStep(){
   for(const p of B.list){ const v=p.body.linvel(); p.pv=[v.x,v.y,v.z]; }
   for(const l of links) if(l.c) l.p.set(l.c);
   world.step(eq);
   for(const l of links){ const t=l.body.translation(), q=l.body.rotation(), fresh=!l.c; if(fresh){ l.c=new Float32Array(7); l.p=new Float32Array(7); }
     const c=l.c; c[0]=t.x;c[1]=t.y;c[2]=t.z;c[3]=q.x;c[4]=q.y;c[5]=q.z;c[6]=q.w; if(fresh) l.p.set(c); }
-  handleEvents(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
+  handleEvents(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
   if(pending && grindT<0.8) pending=null;   /* being grated is shown live, all the way through, not cut to a replay */
   if(pending && stepN>=pending.step+84) startReplay(); // 0.75 s before the moment and 1.4 s after it
 }
@@ -2594,7 +2630,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
