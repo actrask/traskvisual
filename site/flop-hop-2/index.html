@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-0444'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-0457'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -743,7 +743,15 @@ function slicer(x,ph){ tallX.push(x); const y0=gy(x), TOP=3.3, HL=0.85, ZS=[-2.1
   add(new THREE.CylinderGeometry(0.03,0.03,3,6),M.pole,0,3.2,0);
   const b=kin(x,y0+TOP,0,g,[]); const st={y:TOP,prev:TOP,falling:false,last:-1};
   const upd=()=>{ if(st.last===stepN) return; st.last=stepN; const t=(simT*0.36+ph)%1; st.prev=st.y; st.y = t<0.42?TOP : t<0.5?TOP*(1-Math.pow((t-0.42)/0.08,2)) : t<0.64?0 : TOP*(t-0.64)/0.36; st.falling=st.y<st.prev-1e-4;
-    b.setNextKinematicTranslation({x,y:y0+st.y,z:0}); if(st.falling && st.y<=0 && Math.abs(T.body.translation().x-x)<14){ gsnd('metalH',0.5,0.8); shake=Math.max(shake,0.15); } };
+    b.setNextKinematicTranslation({x,y:y0+st.y,z:0}); if(st.falling && st.y<=0 && Math.abs(T.body.translation().x-x)<14){ gsnd('metalH',0.5,0.8); shake=Math.max(shake,0.15); }
+    // the press lands. Whatever is under it is finished, armor or not: the plates burst off, the blades go through, and what is left is pressed flat
+    if(st.falling && st.y<0.9 && !st.hit && !pg()){ const under=B.list.filter(p=>{ if(p.mincedStep!=null) return false; const q=p.body.translation(); return Math.abs(q.x-x)<HL+0.15 && q.y<y0+st.y+1.5 && q.y>y0-0.5; });
+      if(under.some(p=>p===T || p.name==='head')){ st.hit=true; armorCrush(); crushT=1.2; st.queue=under.slice(); const up=new THREE.Vector3(0,1,0);
+        for(const p of under){ blood(V(p.body.translation()),10,4,up); } if(!dead){ chaos(5); whimper(1); die('crushed'); } gsnd('crack',0.8,0.6); gsnd('squish',0.8,0.7,0.03); shake=Math.max(shake,0.6); } }
+    if(st.queue && st.queue.length){ for(let n=0;n<2 && st.queue.length;n++){ const p=st.queue.shift(), q=p.body.translation(); let z=ZS[0]; for(const k of ZS) if(Math.abs(k-q.z)<Math.abs(z-q.z)) z=k;   /* two parts a step, so it never hitches */
+        if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const sz=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(sz.x,sz.y,sz.z)/2; }
+        if(Math.abs(z-q.z)<p.rad+0.2) slicePart(p,new THREE.Plane().setFromNormalAndCoplanarPoint(ZN,new THREE.Vector3(q.x,q.y,z))); if(!p.geoC) crumplePart(p,new THREE.Vector3(0,1,0),'flat',p===T||p.name==='head'?0.2:0.3); } }
+    if(st.y>=TOP-0.01) st.hit=false; };
   for(const z of ZS) blades.push({id:'s'+blades.length,x,z,axis:'z',update:upd,
     test(t,rad){ return st.falling && Math.abs(t.z-z)<rad+0.03 && Math.abs(t.x-x)<HL+rad*0.5 && y0+st.y<=t.y+rad*0.4 && y0+st.prev>t.y-rad; } }); }
 // the pizza cutter: one big saw disc that runs from side to side across the track in a slot. Be on the other side when you cross its line
@@ -2409,15 +2417,21 @@ function giveArmor(n){ if(pg()) return 0; let got=0;
   armorHud(); return got; }
 function clearArmor(){ for(const a of armor) a.part.mesh.remove(a.mesh); armor=[]; armorT=0; bolts=0; armorHud(); }
 // something is about to hurt this part. If he has a plate left it takes the blow, comes off, and he is untouchable for a moment
-function armorSave(p){ if(dead || pg()) return false; if(armorT>0) return true; if(!armor.length) return false;
-  const up=q=>{ const j=jointOf(q); return j?j.parent:null; }; let a=null; for(let q=p;q && !a;q=up(q)) a=armor.findLast(e=>e.part===q); if(!a) a=armor.findLast(e=>e.name.endsWith('2'))||armor[armor.length-1];   /* the plate on the part that was hit, outer layer first */
-  armor.splice(armor.indexOf(a),1); armorT=0.55;
+// one plate leaves him: it becomes a loose piece of metal that flies off, with sparks
+function chinkOff(a){ armor.splice(armor.indexOf(a),1);
   const wp=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(); a.mesh.updateWorldMatrix(true,false); a.mesh.matrixWorld.decompose(wp,wq,ws); a.part.mesh.remove(a.mesh); scene.add(a.mesh); a.mesh.position.copy(wp); a.mesh.quaternion.copy(wq); a.mesh.scale.copy(ws);
   const tv=T.body.linvel(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(wp.x,wp.y,wp.z).setRotation(wq).setLinvel(tv.x*0.4+rnd(-3,3),rnd(4,8),rnd(-4,4)).setAngvel({x:rnd(-12,12),y:rnd(-12,12),z:rnd(-12,12)}));
   world.createCollider(RAPIER.ColliderDesc.ball(0.14).setDensity(1.5).setFriction(0.6).setRestitution(0.45).setCollisionGroups(G_LIMB),rb); links.push({body:rb,mesh:a.mesh}); armorBits.push({body:rb,mesh:a.mesh,t:goreClock+5});
   for(let k=0;k<26;k++) emit(wp.x,wp.y,wp.z,rnd(-6,6),rnd(0,7),rnd(-6,6),rnd(0.025,0.05),rnd(0.25,0.7),2,pick([0xfff06a,0xffb02e,0xffffff]));
+}
+// a crushing blow (the slicer's press coming down): no plate stops it. Every plate is knocked off at once and for a moment nothing can save him
+let crushT=0;
+function armorCrush(){ const n=armor.length; while(armor.length) chinkOff(armor[armor.length-1]); armorT=0; crushT=0.8; if(n){ gsnd('metalH',0.9,1.1); gsnd('metal',0.8,1.4,0.04); shake=Math.max(shake,0.5); } armorHud(); return n; }
+function armorSave(p){ if(dead || pg() || crushT>0) return false; if(armorT>0) return true; if(!armor.length) return false;
+  const up=q=>{ const j=jointOf(q); return j?j.parent:null; }; let a=null; for(let q=p;q && !a;q=up(q)) a=armor.findLast(e=>e.part===q); if(!a) a=armor.findLast(e=>e.name.endsWith('2'))||armor[armor.length-1];   /* the plate on the part that was hit, outer layer first */
+  chinkOff(a); armorT=0.55;
   gsnd('metal',0.75,1.9); gsnd('metalH',0.4,1.5,0.03); tone(0.22,1900,1300,0.1,'triangle'); shake=Math.max(shake,0.22); armorHud(); return true; }
-function armorTick(){ armorT-=DT; for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i]; if(goreClock<b.t) continue; const k=links.findIndex(l=>l.body===b.body); if(k>=0) links.splice(k,1); removeBody(b.body,b.mesh); armorBits.splice(i,1); } }
+function armorTick(){ armorT-=DT; crushT-=DT; for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i]; if(goreClock<b.t) continue; const k=links.findIndex(l=>l.body===b.body); if(k>=0) links.splice(k,1); removeBody(b.body,b.mesh); armorBits.splice(i,1); } }
 // the mystery box: nobody knows what is in it until it is broken
 const qTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#7a4a00'; x.font='900 104px system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('?',64,70);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
