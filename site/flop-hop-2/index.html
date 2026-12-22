@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-0519'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-0536'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -457,19 +457,18 @@ triple();
 S(1.5,['BLADES!','FLOP TO DUCK']); flat(3); even(9); at(rotor,-4.5,0); flat(3); at(checkpoint,-1.5);
 S(1,['THE BIG ONE']); dip(14,3.6); bpad(20,3,7); even(1); chasm(9); even(6); at(checkpoint,-4.5); at(crateWall,-1.2); flat(8); finish();
 
-// Level 2: Belt Line. One idea: the conveyor. It helps, then it won't wait for you, then it runs the wrong way, then it does the moving
-// while you lie flat under the blades, then one long line with everything on it.
-begin(); flat(6); S(2,['CONVEYOR','HOP ON']); S(6.5,['SMASH BOXES','= ARMOR']); flat(5); boxesOn(1.5); belt(14,4); flat(8); at(checkpoint,-3);
-S(1,["IT WON'T WAIT",'TIME THE BLADE']); flat(4); belt(13,3.5); at(guillotine,-4.5,0); flat(6); at(checkpoint,-3);
-S(1,['WRONG WAY!','KEEP RUNNING']); flat(4); even(1); grate(2.4); belt(12,-3.5); flat(6); at(checkpoint,-3.5);
-gauntlet(); S(1,['BOXES','INCOMING']); flat(4); belt(10,-2); boxesOn(-6,4); flat(5);
-S(1,['FLOP AND','RIDE UNDER']); flat(4); { const o=belt(20,4); o.ride=true; } at(rotor,-13,0); at(scissors,-5,0.2); flat(5); at(checkpoint,-3);
-S(1,['ARROWS!','RIDE IT OUT']); flat(3); { const a=lx; const o=belt(14,3.5); o.ride=true; const b=lx; later.push(()=>arrowZone(a,b)); } flat(5); at(checkpoint,-3);
-S(1,['EXPRESS','BELT']); flat(4); belt(16,6); kicker(12,5); flat(8);
+// Level 2: Speedway. One idea: speed. The longer he runs the faster he goes, and here speed is what gets him across. Shown with a long jump over a hole
+// he can walk out of, then over a grater, then the ram wall (hit it fast and he bursts through, hit it slow and it is solid), then a run where the trick
+// is not to lose speed, then one flat-out sprint through a wall and over the shaft.
+begin(); flat(6); S(2,['KEEP RUNNING','GO FASTER']); S(6.5,['SMASH BOXES','= ARMOR']); flat(7); at(crateWall,-2);
+S(1,['LONG JUMP','NEEDS SPEED']); dip(26,3.5); even(1); to(0,-2.6); even(7); stairsUp(8); flat(5); at(checkpoint,-2);
+gauntlet();
+S(1,['SPEED JUMP','OVER GRATER']); dip(30,4.5); even(1); grate(7.5); even(1.5); flat(5); at(checkpoint,-3);
+S(1,['RAM WALL','HIT IT FAST']); dip(28,4.2); at(ramWall,-1.5); flat(7); at(checkpoint,-3);
+S(1,['KEEP YOUR','SPEED']); { const a=lx; dip(40,6); later.push(()=>{ spear(a+14,-1.6); spear(a+23,1.5); }); } at(scissors,-11,0.3); at(ramWall,-1.5); flat(7); at(checkpoint,-3);
 chaseRun(56,'reel'); flat(4);
 triple();
-S(1,['THE LINE',"DON'T STOP"]); flat(5); at(checkpoint,-2); { const a=lx; belt(44,5,5.5); later.push(()=>{ spikes(a+24,a+27,-W,0.2); spikes(a+31,a+34,-0.2,W); }); }
-at(hammer,-36,0); at(guillotine,-27,0.5); at(pizza,-15,1); at(cleaver,-5,0); even(4); at(checkpoint,-3); spikeRide(10); flat(6); at(crateWall,-2.5); finish();
+S(1,['FULL SPEED','THEN JUMP']); at(checkpoint,0.8); dip(38,6.5); at(ramWall,-17); even(1.2); chasm(9); even(6); at(checkpoint,-4.5); at(crateWall,-1.2); flat(8); finish();
 
 // Level 3: Windy Gap. One idea: wind, and flop is how you catch it. Jump, hold flop, float. Shown over a hole with stairs out, then over graters,
 // then up a cliff, then turned round: a crosswind, where spreading out is the last thing you want. Then the long float over the shaft.
@@ -576,6 +575,9 @@ function kin(x,y,z,mesh,colliders){
 // crates: a wall to smash through, or a pile around a barrel
 // a heap of boxes right across the track, three high in the middle: something to plough through
 function boxHeap(x){ for(let r=0;r<3;r++) for(let k=r;k<6-r;k++) crateSpots.push([x+(r%2)*0.2, gy(x)+0.45+r*0.86, -2.15+k*0.86+(r*0.43)-r*0.43+ (r?0:0), 0.42]); }
+// a ram wall: heavy bricks right across the track, three high. Hit one at a run and it bursts (and counts as a box); walk into it and it does not move
+const ramSpots=[];
+function ramWall(x){ tallX.push(x); for(let r=0;r<3;r++) for(let k=0;k<6;k++) ramSpots.push([x,gy(x)+0.46+r*0.92,-2.3+k*0.92]); }
 function crateWall(x){ for(let r=0;r<2;r++) for(let k=0;k<6;k++) crateSpots.push([x, gy(x)+0.5+r*1.0, -2.5+k*1.0, 0.48]); }
 function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.push([x+dx*0.95, gy(x)+0.45, z*0.95, 0.43]); barrel(x,0); }
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
@@ -1750,7 +1752,7 @@ function resetProps(){
   for(const d of debris) removeBody(d.body,d.mesh); debris.length=0;
   for(const e of eyeballs) removeBody(e.body,e.mesh); eyeballs.length=0;
   clearBoulders(); clearArrows(); chaseReset(); if(keepArmor){ keepArmor=false; armorT=0; armorHud(); } else clearArmor(); inPit=false; pitR=null; pitEmpty=0; grindT=9; grFocusOn=false;
-  crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel); mysterySpots.forEach(makeMystery);
+  crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel); mysterySpots.forEach(makeMystery); ramSpots.forEach(makeBrick);
 }
 function shatter(c){
   if(!c.alive) return; c.alive=false; if(c.mystery) mysteryPop(V(c.body.translation()));
@@ -2319,7 +2321,7 @@ function crumple(mesh,n,style='flat',thin=0.26){ if(!geo0.has(mesh)) geo0.set(me
 function crumplePart(p,dirWorld,style,thin){ if(p.mincedStep!=null) return; const n=dirWorld.clone().applyQuaternion(Q(p.body.rotation()).invert()); p.geoC=crumple(p.mesh,n,style,thin); p.crStep=stepN; p.mesh.material.color.lerp(new THREE.Color(0x8e0616),0.35); }
 // ===== Flop Hop 2: how the new things behave =====
 let padT=0, windSnd=0, padAir=false;
-const RUNMAX=2.2; // in this game a run tops out about 2.4 m/s above a walk, so every jump and bounce goes the distance it was built for
+const RUNMAX=30; // a run keeps building for as long as he keeps running, everywhere (a bounce pad still throws him its own set distance)
 function padBuild(o){ const xm=(o.a+o.b)/2, w=o.b-o.a, g=new THREE.Group(); o.y=gy(xm); g.position.set(xm,o.y,0);
   const add=(geo,m,x,y,z)=>{ const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.receiveShadow=true; g.add(k); return k; };
   add(new THREE.BoxGeometry(w,0.1,2*W-0.1),padBaseM,0,0.05,0); o.top=add(new THREE.BoxGeometry(w-0.36,0.16,2*W-0.5),padTopM,0,0.18,0);
@@ -2486,6 +2488,12 @@ function armorTick(){ armorT-=DT; crushT-=DT; sparkBudget=20; { const pu=0.5+0.5
 const qTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#7a4a00'; x.font='900 104px system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('?',64,70);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
 const qMat=sparkMat(0xffd166,qTex);
+const brickMat=sparkMat(0xff7a3d);
+function makeBrick([x,y,z]){ const h=0.46, rb=dynBox(x,y,z,h,h,h,M.crate,7), col=rb.collider(0); col.setFriction(1.2);
+  const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=brickMat;
+  col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.05/DT);
+  const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,hard:true}; props.push(pr); propByCol.set(col.handle,pr); }
+const RAMV=8.5;   // how fast he has to be going to break a brick
 function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2), col=rb.collider(0);
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=qMat;
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
@@ -2555,7 +2563,8 @@ function hitPart(p,dv,soft=false){ // soft: a knock against something that isn't
 function hitProp(pr,F,other){
   if(!pr.alive) return;
   const dv=F*DT/pr.body.mass();
-  if(pr.type==='crate'){ const pb=partByCol.get(other); if(dv>5 || (pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[1],pb.pv[2])>1.6)) shatter(pr); }
+  if(pr.type==='crate' && pr.hard){ const pb=partByCol.get(other); if(pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[2])>RAMV && !dead){ const at=V(pr.body.translation()); shatter(pr); sparks(at,14,0.8); } }
+  else if(pr.type==='crate'){ const pb=partByCol.get(other); if(dv>5 || (pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[1],pb.pv[2])>1.6)) shatter(pr); }
   else if((partByCol.has(other) && dv>0.6) || dv>4){ pr.alive=false; const pos=V(pr.body.translation()); removeBody(pr.body,pr.mesh); explode(pos); }
 }
 
@@ -2757,7 +2766,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
