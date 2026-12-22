@@ -2024,7 +2024,8 @@ function ravineTick(){ const t=T.body.translation(); bitTick();
     // where to look: the middle of whatever is still falling
     if(pitR===R){ let n=0; const c=new THREE.Vector3(); for(const o of things) if(!o.gone && o.q.y>R.floor+0.6){ c.add(o.q); n++; }
       if(n){ c.divideScalar(n); c.y=Math.min(c.y,t.y+1.5); } else c.set(xm,R.floor+1.5,0);
-      pitFocus.lerp(c,inPit?Math.min(1,DT*3.5):1); inPit=true; pitEmpty=(n||bitFall.length)?0:pitEmpty+DT; } }
+      if(T.mincedStep==null){ const tq=T.body.translation(); c.set(tq.x,tq.y,tq.z); }   /* the camera stays on his torso all the way down; only once that is gone does it go to whatever is left */
+      pitFocus.lerp(c,inPit?Math.min(1,DT*5):1); inPit=true; pitEmpty=(n||bitFall.length)?0:pitEmpty+DT; } }
 }
 function spikeCheck(){
   if(grace>0) return;
