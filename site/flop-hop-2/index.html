@@ -230,7 +230,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-0247'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-0420'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1738,7 +1738,7 @@ function resetProps(){
   props.length=0;
   for(const d of debris) removeBody(d.body,d.mesh); debris.length=0;
   for(const e of eyeballs) removeBody(e.body,e.mesh); eyeballs.length=0;
-  clearBoulders(); clearArrows(); chaseReset(); clearArmor(); inPit=false; pitR=null; pitEmpty=0; grindT=9; grFocusOn=false;
+  clearBoulders(); clearArrows(); chaseReset(); if(keepArmor){ keepArmor=false; armorT=0; armorHud(); } else clearArmor(); inPit=false; pitR=null; pitEmpty=0; grindT=9; grFocusOn=false;
   crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel); mysterySpots.forEach(makeMystery);
 }
 function shatter(c){
@@ -1898,10 +1898,10 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
   const xWires=(y,off)=>{ const xs=[]; for(let x=R.a+off;x<R.b-0.3;x+=1.1){ xs.push(x); bar(new THREE.CylinderGeometry(0.014,0.014,2*W,5),wireM,x,y,0,Math.PI/2); } rails(y); if(xs.length) layer('x',y,xs); };
   const zWires=(y,zs)=>{ for(const z of zs) bar(new THREE.CylinderGeometry(0.014,0.014,len,5),wireM,xm,y,z,0,Math.PI/2); rails(y); layer('z',y,zs); };
   // 1. razor wires
-  [3.4,5.8].forEach((d,i)=>xWires(R.y-d,i%2?1.1:0.55));
+  [8.4,10.6].forEach((d,i)=>xWires(R.y-d,i%2?1.1:0.55));   // (the gears are now the first thing he meets; the wires and saws come after)
   // 2. saw gauntlet: axles across the shaft, each carrying a row of upright blades
   const sawG=BLADE[1]||(BLADE[1]=bladeGeo(1));
-  [[8.6,[-2.2,-1.1,0,1.1,2.2],0.8],[10.6,[-1.65,-0.55,0.55,1.65],1.6]].forEach(([d,zs,off],ti)=>{ const y=R.y-d, xs=[];
+  [[13.6,[-2.2,-1.1,0,1.1,2.2],0.8],[15.6,[-1.65,-0.55,0.55,1.65],1.6]].forEach(([d,zs,off],ti)=>{ const y=R.y-d, xs=[];
     for(let x=R.a+off;x<R.b-0.5;x+=1.6){ xs.push(x); const ax=new THREE.Group(); ax.position.set(x,y,0); grp.add(ax); pitSpin.push([ax,(xs.length+ti)%2?2.6:-2.6]);
       const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2*W,8),steelM); rod.rotation.x=Math.PI/2; ax.add(rod);
       const im=new THREE.InstancedMesh(sawG,M.metal,zs.length); zs.forEach((z,k)=>{ LM.compose(new THREE.Vector3(0,0,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2),new THREE.Vector3(1,1,1)); im.setMatrixAt(k,LM); }); ax.add(im); }
@@ -1910,7 +1910,7 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
       test(t,rad){ if(t.x<R.a||t.x>R.b||Math.abs(t.y-y)>0.72) return false; const xc=near(xs,t.x); if(Math.hypot(t.x-xc,t.y-y)>0.7+rad*0.3) return false; const zc=near(zs,t.z); if(Math.abs(zc-t.z)>rad+0.03) return false; o.z=zc; return true; } }; blades.push(o); });
   // 3. the gears: two very large toothed wheels that fill the shaft and turn into each other. Whatever lands on them is carried to the middle,
   //    drawn down between the teeth and comes out flat
-  { const rp=Math.min(2.5,len/4-0.25), N=rp>2?10:8, th=0.38, ro=rp+th-0.04, ri=rp-th, cy=R.y-14.5, depth=2*W-0.5, pch=Math.PI*2/N, sh=new THREE.Shape();
+  { const rp=Math.min(2.5,len/4-0.25), N=rp>2?10:8, th=0.38, ro=rp+th-0.04, ri=rp-th, cy=R.y-(rp+th+1.1), depth=2*W-0.5, pch=Math.PI*2/N, sh=new THREE.Shape();
     for(let k=0;k<N;k++) for(const [r,a] of [[ri,-0.5],[ri,-0.27],[ro,-0.15],[ro,0.15],[ri,0.27]]){ const an=(k+a)*pch, x=Math.cos(an)*r, y=Math.sin(an)*r; if(k===0&&a===-0.5) sh.moveTo(x,y); else sh.lineTo(x,y); }
     sh.closePath(); for(let k=0;k<N/2;k++){ const an=(k*2+0.5)*pch, h=new THREE.Path(); h.absarc(Math.cos(an)*rp*0.52,Math.sin(an)*rp*0.52,rp*0.17,0,Math.PI*2,true); sh.holes.push(h); }
     const geo=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelSize:0.05,bevelThickness:0.05,bevelSegments:2,curveSegments:14}); geo.translate(0,0,-depth/2);
@@ -1921,10 +1921,10 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
       for(let k=0;k<6;k++){ const an=k/6*Math.PI*2; for(const z of [-1,1]){ const b=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.08,6),boltM); b.rotation.x=Math.PI/2; b.position.set(Math.cos(an)*rp*0.19,Math.sin(an)*rp*0.19,z*(depth/2+0.1)); g.add(b); } }
       const body=kin(xm+sg*rp,cy,0,g,[RAPIER.ColliderDesc.cylinder(depth/2,ri).setRotation(gq).setFriction(1.5)]); sharp.push(g); R.gears.push({body,dir:sg,a:0,ph:sg>0?Math.PI/N:0}); }
     // nothing slips down past the outside of a wheel: an unseen slope from each end wall on to the wheel's drum (the teeth sweep through it)
-    for(const sg of [-1,1]){ const x1=xm+sg*(len/2+0.1), y1=cy+rp+1.6, x2=xm+sg*(rp+ri*0.45), y2=cy+ri*0.86, L=Math.hypot(x2-x1,y2-y1), an=Math.atan2(y2-y1,x2-x1);
+    for(const sg of [-1,1]){ const x1=xm+sg*(len/2+0.1), y1=Math.min(cy+rp+1.6,R.y-0.5), x2=xm+sg*(rp+ri*0.45), y2=cy+ri*0.86, L=Math.hypot(x2-x1,y2-y1), an=Math.atan2(y2-y1,x2-x1);
       world.createCollider(RAPIER.ColliderDesc.cuboid(L/2,0.05,W).setTranslation((x1+x2)/2,(y1+y2)/2,0).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),an)).setFriction(0.05).setCollisionGroups(G_WORLD),groundBody); }
     // where the wheels stop short of the end walls, a sloping plate sends everything back on to them
-    const gap=len/2-(2*rp+th); if(gap>0.3) for(const sg of [-1,1]){ const x1=xm+sg*len/2, y1=cy+rp+1.3, x2=xm+sg*(rp+rp*0.5), y2=cy+rp*0.87+th+0.1, L=Math.hypot(x2-x1,y2-y1)+0.3, an=Math.atan2(y2-y1,x2-x1);
+    const gap=len/2-(2*rp+th); if(gap>0.3) for(const sg of [-1,1]){ const x1=xm+sg*len/2, y1=Math.min(cy+rp+1.3,R.y-0.6), x2=xm+sg*(rp+rp*0.5), y2=cy+rp*0.87+th+0.1, L=Math.hypot(x2-x1,y2-y1)+0.3, an=Math.atan2(y2-y1,x2-x1);
       bar(new THREE.BoxGeometry(L,0.12,2*W-0.1),M.side,(x1+x2)/2,(y1+y2)/2,0,0,an);
       world.createCollider(RAPIER.ColliderDesc.cuboid(L/2,0.06,W).setTranslation((x1+x2)/2,(y1+y2)/2,0).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),an)).setFriction(0.1).setCollisionGroups(G_WORLD),groundBody); } }
   // 4. pistons: two blocks a tier, real and solid, that draw back into the end walls of the shaft and slam together in the middle,
@@ -2358,7 +2358,13 @@ function fh2Tick(){ padT-=DT; const t=T.body.translation(), tv=T.body.linvel(), 
 // an arrow, a grater, a limb being torn off) and is knocked off in a shower of sparks instead, and he is safe for a moment after. Plates come from the
 // mystery box (a full suit) and from smashing boxes (one plate for every six).
 const armorM=new THREE.MeshStandardMaterial({color:0xffcf6a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.4,emissive:0x3a2600});
-const mailM=new THREE.MeshStandardMaterial({color:0x9db3da,metalness:1,roughness:0.34,envMap:metalEnv,envMapIntensity:1.1,emissive:0x0b1424});
+// the royal layer's own materials: sparkling polished gold, a glowing gem, plume red, and a soft halo
+const royalM=sparkMat(0xffc44d); royalM.metalness=1; royalM.roughness=0.14; royalM.envMapIntensity=1.6; royalM.emissive=new THREE.Color(0x4a2f00);
+const gemM=new THREE.MeshStandardMaterial({color:0x7ff6ff,emissive:0x35e6ff,emissiveIntensity:2.2,roughness:0.1,metalness:0.2,flatShading:true});
+const plumeM=new THREE.MeshStandardMaterial({color:0xe0244a,emissive:0x5a0014,roughness:0.6});
+let haloTex=null; const armorGlow=(par,size,y)=>{ if(!haloTex){ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), gr=x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,225,140,0.55)'); gr.addColorStop(0.5,'rgba(255,200,90,0.16)'); gr.addColorStop(1,'rgba(255,190,70,0)'); x.fillStyle=gr; x.fillRect(0,0,64,64); haloTex=new THREE.CanvasTexture(c); }
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true})); sp.scale.setScalar(size); sp.position.y=y; par.add(sp); };
+const mailM=new THREE.MeshStandardMaterial({color:0x8c97a8,metalness:1,roughness:0.5,envMap:metalEnv,envMapIntensity:0.8,emissive:0x0a0d12});
 const trimM=new THREE.MeshStandardMaterial({color:0xe8ecf5,metalness:1,roughness:0.15,envMap:metalEnv,envMapIntensity:1.4});
 // Twelve plates in two layers over six places: a steel under-layer (riveted, blue-grey) and a gold outer layer over it with trim, studs, a crest and spikes.
 // The gold goes first, so a hit shows: gold, then steel, then bunny.
@@ -2372,17 +2378,27 @@ const ARMOR=[
   ['guardR1','armR',()=>{ const m=armorPiece(mailM,new THREE.SphereGeometry(0.155,14,10),0,0.06,0); m.scale.set(1,0.85,1); return m; }],
   ['greaveL1','legL',()=>{ const m=armorPiece(mailM,new THREE.CapsuleGeometry(0.15,0.16,5,12),0,0,0); rivets(m,0.152,0,6); return m; }],
   ['greaveR1','legR',()=>{ const m=armorPiece(mailM,new THREE.CapsuleGeometry(0.15,0.16,5,12),0,0,0); rivets(m,0.152,0,6); return m; }],
-  // --- outer layer: gold ---
-  ['chest2','torso',()=>{ const g=new THREE.CapsuleGeometry(0.385,0.3,6,18); g.scale(1,0.92,1); const m=armorPiece(armorM,g,0,0.03,0);
-      for(const y of [0.2,-0.2]){ const b=armorPiece(trimM,new THREE.TorusGeometry(0.386,0.022,8,28),0,y,0,m); b.rotation.x=Math.PI/2; b.scale.setScalar(y>0?0.93:0.93); }
-      armorPiece(M.bar,new THREE.SphereGeometry(0.085,12,10),0,0.02,0.375,m); for(const sx of [-1,1]) armorPiece(trimM,new THREE.SphereGeometry(0.035,8,6),sx*0.17,0.1,0.34,m); rivets(m,0.39,0,14,trimM,0.02); return m; }],
-  ['helm2','head',()=>{ const m=armorPiece(armorM,new THREE.SphereGeometry(0.39,22,12,0,Math.PI*2,0,Math.PI*0.5),0,0.035,0); const rim=armorPiece(trimM,new THREE.TorusGeometry(0.39,0.032,8,26),0,0,0,m); rim.rotation.x=Math.PI/2;
-      armorPiece(M.bar,new THREE.BoxGeometry(0.055,0.17,0.56),0,0.39,0,m); for(const sx of [-1,1]){ const h=armorPiece(trimM,new THREE.ConeGeometry(0.05,0.2,10),sx*0.37,0.14,0,m); h.rotation.z=-sx*1.1; } rivets(m,0.385,0.06,10,trimM,0.02); return m; }],
-  ['guardL2','armL',()=>{ const m=armorPiece(armorM,new THREE.SphereGeometry(0.19,16,10),0,0.065,0); m.scale.set(1,0.85,1); const sp=armorPiece(trimM,new THREE.ConeGeometry(0.05,0.17,10),-0.17,0.06,0,m); sp.rotation.z=1.2; const b=armorPiece(trimM,new THREE.TorusGeometry(0.19,0.018,6,20),0,0,0,m); b.rotation.x=Math.PI/2; return m; }],
-  ['guardR2','armR',()=>{ const m=armorPiece(armorM,new THREE.SphereGeometry(0.19,16,10),0,0.065,0); m.scale.set(1,0.85,1); const sp=armorPiece(trimM,new THREE.ConeGeometry(0.05,0.17,10),0.17,0.06,0,m); sp.rotation.z=-1.2; const b=armorPiece(trimM,new THREE.TorusGeometry(0.19,0.018,6,20),0,0,0,m); b.rotation.x=Math.PI/2; return m; }],
-  ['greaveL2','legL',()=>{ const m=armorPiece(armorM,new THREE.CapsuleGeometry(0.18,0.16,5,14),0,0,0); armorPiece(M.bar,new THREE.SphereGeometry(0.06,10,8),0,-0.06,0.17,m); const b=armorPiece(trimM,new THREE.TorusGeometry(0.181,0.018,6,20),0,0.08,0,m); b.rotation.x=Math.PI/2; return m; }],
-  ['greaveR2','legR',()=>{ const m=armorPiece(armorM,new THREE.CapsuleGeometry(0.18,0.16,5,14),0,0,0); armorPiece(M.bar,new THREE.SphereGeometry(0.06,10,8),0,-0.06,0.17,m); const b=armorPiece(trimM,new THREE.TorusGeometry(0.181,0.018,6,20),0,0.08,0,m); b.rotation.x=Math.PI/2; return m; }]];
-let armor=[], armorT=0, bolts=0; const armorBits=[], BOLTS=6;
+  // --- outer layer: royal plate. Polished gold that sparkles and catches a bright rim, set with glowing gems, with wings and a plume on the helm,
+  //     three overlapping lames on each shoulder and a collar and emblem on the chest. It should look like the suit worth having. ---
+  ['chest2','torso',()=>{ const g=new THREE.CapsuleGeometry(0.39,0.3,6,20); g.scale(1,0.92,1); const m=armorPiece(royalM,g,0,0.03,0);
+      for(const y of [0.21,-0.21]){ const b=armorPiece(trimM,new THREE.TorusGeometry(0.365,0.026,8,30),0,y,0,m); b.rotation.x=Math.PI/2; }
+      const col=armorPiece(royalM,new THREE.TorusGeometry(0.25,0.06,10,26),0,0.36,0,m); col.rotation.x=Math.PI/2;                       // collar
+      const em=armorPiece(trimM,new THREE.CylinderGeometry(0.15,0.15,0.03,6),0,0.03,0.385,m); em.rotation.x=Math.PI/2;                    // hexagonal emblem
+      const gem=armorPiece(gemM,new THREE.OctahedronGeometry(0.085,0),0,0.03,0.42,m); gem.scale.set(1,1.25,0.6);
+      for(const sx of [-1,1]) for(const yy of [0.14,-0.08]){ const ch=armorPiece(trimM,new THREE.BoxGeometry(0.16,0.028,0.03),sx*0.2,yy,0.33,m); ch.rotation.z=sx*0.5; ch.rotation.y=sx*0.45; }
+      rivets(m,0.392,0,16,trimM,0.02); armorGlow(m,1.5,0.03); return m; }],
+  ['helm2','head',()=>{ const m=armorPiece(royalM,new THREE.SphereGeometry(0.395,24,14,0,Math.PI*2,0,Math.PI*0.5),0,0.035,0); const rim=armorPiece(trimM,new THREE.TorusGeometry(0.395,0.036,8,28),0,0,0,m); rim.rotation.x=Math.PI/2;
+      for(let k=0;k<5;k++){ const a=-0.9+k*0.45, f=armorPiece(plumeM,new THREE.SphereGeometry(0.11,10,8),0,0.36+0.1*Math.cos(a),0.3*Math.sin(a),m); f.scale.set(0.35,1.5-0.2*Math.abs(k-2),0.9); f.rotation.x=a*0.7; }   // plume: a fan of red feathers
+      for(const sx of [-1,1]){ const w=new THREE.Group(); w.position.set(sx*0.38,0.14,-0.04); w.rotation.z=-sx*0.5; m.add(w);                                         // wings
+        for(let k=0;k<3;k++){ const f=armorPiece(trimM,new THREE.ConeGeometry(0.055,0.3-k*0.05,4),sx*0.02*k,0.1-k*0.02,-0.09*k,w); f.scale.z=0.35; f.rotation.x=-0.35*k; } }
+      const gem=armorPiece(gemM,new THREE.OctahedronGeometry(0.06,0),0,0.2,0.345,m); gem.scale.set(1,1.2,0.6); rivets(m,0.39,0.06,12,trimM,0.02); armorGlow(m,1.25,0.15); return m; }],
+  ...[['guardL2','armL',-1],['guardR2','armR',1]].map(([nm,pt,sx])=>[nm,pt,()=>{ const m=armorPiece(royalM,new THREE.SphereGeometry(0.195,18,12),0,0.07,0); m.scale.set(1,0.85,1);
+      for(let k=0;k<3;k++){ const l=armorPiece(k%2?trimM:royalM,new THREE.SphereGeometry(0.2-k*0.022,16,8,0,Math.PI*2,0,Math.PI*0.42),sx*0.03*k,-0.03-0.055*k,0,m); l.rotation.z=sx*0.25*(k+1); }                        // overlapping lames
+      const sp=armorPiece(trimM,new THREE.ConeGeometry(0.05,0.2,10),sx*0.19,0.08,0,m); sp.rotation.z=-sx*1.15; armorPiece(gemM,new THREE.OctahedronGeometry(0.04,0),0,0.2,0,m); return m; }]),
+  ...[['greaveL2','legL'],['greaveR2','legR']].map(([nm,pt])=>[nm,pt,()=>{ const m=armorPiece(royalM,new THREE.CapsuleGeometry(0.185,0.16,5,16),0,0,0);
+      const cop=armorPiece(trimM,new THREE.SphereGeometry(0.09,12,8,0,Math.PI*2,0,Math.PI*0.5),0,-0.07,0.15,m); cop.rotation.x=Math.PI/2; armorPiece(gemM,new THREE.OctahedronGeometry(0.035,0),0,-0.07,0.235,m);                 // knee cop and gem
+      for(const y of [0.09,-0.02]){ const b=armorPiece(trimM,new THREE.TorusGeometry(0.186,0.016,6,22),0,y,0,m); b.rotation.x=Math.PI/2; } return m; }])];
+let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=6;
 function armorHud(){ const el=$('armorH'); if(!el) return; el.textContent=(armor.length?'Armor '+armor.length+'/'+ARMOR.length:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=armor.length?'#ffd98a':'#ff8fa3'; }
 function giveArmor(n){ if(pg()) return 0; let got=0;
   for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
@@ -2671,7 +2687,7 @@ function showWin(){
   $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')}<br>${pg()?'':`${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br>`}<button id="again">${last?'Back to level 1':'Next level'}</button><div id="lbBox">Loading fastest times…</div>`;
   lbAfterWin(level,Math.round((simT-t0)*1000));
   $('msg').style.display='grid';
-  $('again').onclick=()=>{ $('msg').style.display='none'; setLevel((level+1)%levels.length); };
+  $('again').onclick=()=>{ $('msg').style.display='none'; keepArmor=true; setLevel((level+1)%levels.length); };   // what he is wearing at the finish, he starts the next level in
 }
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
