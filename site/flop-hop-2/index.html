@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-2216'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-2220'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2556,7 +2556,7 @@ const slotOf=e=>e.name.replace(/\d+$/,''), tierOf=e=>+e.name.match(/\d+$/)[0];
 const tierScale=t=>Math.pow(1.26,t-1);
 ARMOR.sort((a,b)=>+a[0].match(/\d+$/)[0]-+b[0].match(/\d+$/)[0]);   // handed out layer by layer, inside out
 for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>6?1+0.16*(t-3):1); if(t>1) e[2]=()=>{ const m=make(); m.scale.multiplyScalar(f); return m; }; }
-let armorBig=1;
+let armorBig=1, armorAim=1;
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=3;
@@ -2839,7 +2839,11 @@ function frame(now){
   const want = inPit ? new THREE.Vector3(tp.x+0.3,tp.y+1.0,portrait?15:13.5) : new THREE.Vector3(tp.x+lead+(portrait?0.5:2)-camSide*(portrait?4.5:6.5)-camChase*(portrait?2.5:5), cy+(portrait?3.6:3.2)-camSide*0.7+camChase*1.2, tp.z*0.4+far+(portrait?11:10)-camSide*2.5+camChase*(portrait?7:5.5));
   // at the foot of a wall or ledge the camera stays on his side of it: led ahead as usual it would be looking from behind the wall, with him hidden
   if(!inPit) for(const w of WALLS) if(tp.x<w.x+0.2 && tp.x>w.x-9 && tp.y<w.top-0.4){ if(want.x>w.x-0.6){ want.x=w.x-0.6; want.y+=0.8; } break; }
-  { const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0); armorBig+=((top?tierScale(top):1)-armorBig)*(1-Math.exp(-dt*2)); if(!inPit){ want.z+=(armorBig-1)*2.0; want.y+=(armorBig-1)*0.5; } }   // the bigger the suit, the further back the camera sits
+  // framing follows his size. Distance goes up with the suit, but less than in step with it (size to the power 0.62), so a bigger suit still looks bigger
+  // and the track ahead stays readable; bare, the camera sits a little closer than it used to. The change is eased in and out through two stages,
+  // so when a magnet takes the lot the camera glides in over about two seconds and never snaps.
+  { const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0), S=top?tierScale(top):1, k=1-Math.exp(-dt*1.7); armorAim+=(S-armorAim)*k; armorBig+=(armorAim-armorBig)*k;
+    if(!inPit){ const base=portrait?11:10; want.z+=(base-1.3)*Math.pow(armorBig,0.62)-base; want.y+=(Math.pow(armorBig,0.6)-1)*2.2-0.25; } }
   camPos.lerp(want,1-Math.exp(-dt*(4+Math.min(5,Math.abs(camV)*0.25)))); cam.position.copy(camPos);
   if(shake>0){ cam.position.x+=(Math.random()-.5)*shake; cam.position.y+=(Math.random()-.5)*shake; shake=Math.max(0,shake-dt*2.2); }
   look.lerp(new THREE.Vector3(tp.x+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
@@ -2898,7 +2902,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
