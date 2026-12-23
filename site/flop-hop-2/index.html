@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261223-1434'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261223-1742'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -437,9 +437,9 @@ const feast=()=>{ S(2,['ARMOR UP','SMASH IT ALL']); flat(17); at(boxHeap,-13); a
 // the gauntlet: build a stack, then pay for it. A long grater that only armor crosses (the faster you go, the less it costs), with arrows and saws on it,
 // and at the far end a magnet that takes whatever is left. What comes after is played bare.
 const gauntlet=()=>{ at(checkpoint,0.8); feast(); S(1,['ARMOR ONLY',"DON'T STOP"]); flat(5); even(1); const a=lx; grate(34); const b=lx; later.push(()=>{ arrowZone(a,b); for(const z of spikeZones) if(Math.abs(z.x0-a)<0.1) z.walk=true; });
-  at(pizza,-25,0.4); at(pizza,-11,2.0); even(1.5); S(1,['MAGNET','GO WHEN OFF']); flat(7); at(magnet,-2.5); at(checkpoint,-0.8); };
+  at(pizza,-25,0.4); at(pizza,-11,2.0); even(1.5); S(1,['MAGNET','FLOP UNDER IT']); flat(7); at(magnet,-2.5); at(checkpoint,-0.8); };
 // three blades close together, no armor to lean on: each one has to be read and timed
-const triple=()=>{ S(1,['MAGNET','GO WHEN OFF']); flat(5); at(magnet,-2); even(20); at(slicer,-15.5,0.1); at(pizza,-10,0.9); at(scissors,-4.5,0.45); flat(3); at(checkpoint,-1.5); };
+const triple=()=>{ S(1,['MAGNET','FLOP UNDER IT']); flat(5); at(magnet,-2); even(20); at(slicer,-15.5,0.1); at(pizza,-10,0.9); at(scissors,-4.5,0.45); flat(3); at(checkpoint,-1.5); };
 // a chase run: a long way downhill with something coming after him, spears on stands to get round at full speed, and three spikes and a wall at the bottom
 const chaseRun=(len,kind)=>{ at(checkpoint,0.8); at(magnet,5.5);   /* chases are run bare */ S(3.2,['RUN!',kind==='reel'?'SAW REEL!':'BOULDER!']); S(11,['SPEARS!','WEAVE']); const a=lx; dip(len,len*0.2); const b=lx; chaseZones.push({a,b,on:false,done:false,kind});
   const lanes=[-1.7,1.5,-0.1,1.7,-1.5,0.3]; let k=0; for(let d=18;d<len-13;d+=10.5){ const x=a+d, z=lanes[k++%6]; later.push(()=>{ spear(x,z);
@@ -774,15 +774,15 @@ function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).
   for(const z of ZS) blades.push({id:'s'+blades.length,x,z,axis:'z',update:upd,
     test(t,rad){ return st.falling && Math.abs(t.z-z)<rad+0.03 && Math.abs(t.x-x)<HL+rad*0.5 && y0+st.y<=t.y+rad*0.4 && y0+st.prev>t.y-rad; } }); }
 // the pizza cutter: one big saw disc that runs from side to side across the track in a slot. Be on the other side when you cross its line
-function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=1.15, cy=y0+0.42, g=new THREE.Group();
+function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=2.3, cy=y0+0.84, g=new THREE.Group();
   const slot=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.03,2*W),M.black); slot.position.set(x,y0+0.02,0); scene.add(slot);
   for(const sz of [-1,1]){ const st=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.3),M.side); st.position.set(x,y0+0.25,sz*(W+0.15)); scene.add(st); }
-  const dg=toothDisc(R,34,0.05); dg.rotateY(Math.PI/2); const disc=new THREE.Mesh(dg,plateM); disc.castShadow=true; g.add(disc); sharp.push(disc);
+  const dg=toothDisc(R,56,0.07); dg.rotateY(Math.PI/2); const disc=new THREE.Mesh(dg,plateM); disc.castShadow=true; g.add(disc); sharp.push(disc);
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.2,16),M.bar); hub.rotation.z=Math.PI/2; g.add(hub); sharp.push(hub);
   const fm=new THREE.Mesh(new THREE.SphereGeometry(R,18,12),padM); fm.scale.x=0.16; g.add(fm); soft.push(fm);
   g.position.set(x,cy,0); scene.add(g);
   const o={id:'p'+blades.length,x,axis:'x',cz:0,
-    update(){ o.cz=Math.sin(simT*1.25+ph)*(W-0.95); g.position.z=o.cz; disc.rotation.x=-simT*9; },
+    update(){ o.cz=Math.sin(simT*1.25+ph)*(W-0.95); g.position.z=o.cz; disc.rotation.x=-simT*5.5; },
     test(t,rad){ return Math.abs(t.x-x)<rad+0.05 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
   blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
@@ -2440,12 +2440,12 @@ function magnet(x){ tallX.push(x); const y0=gy(x), H=4.3, g=new THREE.Group(); g
   magnets.push({x,y:y0+H-0.5,coil,beam,rings,bm,H,ph:(x*0.137)%1,live:true}); }
 function magnetTick(){ const t=T.body.translation();
   for(const m of magnets){ if(Math.abs(m.x-t.x)>40) continue;
-    // 1.8 s on, 1.8 s off. For the last third of a second before it comes back on, it shimmers faintly
-    const c=(simT/3.6+m.ph)%1, live=c<0.5, warn=!live && c>0.9, was=m.live; m.live=live;
+    // about 1.1 s on, 2.5 s off. Flopped flat (hold flop) he slides under it untouched whether it is on or not. For the last third of a second before it comes back on, it shimmers faintly
+    const c=(simT/3.6+m.ph)%1, live=c<0.3, warn=!live && c>0.88, was=m.live; m.live=live;
     m.beam.visible=live || warn; m.bm.opacity=live?0.075+0.02*Math.sin(simT*5):0.03*(0.5+0.5*Math.sin(simT*22));   // faint; before it comes back on it shimmers in m.coil.material.emissiveIntensity=live?1.6+0.9*Math.sin(simT*14):0.15;
     m.rings.forEach((r,k)=>{ const u=(simT*0.9+k/4)%1; r.position.y=0.1+u*(m.H-0.9); r.scale.setScalar(1.15-0.3*u); r.material.opacity=(live?0.22:0.06)*Math.sin(Math.PI*u); });
     if(live!==was && Math.abs(t.x-m.x)<16){ if(live){ tone(0.3,60,130,0.1,'sawtooth'); tone(0.12,900,1300,0.05,'square'); } else tone(0.2,130,50,0.07,'sawtooth'); }
-    const under=Math.abs(t.x-m.x)<0.9; if(!under || !live){ if(Math.abs(t.x-m.x)>2.5) m.on=false; continue; } if(m.on || dead || !armor.length) continue; m.on=true;   // once per pass
+    const under=Math.abs(t.x-m.x)<0.9; if(!under || !live || inp.flop){ if(Math.abs(t.x-m.x)>2.5) m.on=false; continue; } if(m.on || dead || !armor.length) continue; m.on=true;   // once per pass
     // it takes everything above the base layer. If the base layer is all he has, it takes that
     const top=armor.reduce((q,e)=>Math.max(q,tierOf(e)),0), take=top>1?armor.filter(e=>tierOf(e)>1):armor.slice(); let i=0;
     for(const a of take.reverse()){ const rb=chinkOff(a,i<14?1:2); i++; if(rb){ const q=rb.translation(); rb.setGravityScale(-1.2,true); rb.setLinvel({x:(m.x-q.x)*2.5,y:(m.y-q.y)*2.2+3,z:-q.z*2},true); } }
@@ -2590,8 +2590,10 @@ const slotOf=e=>e.name.replace(/\d+$/,''), tierOf=e=>+e.name.match(/\d+$/)[0];
 const tierScale=t=>Math.pow(1.26,t-1);
 ARMOR.sort((a,b)=>+a[0].match(/\d+$/)[0]-+b[0].match(/\d+$/)[0]);   // handed out layer by layer, inside out
 for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>8?1+0.16*(t-3):1); const rad=({chest:0.5,helm:0.42,guardL:0.27,guardR:0.27,greaveL:0.26,greaveR:0.26})[e[0].replace(/\d+$/,'')]*tierScale(t);
-  e[2]=()=>{ const m=make(); if(t>1) m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0; return m; }; }
-let armorBig=1, armorAim=1, suitLift=0;
+  e[2]=()=>{ const m=make(); if(t>1) m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0;
+    // it grows on: each new piece starts as a speck and swells to size with a bounce, one after another when several come at once
+    m.userData.s0=m.scale.clone(); m.userData.g=-growLag; growLag=Math.min(1.2,growLag+0.09); m.scale.setScalar(0.0001); return m; }; }
+let armorBig=1, armorAim=1, suitLift=0, growLag=0;
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=3;
@@ -2880,7 +2882,11 @@ function frame(now){
   // other and sink into the floor. Instead every piece is moved away from the body's middle in step with its size (legs go down and apart, the helmet up, the arms
   // out), and then the whole suit is raised by one amount, just enough for its lowest piece to stand on the track. Legs under body under helmet, at any size.
   { const q=new THREE.Quaternion(), d=new THREE.Vector3(), tb=T.body.translation(), vis=[]; let need=0;
-    for(const e of armor){ const m=e.mesh, u=m.userData; if(!u.p0) continue; if(!m.visible){ if(u.moved){ u.moved=false; m.position.copy(u.p0); } continue; }
+    growLag=Math.max(0,growLag-dt*1.5);
+    for(const e of armor){ const m=e.mesh, u=m.userData; if(!u.p0) continue;
+      if(u.g<1){ const was=u.g; u.g=Math.min(1,u.g+dt/0.42); const k=Math.max(0,u.g), c1=2.2, eb=1+(c1+1)*Math.pow(k-1,3)+c1*Math.pow(k-1,2); m.scale.copy(u.s0).multiplyScalar(Math.max(0.0001,eb));   // ease-out-back: overshoots about 15% and settles
+        if(was<=0 && u.g>0 && m.visible){ tone(0.09,520+tierOf(e)*90,900+tierOf(e)*120,0.05,'triangle'); } if(u.g>=1) m.scale.copy(u.s0); }
+      if(!m.visible){ if(u.moved){ u.moved=false; m.position.copy(u.p0); } continue; }
       const E=(tierScale(tierOf(e))-1)*0.7, b=e.part.body.translation(); let dx=b.x-tb.x, dy=b.y-tb.y, dz=b.z-tb.z; if(dx*dx+dy*dy+dz*dz>4) dx=dy=dz=0;   // a limb that has come off keeps its piece on it
       u.dx=E*dx; u.dy=E*dy; u.dz=E*dz; vis.push(e);
       if(!inPit && u.rad>0.45){ const g0=gy(b.x+u.dx); if(isFinite(g0)) need=Math.max(need,g0+u.rad*0.93-(b.y+u.dy)); } }
