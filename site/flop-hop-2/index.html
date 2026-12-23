@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-1939'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-1942'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2502,10 +2502,21 @@ for(let t=4;t<=MAXT;t++){ const k=t-3, M2=()=>tierMat(t);
    ...[['greaveL'+t,'legL'],['greaveR'+t,'legR']].map(([nm,pt])=>[nm,pt,()=>{ const m=armorPiece(M2().shell,new THREE.IcosahedronGeometry(0.24+0.04*k,0),0,0,0); m.scale.set(1,1.15,1);
       for(let i=0;i<1+k;i++){ const a=(i-(k)/2)*0.45; spike(m,M2().spike,0.2*Math.sin(a),0.02,0.3+0.03*k,0.3+0.06*k,0.045,Math.PI/2-0.5,-a); } return m; }])); }
 const slotOf=e=>e.name.replace(/\d+$/,''), tierOf=e=>+e.name.match(/\d+$/)[0];
+// every layer is larger than the one under it, on a curve that takes off toward the end: layer 2 is 1.08x, layer 5 1.6x, layer 8 2.9x, layer 10 five times layer 1
+const tierScale=t=>Math.exp(0.0125*(t-1)*(t-1)+0.066*(t-1));
+for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>3?1+0.16*(t-3):1); if(t>1) e[2]=()=>{ const m=make(); m.scale.multiplyScalar(f); return m; }; }
+let armorBig=1;
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=2;
-function armorHud(){ const el=$('armorH'); if(!el) return; const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0); el.textContent=(armor.length?'Armor '+armor.length+' · layer '+top:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=top>3?'#'+new THREE.Color().setHSL(TIERH[top],0.9,0.7).getHexString():top===3?'#8ff4ff':armor.length?'#ffd98a':'#ff8fa3'; }
+const armorBox=document.createElement('div'); armorBox.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 50px);transform:translateX(-50%);z-index:6;pointer-events:none;text-align:center;font-family:VT323,monospace;line-height:1;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);white-space:nowrap';
+armorBox.innerHTML='<div id="armorN" style="font-size:34px;letter-spacing:1px"></div><div id="armorPips" style="margin-top:3px"></div>'; document.body.appendChild(armorBox);
+let armorShown=-1;
+function armorHud(){ const el=$('armorH'); if(!el) return; const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0);
+  { const col=top>3?'#'+new THREE.Color().setHSL(TIERH[top],0.9,0.7).getHexString():top===3?'#8ff4ff':armor.length?'#ffd98a':'#ff8fa3', n=$('armorN');
+    n.textContent=armor.length?'ARMOR '+armor.length+'  ·  LAYER '+top+'/'+MAXT:'NO ARMOR'; n.style.color=col; n.style.fontSize=armor.length?'34px':'22px'; n.style.opacity=armor.length?1:0.75;
+    $('armorPips').innerHTML=armor.length?Array.from({length:MAXT},(_,i)=>{ const t=i+1, c=t>3?'#'+new THREE.Color().setHSL(TIERH[t],0.9,0.65).getHexString():t===3?'#8ff4ff':t===2?'#e8eef5':'#ffd98a', w=6+t*1.6; return '<span style="display:inline-block;vertical-align:bottom;width:'+w+'px;height:'+w+'px;margin:0 2px;border-radius:2px;border:1.5px solid '+c+';background:'+(t<=top?c:'transparent')+';opacity:'+(t<=top?1:0.35)+'"></span>'; }).join(''):'';
+    if(armorShown>=0 && armor.length!==armorShown && n.animate) n.animate([{transform:'scale('+(armor.length>armorShown?1.6:0.8)+')',filter:'brightness(2.2)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:380,easing:'ease-out'}); armorShown=armor.length; } el.textContent=(armor.length?'Armor '+armor.length+' · layer '+top:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=top>3?'#'+new THREE.Color().setHSL(TIERH[top],0.9,0.7).getHexString():top===3?'#8ff4ff':armor.length?'#ffd98a':'#ff8fa3'; }
 function giveArmor(n){ let got=0;
   for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
     const mesh=make(); mesh.castShadow=true; if(pg()) mesh.traverse(o=>{ if(o.geometry && o.geometry.type==='ConeGeometry') o.visible=false; });   /* family mode: the same suit with nothing pointed on it */ part.mesh.add(mesh); const e={name,part,mesh,on:stepN,off:null,ghost:null}; armor.push(e); armorLog.push(e); got++; }
@@ -2771,6 +2782,7 @@ function frame(now){
   const want = inPit ? new THREE.Vector3(tp.x+0.3,tp.y+1.0,portrait?15:13.5) : new THREE.Vector3(tp.x+lead+(portrait?0.5:2)-camSide*(portrait?4.5:6.5)-camChase*(portrait?2.5:5), cy+(portrait?3.6:3.2)-camSide*0.7+camChase*1.2, tp.z*0.4+far+(portrait?11:10)-camSide*2.5+camChase*(portrait?7:5.5));
   // at the foot of a wall or ledge the camera stays on his side of it: led ahead as usual it would be looking from behind the wall, with him hidden
   if(!inPit) for(const w of WALLS) if(tp.x<w.x+0.2 && tp.x>w.x-9 && tp.y<w.top-0.4){ if(want.x>w.x-0.6){ want.x=w.x-0.6; want.y+=0.8; } break; }
+  { const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0); armorBig+=((top?tierScale(top):1)-armorBig)*(1-Math.exp(-dt*2)); if(!inPit){ want.z+=(armorBig-1)*2.4; want.y+=(armorBig-1)*0.55; } }   // the bigger the suit, the further back the camera sits
   camPos.lerp(want,1-Math.exp(-dt*(4+Math.min(5,Math.abs(camV)*0.25)))); cam.position.copy(camPos);
   if(shake>0){ cam.position.x+=(Math.random()-.5)*shake; cam.position.y+=(Math.random()-.5)*shake; shake=Math.max(0,shake-dt*2.2); }
   look.lerp(new THREE.Vector3(tp.x+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
