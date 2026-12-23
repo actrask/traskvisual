@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-2014'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-2216'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2628,13 +2628,19 @@ function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Ma
   else { // a shower of small boxes (each one counts toward a plate)
     for(let i=0;i<9;i++){ makeCrate([pos.x+rnd(-0.6,0.6),pos.y+0.4+i*0.12,pos.z+rnd(-0.6,0.6),0.26]); props[props.length-1].body.setLinvel({x:rnd(-2,5),y:rnd(5,10),z:rnd(-3,3)},true); }
     [0,0.09,0.18,0.27].forEach((d,i)=>setTimeout(()=>tone(0.14,520*Math.pow(1.26,i),520*Math.pow(1.26,i),0.14,'triangle'),d*1000)); } }
+// a brick wall never traps him: if he is stopped against it and still pushing, he punches out the nearest brick about twice a second and digs through.
+// Hitting it at a run is still the way to burst the whole wall at once.
+let digT=0;
+function ramDig(){ if(dead || Math.abs(inp.x)<0.3){ digT=0; return; } const t=T.body.translation(), v=T.body.linvel(); if(Math.abs(v.x)>2.5){ digT=0; return; }
+  let best=null, bd=1.9; for(const pr of props){ if(!pr.alive || !pr.hard) continue; const q=pr.body.translation(), dx=q.x-t.x; if(dx*inp.x<0 || Math.abs(dx)>1.7 || Math.abs(q.y-t.y)>2.2) continue; const d=Math.hypot(dx,(q.y-t.y)*0.6,(q.z-t.z)*0.8); if(d<bd){ bd=d; best=pr; } }
+  if(!best){ digT=0; return; } if((digT+=DT)<0.45) return; digT=0; const at=V(best.body.translation()); shatter(best); sparks(at,14,0.8); shake=Math.max(shake,0.12); }
 function physStep(){
   for(const p of B.list){ const v=p.body.linvel(); p.pv=[v.x,v.y,v.z]; }
   for(const l of links) if(l.c) l.p.set(l.c);
   world.step(eq);
   for(const l of links){ const t=l.body.translation(), q=l.body.rotation(), fresh=!l.c; if(fresh){ l.c=new Float32Array(7); l.p=new Float32Array(7); }
     const c=l.c; c[0]=t.x;c[1]=t.y;c[2]=t.z;c[3]=q.x;c[4]=q.y;c[5]=q.z;c[6]=q.w; if(fresh) l.p.set(c); }
-  handleEvents(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); magnetTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
+  handleEvents(); ramDig(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); magnetTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
   if(pending && grindT<0.8) pending=null;   /* being grated is shown live, all the way through, not cut to a replay */
   if(pending && stepN>=pending.step+84) startReplay(); // 0.75 s before the moment and 1.4 s after it
 }
