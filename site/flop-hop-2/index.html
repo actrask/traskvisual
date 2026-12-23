@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-2234'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-2251'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2561,7 +2561,8 @@ const slotOf=e=>e.name.replace(/\d+$/,''), tierOf=e=>+e.name.match(/\d+$/)[0];
 // every layer is larger than the one under it, on a curve that takes off toward the end: each layer is 1.26 times the one under it: layer 4 is twice layer 1, layer 7 four times, layer 10 eight times
 const tierScale=t=>Math.pow(1.26,t-1);
 ARMOR.sort((a,b)=>+a[0].match(/\d+$/)[0]-+b[0].match(/\d+$/)[0]);   // handed out layer by layer, inside out
-for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>8?1+0.16*(t-3):1); if(t>1) e[2]=()=>{ const m=make(); m.scale.multiplyScalar(f); return m; }; }
+for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>8?1+0.16*(t-3):1); const rad=({chest:0.5,helm:0.42,guardL:0.27,guardR:0.27,greaveL:0.26,greaveR:0.26})[e[0].replace(/\d+$/,'')]*tierScale(t);
+  e[2]=()=>{ const m=make(); if(t>1) m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0; return m; }; }
 let armorBig=1, armorAim=1;
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
@@ -2620,7 +2621,7 @@ const brickMat=sparkMat(0xff7a3d);
 function makeBrick([x,y,z]){ const h=0.46, rb=dynBox(x,y,z,h,h,h,M.crate,7), col=rb.collider(0); col.setFriction(1.2);
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=brickMat;
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.05/DT);
-  const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,hard:true}; props.push(pr); propByCol.set(col.handle,pr); }
+  const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,hard:true,home:[x,y,z]}; props.push(pr); propByCol.set(col.handle,pr); }
 const RAMV=8.5;   // how fast he has to be going to break a brick
 function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2), col=rb.collider(0);
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=qMat;
@@ -2637,16 +2638,20 @@ function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Ma
 // a brick wall never traps him: if he is stopped against it and still pushing, he punches out the nearest brick about twice a second and digs through.
 // Hitting it at a run is still the way to burst the whole wall at once.
 let digT=0;
+// once a wall is breached, what is left of it is rubble: every other brick of that wall, and any brick knocked out of place, breaks at a touch (and still
+// counts toward a plate). Only a whole, standing wall needs a run-up.
+function brickLoosen(x){ for(const pr of props) if(pr.alive && pr.hard && !pr.loose && Math.abs(pr.home[0]-x)<0.1) pr.loose=true; }
+function brickSettle(){ if(stepN%15) return; for(const pr of props){ if(!pr.alive || !pr.hard || pr.loose) continue; const q=pr.body.translation(); if(Math.hypot(q.x-pr.home[0],q.y-pr.home[1],q.z-pr.home[2])>0.5) pr.loose=true; } }
 function ramDig(){ if(dead || Math.abs(inp.x)<0.3){ digT=0; return; } const t=T.body.translation(), v=T.body.linvel(); if(Math.abs(v.x)>2.5){ digT=0; return; }
   let best=null, bd=1.9; for(const pr of props){ if(!pr.alive || !pr.hard) continue; const q=pr.body.translation(), dx=q.x-t.x; if(dx*inp.x<0 || Math.abs(dx)>1.7 || Math.abs(q.y-t.y)>2.2) continue; const d=Math.hypot(dx,(q.y-t.y)*0.6,(q.z-t.z)*0.8); if(d<bd){ bd=d; best=pr; } }
-  if(!best){ digT=0; return; } if((digT+=DT)<0.45) return; digT=0; const at=V(best.body.translation()); shatter(best); sparks(at,14,0.8); shake=Math.max(shake,0.12); }
+  if(!best){ digT=0; return; } if((digT+=DT)<0.45) return; digT=0; const at=V(best.body.translation()); shatter(best); sparks(at,14,0.8); shake=Math.max(shake,0.12); brickLoosen(best.home[0]); }
 function physStep(){
   for(const p of B.list){ const v=p.body.linvel(); p.pv=[v.x,v.y,v.z]; }
   for(const l of links) if(l.c) l.p.set(l.c);
   world.step(eq);
   for(const l of links){ const t=l.body.translation(), q=l.body.rotation(), fresh=!l.c; if(fresh){ l.c=new Float32Array(7); l.p=new Float32Array(7); }
     const c=l.c; c[0]=t.x;c[1]=t.y;c[2]=t.z;c[3]=q.x;c[4]=q.y;c[5]=q.z;c[6]=q.w; if(fresh) l.p.set(c); }
-  handleEvents(); ramDig(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); magnetTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
+  handleEvents(); ramDig(); brickSettle(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); magnetTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
   if(pending && grindT<0.8) pending=null;   /* being grated is shown live, all the way through, not cut to a replay */
   if(pending && stepN>=pending.step+84) startReplay(); // 0.75 s before the moment and 1.4 s after it
 }
@@ -2697,7 +2702,7 @@ function hitPart(p,dv,soft=false){ // soft: a knock against something that isn't
 function hitProp(pr,F,other){
   if(!pr.alive) return;
   const dv=F*DT/pr.body.mass();
-  if(pr.type==='crate' && pr.hard){ const pb=partByCol.get(other); if(pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[2])>RAMV && !dead){ const at=V(pr.body.translation()); shatter(pr); sparks(at,14,0.8); } }
+  if(pr.type==='crate' && pr.hard){ const pb=partByCol.get(other); if(pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[2])>(pr.loose?0.6:RAMV) && !dead){ const at=V(pr.body.translation()); shatter(pr); sparks(at,14,0.8); brickLoosen(pr.home[0]); } }
   else if(pr.type==='crate'){ const pb=partByCol.get(other); if(dv>5 || (pb && pb.pv && Math.hypot(pb.pv[0],pb.pv[1],pb.pv[2])>1.6)) shatter(pr); }
   else if((partByCol.has(other) && dv>0.6) || dv>4){ pr.alive=false; const pos=V(pr.body.translation()); removeBody(pr.body,pr.mesh); explode(pos); }
 }
@@ -2835,6 +2840,13 @@ function frame(now){
   const portrait = innerWidth<innerHeight;
   // normally the camera sits a little ahead of him. While he is stuck on the big spike it eases round to the other side, back up the track,
   // so the wall he ran into is behind him and you can see what happened
+  // big armor rests on the ground instead of sinking into it: each piece grows about its own middle, so it is lifted by however far its underside
+  // would otherwise go below the track. The lift is in world-up whatever way the limb is turned, and eases so it never pops.
+  { const up=new THREE.Vector3(), q=new THREE.Quaternion(), ease=1-Math.exp(-dt*14);
+    for(const e of armor){ const m=e.mesh, u=m.userData; if(!u.p0) continue; const b=e.part.body.translation(); let lift=0;
+      if(m.visible && u.rad>0.6 && !inPit){ const g0=gy(b.x); if(isFinite(g0)) lift=Math.max(0,Math.min(u.rad,g0+u.rad*0.93-b.y)); }
+      u.lift+=(lift-u.lift)*ease; if(u.lift<0.002 && !lift){ if(u.lift){ u.lift=0; m.position.copy(u.p0); } continue; }
+      const r=e.part.body.rotation(); q.set(r.x,r.y,r.z,r.w).invert(); up.set(0,u.lift,0).applyQuaternion(q); m.position.copy(u.p0).add(up); } }
   camSide+=((impaled.length?1:0)-camSide)*(1-Math.exp(-dt*2.2));
   camChase+=((chase.Z&&!dead?1:0)-camChase)*(1-Math.exp(-dt*1.6)); // while the boulder is after him the camera pulls back and looks behind, so you can see it coming
   // leads further ahead and pulls back the faster he goes; rests during hops (holds its height while he is in the air, unless he rises or falls a long way)
