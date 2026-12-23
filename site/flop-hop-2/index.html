@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-1907'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-1935'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2001,7 +2001,13 @@ function mush(R,x,y,z,n){ for(let i=0;i<n;i++) emit(x+rnd(-.2,.2),y+rnd(-.15,.15
 const dropPiece=(i)=>{ const s2=slicePieces[i]; for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s2.body) gush.splice(k,1); const li=links.findIndex(l=>l.body===s2.body); if(li>=0) links.splice(li,1); removeBody(s2.body,s2.mesh); const ci=cuts.indexOf(cutOf.get(s2.mesh)); if(ci>=0) cuts.splice(ci,1); slicePieces.splice(i,1); };
 let grindT=9, grFocusOn=false; const grSum=new THREE.Vector3(), grFocus=new THREE.Vector3(); // grindT: time since anything was last on a grater
 let pitR=null, pitSnd=0, pitEmpty=0; // pitEmpty: how long the shaft has had nothing left falling in it
-function ravineTick(){ const t=T.body.translation(); bitTick();
+// nothing that has fallen into a pit casts a shadow: down there the shadows only smear the walls and the ground below. Parts get theirs back when they leave (a retry).
+function pitShade(o,inPit){ const m=o.mesh; if(!m || !!m.userData.pitDark===inPit) return; m.userData.pitDark=inPit;
+  m.traverse(c=>{ if(!c.isMesh) return; if(c.userData.cs0===undefined) c.userData.cs0=c.castShadow; c.castShadow=inPit?false:c.userData.cs0; }); }
+function pitShadows(){ for(const list of [links,B.list,eyeballs,armorBits]) for(const o of list){ const p=o.body.translation(); let inPit=false;
+    for(const R of ravines) if(p.x>R.a-0.5 && p.x<R.b+0.5 && p.y<R.y-1.5){ inPit=true; break; }
+    pitShade(o,inPit); } }
+function ravineTick(){ const t=T.body.translation(); bitTick(); if(stepN%10===0) pitShadows();
   for(const R of ravines){ if(t.x<R.a-14||t.x>R.b+14){ continue; }
     if(pg()){ if(!dead && t.x>R.a && t.x<R.b && t.y<R.y-5){ bonk(V(t),true); die('fall'); } continue; }
     const inX=x=>x>R.a-0.3 && x<R.b+0.3, xm=(R.a+R.b)/2;
