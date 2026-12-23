@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-2322'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261223-1249'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -592,29 +592,6 @@ function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
 const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
 // spinning bar: saw blades in the regular version, padded bumpers in the family version
 const steelM=mat(0x47525e), boltM=mat(0xc9d2da);
-// ===== the kitchen staff =====
-// The blades do not hang off machines any more: each one is in the hands of a small, round, very happy chef. The chefs are scenery (nothing collides with them);
-// the blades they hold are exactly as dangerous as before.
-const chefM={coat:mat(0xfdfdfb),skin:mat(0xffd9c2),pink:mat(0xff9bb0),dark:mat(0x2a1c14),red:mat(0xe8364a),gold:mat(0xd8a93a),shoe:mat(0x3a2a22)};
-for(const k in chefM) chefM[k].roughness=0.85;
-function cuteChef(sc=1){ const g=new THREE.Group(); const add=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow=true; g.add(o); return o; };
-  const S=(r)=>new THREE.SphereGeometry(r,18,14);
-  add(S(0.55),chefM.coat,0,0.62,0,1,1.05,0.95);                                                                 // round body in a white coat
-  for(const sx of [-1,1]) for(const y of [0.78,0.52]) add(S(0.05),chefM.gold,sx*0.13,y,0.5);                    // double row of buttons
-  const nk=add(new THREE.TorusGeometry(0.3,0.075,8,18),chefM.red,0,1.1,0); nk.rotation.x=Math.PI/2; add(S(0.09),chefM.red,0.1,1.04,0.3,1,1.3,0.7);   // neckerchief with a knot
-  add(S(0.42),chefM.skin,0,1.44,0);                                                                             // big head
-  for(const sx of [-1,1]){ add(S(0.1),chefM.pink,sx*0.25,1.36,0.31,1,0.7,0.5); add(S(0.055),chefM.dark,sx*0.15,1.5,0.385); add(S(0.018),chefM.coat,sx*0.15+0.02,1.52,0.43);   // rosy cheeks, dot eyes with a glint
-    add(S(0.07),chefM.dark,sx*0.1,1.385,0.4,1.7,0.6,0.6).rotation.z=sx*0.35; }                                   // a little curled mustache
-  const sm=add(new THREE.TorusGeometry(0.09,0.02,6,12,Math.PI),chefM.dark,0,1.33,0.4); sm.rotation.z=Math.PI;   // smile
-  add(new THREE.CylinderGeometry(0.3,0.3,0.34,18),chefM.coat,0,1.9,0); add(S(0.4),chefM.coat,0,2.2,0,1,0.72,1); // toque: band and a puffed top
-  for(let i=0;i<6;i++){ const a=i/6*Math.PI*2; add(S(0.2),chefM.coat,Math.cos(a)*0.27,2.14,Math.sin(a)*0.27); }
-  for(const sx of [-1,1]) add(S(0.16),chefM.shoe,sx*0.22,0.07,0.12,1,0.5,1.4);                                   // shoes
-  g.scale.setScalar(sc); g.userData.sh=[new THREE.Vector3(-0.5,1.0,0.12),new THREE.Vector3(0.5,1.0,0.12)]; return g; }
-// an arm: a white sleeve from a to b with a round mitt at b. stick() re-aims it each step
-const _Y=new THREE.Vector3(0,1,0), _d=new THREE.Vector3();
-function chefArm(par,r=0.1){ const sl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.9,1,10),chefM.coat), hand=new THREE.Mesh(new THREE.SphereGeometry(r*1.6,12,10),chefM.skin); sl.castShadow=hand.castShadow=true; par.add(sl); par.add(hand); return {sl,hand}; }
-function stick(arm,a,b){ _d.subVectors(b,a); const len=_d.length()||0.001; arm.sl.position.copy(a).addScaledVector(_d,0.5); arm.sl.quaternion.setFromUnitVectors(_Y,_d.multiplyScalar(1/len)); arm.sl.scale.y=len; arm.hand.position.copy(b); }
-const _a=new THREE.Vector3(), _b=new THREE.Vector3();
 // one saw blade outline: hooked teeth with the steep face leading, an arbor hole and three uneven lightening holes (so the spin is easy to see)
 function bladeGeo(dir){ const n=18, st=Math.PI*2/n, sh=new THREE.Shape(), P=(r,a)=>[Math.cos(a*dir)*r,Math.sin(a*dir)*r];
   for(let i=0;i<n;i++){ const a=i*st; const pts=[P(0.5,a),P(0.56,a+st*0.45),P(0.68,a+st*0.86),P(0.5,a+st*0.97)];
@@ -731,8 +708,6 @@ function rotor(x,ph){ tallX.push(x); const y0=gy(x), H=1.2, L=W+0.35, g=new THRE
   add(new THREE.CylinderGeometry(0.07,0.07,TOPY-H,10),steelM,0,(TOPY+H)/2,0,f); add(new THREE.CylinderGeometry(0.2,0.2,0.3,16),steelM,0,TOPY-0.1,0,f);
   add(new THREE.BoxGeometry(0.3,0.3,5.9),M.side,0,TOPY+0.2,-2.75,f); add(new THREE.BoxGeometry(0.3,30,0.3),M.side,0,TOPY-14.65,-5.6,f); add(new THREE.BoxGeometry(0.2,0.2,1.9),M.side,0,TOPY-0.55,-4.9,f).rotation.x=-Math.PI/4;
   add(new THREE.CylinderGeometry(0.26,0.26,0.2,20),steelM,0,H,0); add(new THREE.CylinderGeometry(0.12,0.12,0.08,6),boltM,0,H-0.14,0);
-  // the one doing the spinning: a chef on the hub, arms straight out, a carving knife in each hand, turning with the blades
-  { const rc=cuteChef(0.85); rc.position.set(0,H+0.1,0); g.add(rc); const ra=[chefArm(rc,0.1),chefArm(rc,0.1)]; ra.forEach((ar,i)=>stick(ar,rc.userData.sh[i],new THREE.Vector3((i?1:-1)*1.05,(0.06)/0.85,0))); }
   const bg=edgeGeo([[0.2,-0.15],[L-0.25,-0.12],[L,0.02],[L-0.3,0.12],[0.2,0.15]],[1,1,1,1,1],0.04,0.075); bg.rotateX(Math.PI/2); // sword-like: both long edges and the tip are ground
   for(const s of [0,1]){ const bl=new THREE.Mesh(bg,bladeM); bl.position.y=H; bl.rotation.y=s*Math.PI; bl.castShadow=true; g.add(bl); sharp.push(bl);
     const pd=add(new THREE.BoxGeometry(L-0.3,0.16,0.3),padM,(s?-1:1)*(L/2+0.05),H,0); soft.push(pd); }
@@ -760,12 +735,9 @@ function scissors(x,ph){ tallX.push(x); const y0=gy(x), H=0.82, L=2*W+1.0, pz=-(
   const bg=edgeGeo([[0.25,-0.2],[L-0.5,-0.1],[L,0],[L-0.5,0.1],[0.25,0.2]],[1,1,1,1,1],0.05,0.1); bg.rotateX(Math.PI/2);
   const arms=[1,-1].map(sg=>{ const a=new THREE.Group(); a.position.set(0,H+sg*0.035,pz); f.add(a); const bl=new THREE.Mesh(bg,bladeM); bl.castShadow=true; a.add(bl); sharp.push(bl);
     const hd=add(new THREE.TorusGeometry(0.34,0.07,8,20),M.bar,-0.55,0,0,a); hd.rotation.x=Math.PI/2; sharp.push(hd); add(new THREE.BoxGeometry(0.4,0.08,0.14),M.bar,-0.1,0,0,a);
-    const fm=add(new THREE.BoxGeometry(L-0.4,0.18,0.3),padM,L/2,0,0,a); soft.push(fm); return {a,sg,hd}; });
-  // kitchen shears, and the chef who snips them: he stands behind the pivot with a hand through each ring
-  const sChef=cuteChef(1.45); sChef.position.set(x,y0,pz-1.75); scene.add(sChef); const sArms=[chefArm(scene,0.13),chefArm(scene,0.13)];
-  const sAim=()=>{ sChef.updateMatrixWorld(); const hs=arms.map(r=>r.hd.getWorldPosition(new THREE.Vector3())).sort((p,q)=>p.x-q.x); sArms.forEach((ar,i)=>{ _a.copy(sChef.userData.sh[i]).applyMatrix4(sChef.matrixWorld); stick(ar,_a,hs[i]); }); }; later.push(sAim);
+    const fm=add(new THREE.BoxGeometry(L-0.4,0.18,0.3),padM,L/2,0,0,a); soft.push(fm); return {a,sg}; });
   const o={id:'x'+blades.length,x,axis:'y',y:y0+H,th:OPEN,prev:OPEN,
-    update(){ sAim(); sChef.rotation.z=Math.sin(simT*3+ph*6)*0.05; const u=(simT*0.38+ph)%1; o.prev=o.th; o.th = u<0.5?OPEN : u<0.56?OPEN*(1-Math.pow((u-0.5)/0.06,2)) : u<0.72?0 : OPEN*(u-0.72)/0.28;
+    update(){ const u=(simT*0.38+ph)%1; o.prev=o.th; o.th = u<0.5?OPEN : u<0.56?OPEN*(1-Math.pow((u-0.5)/0.06,2)) : u<0.72?0 : OPEN*(u-0.72)/0.28;
       for(const {a,sg} of arms) a.rotation.y=-Math.PI/2+sg*o.th;
       if(o.prev>0.02 && o.th<=0.02 && Math.abs(T.body.translation().x-x)<14) gsnd('metal',0.45,1.5); },
     test(t,rad){ if(o.th>=o.prev || Math.abs(t.y-o.y)>rad) return false; const sd=t.z-pz; if(sd<0.3 || sd>L) return false; const dx=Math.abs(t.x-x);
@@ -783,11 +755,7 @@ function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).
   add(new THREE.CylinderGeometry(0.03,0.03,3,6),M.pole,0,3.2,0);
   // the red beam is solid: he can land on it, stand on it, grab it and ride it. It lets go of being solid only for a body that is under it as it comes down
   const b=kin(x,y0+TOP,0,g,[RAPIER.ColliderDesc.cuboid(HL+0.1,0.2,W+0.05).setTranslation(0,1.5,0)]), beam=b.collider(0); const st={y:TOP,prev:TOP,falling:false,last:-1};
-  // the chef who works it: a big one standing behind the track with a hand on each end of the beam, leaning into every chop
-  const chef=cuteChef(3.5); chef.position.set(x,y0,-(W+2.9)); scene.add(chef); const cArms=[chefArm(scene,0.3),chefArm(scene,0.3)];   // a giant: his head shows over the beam even when it is up
-  const chefUpd=()=>{ const down=1-st.y/TOP; chef.rotation.x=0.06+down*0.26; chef.position.y=y0-0.3-down*0.3; chef.updateMatrixWorld();
-    cArms.forEach((ar,i)=>{ _a.copy(chef.userData.sh[i]).applyMatrix4(chef.matrixWorld); _b.set(x+(i?0.75:-0.75),y0+st.y+1.75,-(W-0.3)); stick(ar,_a,_b); }); }; chefUpd();
-  const upd=()=>{ if(st.last===stepN) return; st.last=stepN; chefUpd(); const t=(simT*0.36+ph)%1; st.prev=st.y; st.y = t<0.42?TOP : t<0.5?TOP*(1-Math.pow((t-0.42)/0.08,2)) : t<0.64?0 : TOP*(t-0.64)/0.36; st.falling=st.y<st.prev-1e-4;
+  const upd=()=>{ if(st.last===stepN) return; st.last=stepN; const t=(simT*0.36+ph)%1; st.prev=st.y; st.y = t<0.42?TOP : t<0.5?TOP*(1-Math.pow((t-0.42)/0.08,2)) : t<0.64?0 : TOP*(t-0.64)/0.36; st.falling=st.y<st.prev-1e-4;
     { const q=T.body.translation(), below=Math.abs(q.x-x)<HL+0.7 && q.y<y0+st.y+1.25; let on=!(below && st.y<2.3);
       // it never turns solid around him: if any part of him is inside the beam's box (or about to be, while it is moving), it stays a ghost until he is clear.
       // Turning solid with a body inside throws that body out at enormous speed
@@ -813,12 +781,8 @@ function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=1.15, cy=y0+0.42, g=new T
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.2,16),M.bar); hub.rotation.z=Math.PI/2; g.add(hub); sharp.push(hub);
   const fm=new THREE.Mesh(new THREE.SphereGeometry(R,18,12),padM); fm.scale.x=0.16; g.add(fm); soft.push(fm);
   g.position.set(x,cy,0); scene.add(g);
-  // a small pizza chef rides the wheel, running on top of it to stay up, arms out for balance
-  const pChef=cuteChef(0.72); pChef.position.set(0,R-0.06,0); g.add(pChef); const pArms=[chefArm(pChef,0.1),chefArm(pChef,0.1)];
-  pArms.forEach((ar,i)=>stick(ar,pChef.userData.sh[i],new THREE.Vector3((i?1:-1)*0.95,1.15,0.1)));
   const o={id:'p'+blades.length,x,axis:'x',cz:0,
-    update(){ o.cz=Math.sin(simT*1.25+ph)*(W-0.95); g.position.z=o.cz; disc.rotation.x=-simT*9; const vz=Math.cos(simT*1.25+ph); pChef.rotation.x=vz*0.3; pChef.position.y=R-0.06+Math.abs(Math.sin(simT*11))*0.06; pChef.rotation.y=vz>0?0.5:-0.5;
-      pArms.forEach((ar,i)=>{ const sgn=i?1:-1; _b.set(sgn*0.95,1.15+Math.sin(simT*6+i*2)*0.25,0.1); stick(ar,pChef.userData.sh[i],_b); }); },
+    update(){ o.cz=Math.sin(simT*1.25+ph)*(W-0.95); g.position.z=o.cz; disc.rotation.x=-simT*9; },
     test(t,rad){ return Math.abs(t.x-x)<rad+0.05 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
   blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
@@ -2562,7 +2526,7 @@ for(let t=3;t<=7;t++){ const o=t-3, X=()=>tradMat(t);
         armorPiece(X().trim,new THREE.BoxGeometry(R*0.5,0.035,0.05),0,-R*(0.2+0.03*o),0,ts); }                                                                                   // tassets: the skirt of plates
       if(o===1){ const e=armorPiece(X().trim,new THREE.OctahedronGeometry(0.2,0),0,0.1,R*0.86,m); e.scale.set(0.55,0.75,0.18); }                                             // an enameled crest on the breast
       if(o>=3) for(let i=0;i<3+(o-3);i++){ const f=armorPiece(X().trim,new THREE.BoxGeometry(0.04,R*(1.1-i*0.15),R*0.75),0,R*(0.55-i*0.42),-R*(0.95+0.05*i),m); f.rotation.x=0.5+i*0.15; }   // fins down the back
-      if(o>=4) for(const sx of [-1,1]) for(let i=0;i<5;i++){ const w=armorPiece(i%2?X().trim:X().metal,new THREE.BoxGeometry(R*0.34,R*(2.1-i*0.22),0.03),sx*R*(0.75+i*0.36),R*(1.15-i*0.16),-R*0.8,m); w.rotation.z=-sx*(0.35+i*0.3); }   // wings: five long feathers a side
+      if(o>=4) for(const sx of [-1,1]) for(let i=0;i<5;i++){ const w=armorPiece(i%2?X().trim:X().metal,new THREE.BoxGeometry(R*0.26,R*(1.15-i*0.13),0.03),sx*R*(0.7+i*0.2),R*(0.9-i*0.13),-R*0.8,m); w.rotation.z=-sx*(0.35+i*0.28); }   // wings: five long feathers a side
       if(o>=2){ armorPiece(X().accent,new THREE.SphereGeometry(0.085,12,10),0,0.1,R*0.9,m); for(let i=0;i<8;i++){ const r=armorPiece(X().trim,new THREE.BoxGeometry(0.03,0.3,0.02),0,0.1,R*0.86,m); r.rotation.z=i/8*Math.PI; } }   // a jewel in a sunburst
       return m; }],
    ['helm'+t,'head',()=>{ const m=new THREE.Group(), R=0.38; armorPiece(X().metal,new THREE.SphereGeometry(R,20,12,0,Math.PI*2,0,Math.PI/2),0,0.02,0,m); hoop(m,X().trim,R,0.045,0.02);
@@ -2572,7 +2536,7 @@ for(let t=3;t<=7;t++){ const o=t-3, X=()=>tradMat(t);
       armorPiece(X().trim,new THREE.BoxGeometry(0.05,0.06,R*1.7),0,R+0.01,0,m);                                                                                               // comb over the crown
       if(o>=1) for(let i=0;i<7;i++){ const a=-0.5+i*0.42, pl=armorPiece(X().accent,new THREE.SphereGeometry(0.1,10,8),0,0.02+Math.cos(a)*(R+0.16),-Math.sin(a)*(R+0.16),m); pl.scale.set(0.55,1.5+0.12*i,1); pl.rotation.x=-a; }   // a plume running front to back
       if(o>=3) for(const sx of [-1,1]){ const h=armorPiece(X().trim,new THREE.ConeGeometry(0.08,0.7+0.15*(o-3),6),sx*R*1.05,0.3,0,m); h.rotation.z=-sx*0.95; }   // horns
-      if(o>=4) for(let i=0;i<5;i++){ const c=armorPiece(X().trim,new THREE.BoxGeometry(0.03,R*(1.5-Math.abs(i-2)*0.25),R*0.28),0,R+0.3,0,m); c.rotation.x=(i-2)*0.42; c.position.z=-(i-2)*R*0.3; c.position.y-=Math.abs(i-2)*0.1; }   // a tall fan crest
+      if(o>=4) for(let i=0;i<5;i++){ const c=armorPiece(X().trim,new THREE.BoxGeometry(0.03,R*(0.85-Math.abs(i-2)*0.15),R*0.24),0,R+0.16,0,m); c.rotation.x=(i-2)*0.42; c.position.z=-(i-2)*R*0.3; c.position.y-=Math.abs(i-2)*0.1; }   // a tall fan crest
       if(o>=2) for(let i=0;i<8;i++){ const a=i/8*Math.PI*2, c=armorPiece(X().trim,new THREE.ConeGeometry(0.045,0.26,5),Math.cos(a)*R*0.96,0.16,Math.sin(a)*R*0.96,m); c.rotation.set(Math.sin(a)*0.25,0,-Math.cos(a)*0.25); }   // crown points
       return m; }],
    ...[['guardL'+t,'armL',-1],['guardR'+t,'armR',1]].map(([nm,pt,sx])=>[nm,pt,()=>{ const m=new THREE.Group(), r=0.21; armorPiece(X().metal,new THREE.CylinderGeometry(r*0.9,r*0.74,r*1.8,14),0,0.06,0,m);
@@ -2607,7 +2571,7 @@ const tierScale=t=>Math.pow(1.26,t-1);
 ARMOR.sort((a,b)=>+a[0].match(/\d+$/)[0]-+b[0].match(/\d+$/)[0]);   // handed out layer by layer, inside out
 for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>8?1+0.16*(t-3):1); const rad=({chest:0.5,helm:0.42,guardL:0.27,guardR:0.27,greaveL:0.26,greaveR:0.26})[e[0].replace(/\d+$/,'')]*tierScale(t);
   e[2]=()=>{ const m=make(); if(t>1) m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0; return m; }; }
-let armorBig=1, armorAim=1;
+let armorBig=1, armorAim=1, suitLift=0;
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=3;
@@ -2891,13 +2855,16 @@ function frame(now){
   const portrait = innerWidth<innerHeight;
   // normally the camera sits a little ahead of him. While he is stuck on the big spike it eases round to the other side, back up the track,
   // so the wall he ran into is behind him and you can see what happened
-  // big armor rests on the ground instead of sinking into it: each piece grows about its own middle, so it is lifted by however far its underside
-  // would otherwise go below the track. The lift is in world-up whatever way the limb is turned, and eases so it never pops.
-  { const up=new THREE.Vector3(), q=new THREE.Quaternion(), ease=1-Math.exp(-dt*14);
-    for(const e of armor){ const m=e.mesh, u=m.userData; if(!u.p0) continue; const b=e.part.body.translation(); let lift=0;
-      if(m.visible && u.rad>0.6 && !inPit){ const g0=gy(b.x); if(isFinite(g0)) lift=Math.max(0,Math.min(u.rad,g0+u.rad*0.93-b.y)); }
-      u.lift+=(lift-u.lift)*ease; if(u.lift<0.002 && !lift){ if(u.lift){ u.lift=0; m.position.copy(u.p0); } continue; }
-      const r=e.part.body.rotation(); q.set(r.x,r.y,r.z,r.w).invert(); up.set(0,u.lift,0).applyQuaternion(q); m.position.copy(u.p0).add(up); } }
+  // a big suit is laid out as a bigger figure, not piled on one spot. Each piece is scaled up about its own limb, so on their own they would all sit on top of each
+  // other and sink into the floor. Instead every piece is moved away from the body's middle in step with its size (legs go down and apart, the helmet up, the arms
+  // out), and then the whole suit is raised by one amount, just enough for its lowest piece to stand on the track. Legs under body under helmet, at any size.
+  { const q=new THREE.Quaternion(), d=new THREE.Vector3(), tb=T.body.translation(), vis=[]; let need=0;
+    for(const e of armor){ const m=e.mesh, u=m.userData; if(!u.p0) continue; if(!m.visible){ if(u.moved){ u.moved=false; m.position.copy(u.p0); } continue; }
+      const E=(tierScale(tierOf(e))-1)*0.7, b=e.part.body.translation(); let dx=b.x-tb.x, dy=b.y-tb.y, dz=b.z-tb.z; if(dx*dx+dy*dy+dz*dz>4) dx=dy=dz=0;   // a limb that has come off keeps its piece on it
+      u.dx=E*dx; u.dy=E*dy; u.dz=E*dz; vis.push(e);
+      if(!inPit && u.rad>0.45){ const g0=gy(b.x+u.dx); if(isFinite(g0)) need=Math.max(need,g0+u.rad*0.93-(b.y+u.dy)); } }
+    suitLift+=(Math.min(need,9)-suitLift)*(1-Math.exp(-dt*12));
+    for(const e of vis){ const m=e.mesh, u=m.userData, r=e.part.body.rotation(); q.set(r.x,r.y,r.z,r.w).invert(); d.set(u.dx,u.dy+suitLift,u.dz).applyQuaternion(q); m.position.copy(u.p0).add(d); u.moved=true; } }
   camSide+=((impaled.length?1:0)-camSide)*(1-Math.exp(-dt*2.2));
   camChase+=((chase.Z&&!dead?1:0)-camChase)*(1-Math.exp(-dt*1.6)); // while the boulder is after him the camera pulls back and looks behind, so you can see it coming
   // leads further ahead and pulls back the faster he goes; rests during hops (holds its height while he is in the air, unless he rises or falls a long way)
