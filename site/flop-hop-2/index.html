@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-2220'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-2234'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2473,11 +2473,11 @@ const crystalM=new THREE.MeshStandardMaterial({color:0x9ff8ff,emissive:0x2fd8ff,
 const shardM=new THREE.MeshStandardMaterial({color:0xd8fdff,emissive:0x55ecff,emissiveIntensity:1.8,roughness:0.05,flatShading:true});
 const shards=(par,pts,len=0.2,r=0.045)=>{ for(const [x,y,z,rx,rz] of pts){ const c=armorPiece(shardM,new THREE.ConeGeometry(r,len,5),x,y,z,par); c.rotation.set(rx||0,0,rz||0); } };
 ARMOR.push(
-  ['chest6','torso',()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.52,1),0,0.03,0); m.scale.set(0.86,1,0.86); shards(m,[[0.3,0.36,0,0,-0.7],[-0.3,0.36,0,0,0.7],[0,0.3,-0.36,-0.8,0],[0.24,0.3,-0.26,-0.6,-0.5],[-0.24,0.3,-0.26,-0.6,0.5]],0.3,0.06); armorGlow(m,2.1,0.05); return m; }],
-  ['helm6','head',()=>{ const m=new THREE.Group(); for(let k=0;k<7;k++){ const a=k/7*Math.PI*2, c=armorPiece(shardM,new THREE.ConeGeometry(0.05,0.26+0.1*(k%2),5),Math.cos(a)*0.34,0.3,Math.sin(a)*0.34,m); c.rotation.set(Math.sin(a)*0.35,0,-Math.cos(a)*0.35); }
+  ['chest8','torso',()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.52,1),0,0.03,0); m.scale.set(0.86,1,0.86); shards(m,[[0.3,0.36,0,0,-0.7],[-0.3,0.36,0,0,0.7],[0,0.3,-0.36,-0.8,0],[0.24,0.3,-0.26,-0.6,-0.5],[-0.24,0.3,-0.26,-0.6,0.5]],0.3,0.06); armorGlow(m,2.1,0.05); return m; }],
+  ['helm8','head',()=>{ const m=new THREE.Group(); for(let k=0;k<7;k++){ const a=k/7*Math.PI*2, c=armorPiece(shardM,new THREE.ConeGeometry(0.05,0.26+0.1*(k%2),5),Math.cos(a)*0.34,0.3,Math.sin(a)*0.34,m); c.rotation.set(Math.sin(a)*0.35,0,-Math.cos(a)*0.35); }
       const ring=armorPiece(crystalM,new THREE.TorusGeometry(0.36,0.05,5,14),0,0.2,0,m); ring.rotation.x=Math.PI/2; armorGlow(m,1.7,0.3); return m; }],
-  ...[['guardL6','armL',-1],['guardR6','armR',1]].map(([nm,pt,sx])=>[nm,pt,()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.25,0),0,0.08,0); shards(m,[[sx*0.2,0.16,0,0,-sx*0.9],[sx*0.12,0.24,0.1,0.4,-sx*0.5],[sx*0.12,0.24,-0.1,-0.4,-sx*0.5]],0.24,0.05); return m; }]),
-  ...[['greaveL6','legL'],['greaveR6','legR']].map(([nm,pt])=>[nm,pt,()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.24,0),0,0,0); m.scale.set(1,1.15,1); shards(m,[[0,-0.02,0.24,1.5,0],[0.16,0.1,0.14,0.9,-0.8],[-0.16,0.1,0.14,0.9,0.8]],0.18,0.04); return m; }]));
+  ...[['guardL8','armL',-1],['guardR8','armR',1]].map(([nm,pt,sx])=>[nm,pt,()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.25,0),0,0.08,0); shards(m,[[sx*0.2,0.16,0,0,-sx*0.9],[sx*0.12,0.24,0.1,0.4,-sx*0.5],[sx*0.12,0.24,-0.1,-0.4,-sx*0.5]],0.24,0.05); return m; }]),
+  ...[['greaveL8','legL'],['greaveR8','legR']].map(([nm,pt])=>[nm,pt,()=>{ const m=armorPiece(crystalM,new THREE.IcosahedronGeometry(0.24,0),0,0,0); m.scale.set(1,1.15,1); shards(m,[[0,-0.02,0.24,1.5,0],[0.16,0.1,0.14,0.9,-0.8],[-0.16,0.1,0.14,0.9,0.8]],0.18,0.04); return m; }]));
 // The upper tiers are not just another color. Gold is a warlord's plate: great horns, a visor with burning eye slits, a spiked collar, long shoulder
 // spikes, knee spikes. Crystal goes further: blade-like horns swept back, a row of spines down the back, jagged shoulder clusters, and shards that circle him.
 const eyeM=new THREE.MeshStandardMaterial({color:0xff3040,emissive:0xff1020,emissiveIntensity:3}), darkM=new THREE.MeshStandardMaterial({color:0x1b1622,metalness:1,roughness:0.3,envMap:metalEnv,envMapIntensity:1});
@@ -2490,21 +2490,23 @@ more('helm2',m=>{ const vis=armorPiece(darkM,new THREE.SphereGeometry(0.405,18,6
 more('chest2',m=>{ for(let k=0;k<8;k++){ const a=k/8*Math.PI*2; spike(m,trimM,Math.cos(a)*0.3,0.44,Math.sin(a)*0.3,0.2,0.04,Math.sin(a)*0.7,-Math.cos(a)*0.7); } });   // spiked collar
 for(const [nm,sx] of [['guardL2',-1],['guardR2',1]]) more(nm,m=>{ spike(m,trimM,sx*0.2,0.2,0,0.36,0.05,0,-sx*0.75); spike(m,trimM,sx*0.16,0.18,0.14,0.28,0.04,0.5,-sx*0.7); spike(m,trimM,sx*0.16,0.18,-0.14,0.28,0.04,-0.5,-sx*0.7); });
 for(const nm of ['greaveL2','greaveR2']) more(nm,m=>{ spike(m,trimM,0,-0.05,0.3,0.24,0.045,Math.PI/2-0.25,0); });
-more('helm6',m=>{ for(const sx of [-1,1]){ const h=armorPiece(shardM,new THREE.ConeGeometry(0.07,0.75,4),sx*0.3,0.55,-0.22,m); h.rotation.set(-0.75,0,-sx*0.35); h.scale.z=0.45;      // blade horns swept back
+more('helm8',m=>{ for(const sx of [-1,1]){ const h=armorPiece(shardM,new THREE.ConeGeometry(0.07,0.75,4),sx*0.3,0.55,-0.22,m); h.rotation.set(-0.75,0,-sx*0.35); h.scale.z=0.45;      // blade horns swept back
     const h2=armorPiece(shardM,new THREE.ConeGeometry(0.05,0.45,4),sx*0.42,0.3,-0.1,m); h2.rotation.set(-0.4,0,-sx*0.9); h2.scale.z=0.45; } });
-more('chest6',m=>{ for(let k=0;k<5;k++){ const b=armorPiece(shardM,new THREE.ConeGeometry(0.075,0.62-k*0.08,4),0,0.34-k*0.17,-0.46,m); b.rotation.x=-1.15-k*0.12; b.scale.x=0.4; }                // spines down the back
+more('chest8',m=>{ for(let k=0;k<5;k++){ const b=armorPiece(shardM,new THREE.ConeGeometry(0.075,0.62-k*0.08,4),0,0.34-k*0.17,-0.46,m); b.rotation.x=-1.15-k*0.12; b.scale.x=0.4; }                // spines down the back
   const ring=new THREE.Group(); m.add(ring); for(let k=0;k<4;k++){ const a=k/4*Math.PI*2, o=armorPiece(shardM,new THREE.OctahedronGeometry(0.09,0),Math.cos(a)*0.95,0.1+0.18*Math.sin(a*2),Math.sin(a)*0.95,ring); o.scale.set(0.6,1.7,0.6); } orbits.push(ring); });
-for(const [nm,sx] of [['guardL6',-1],['guardR6',1]]) more(nm,m=>{ spike(m,shardM,sx*0.26,0.3,0,0.6,0.07,0,-sx*0.6).scale.z=0.5; spike(m,shardM,sx*0.3,0.14,0.14,0.42,0.055,0.5,-sx*1.0); spike(m,shardM,sx*0.3,0.14,-0.14,0.42,0.055,-0.5,-sx*1.0); });
-for(const nm of ['greaveL6','greaveR6']) more(nm,m=>{ spike(m,shardM,0,0.02,0.34,0.36,0.05,Math.PI/2-0.5,0).scale.x=0.5; });
+for(const [nm,sx] of [['guardL8',-1],['guardR8',1]]) more(nm,m=>{ spike(m,shardM,sx*0.26,0.3,0,0.6,0.07,0,-sx*0.6).scale.z=0.5; spike(m,shardM,sx*0.3,0.14,0.14,0.42,0.055,0.5,-sx*1.0); spike(m,shardM,sx*0.3,0.14,-0.14,0.42,0.055,-0.5,-sx*1.0); });
+for(const nm of ['greaveL8','greaveR8']) more(nm,m=>{ spike(m,shardM,0,0.02,0.34,0.36,0.05,Math.PI/2-0.5,0).scale.x=0.5; });
 // --- tiers four to ten: built by rule, each one bigger, brighter and spikier than the one under it, and see-through so the layers beneath show.
-// --- layers three to five: real plate armor, each heavier and more ornate than the last. Blackened iron with brass, then polished steel with blue enamel
+// --- layers three to seven: real plate armor, each heavier and more ornate than the last. Blackened iron with brass, then polished steel with blue enamel
 //     and a red plume, then royal gold with crimson, a crown and a jewel. The crystal and the see-through layers come after these. ---
-const TRAD={3:{metal:0x4a525c,rough:0.38,trim:0xc9a24a,accent:0x8a1c24},4:{metal:0xe9eef4,rough:0.12,trim:0x2f62d8,accent:0xd22a3a},5:{metal:0xffc23a,rough:0.16,trim:0x8f1220,accent:0xff3040}}, tradMats={};
+const TRAD={3:{metal:0x4a525c,rough:0.38,trim:0xc9a24a,accent:0x8a1c24},4:{metal:0xe9eef4,rough:0.12,trim:0x2f62d8,accent:0xd22a3a},5:{metal:0xffc23a,rough:0.16,trim:0x8f1220,accent:0xff3040},
+  6:{metal:0x16171c,rough:0.28,trim:0xc0182a,accent:0xff2a1a},   // obsidian warlord: black plate, crimson edges, horns and back fins
+  7:{metal:0xf6f3ea,rough:0.08,trim:0xffc23a,accent:0x7fd0ff}}, tradMats={};   // platinum emperor: white plate, gold trim, wings and a tall crest
 const tradMat=t=>tradMats[t]||(tradMats[t]={metal:new THREE.MeshStandardMaterial({color:TRAD[t].metal,metalness:1,roughness:TRAD[t].rough,envMap:metalEnv,envMapIntensity:1.7,side:THREE.DoubleSide}),
   trim:new THREE.MeshStandardMaterial({color:TRAD[t].trim,metalness:t===4?0.5:1,roughness:0.22,envMap:metalEnv,envMapIntensity:1.5}),
-  accent:new THREE.MeshStandardMaterial({color:TRAD[t].accent,emissive:TRAD[t].accent,emissiveIntensity:t===5?1.1:0.25,roughness:0.5}), dark:new THREE.MeshStandardMaterial({color:0x07080a,roughness:0.9})});
+  accent:new THREE.MeshStandardMaterial({color:TRAD[t].accent,emissive:TRAD[t].accent,emissiveIntensity:t>=5?1.1:0.25,roughness:0.5}), dark:new THREE.MeshStandardMaterial({color:0x07080a,roughness:0.9})});
 const hoop=(par,m,R,r,y)=>{ const o=armorPiece(m,new THREE.TorusGeometry(R,r,8,22),0,y,0,par); o.rotation.x=Math.PI/2; return o; };
-for(let t=3;t<=5;t++){ const o=t-3, X=()=>tradMat(t);
+for(let t=3;t<=7;t++){ const o=t-3, X=()=>tradMat(t);
   ARMOR.push(
    ['chest'+t,'torso',()=>{ const m=new THREE.Group(), R=0.43; const b=armorPiece(X().metal,new THREE.SphereGeometry(R,22,14),0,0.03,0,m); b.scale.set(0.92,1.04,0.88);
       hoop(m,X().trim,R*0.5,0.05,R*0.93); hoop(m,X().trim,R*0.8,0.06,-R*0.52); armorPiece(X().trim,new THREE.BoxGeometry(0.045,R*1.25,0.05),0,0.06,R*0.84,m);                 // gorget, belt, breast ridge
@@ -2515,7 +2517,9 @@ for(let t=3;t<=5;t++){ const o=t-3, X=()=>tradMat(t);
       for(let i=0;i<8;i++){ const a=i/8*Math.PI*2, ts=armorPiece(X().metal,new THREE.BoxGeometry(R*0.5,R*(0.42+0.06*o),0.04),Math.sin(a)*R*0.8,-R*0.86,Math.cos(a)*R*0.76,m); ts.rotation.y=a; ts.rotation.order='YXZ'; ts.rotation.x=-0.25;
         armorPiece(X().trim,new THREE.BoxGeometry(R*0.5,0.035,0.05),0,-R*(0.2+0.03*o),0,ts); }                                                                                   // tassets: the skirt of plates
       if(o===1){ const e=armorPiece(X().trim,new THREE.OctahedronGeometry(0.2,0),0,0.1,R*0.86,m); e.scale.set(0.55,0.75,0.18); }                                             // an enameled crest on the breast
-      if(o===2){ armorPiece(X().accent,new THREE.SphereGeometry(0.085,12,10),0,0.1,R*0.9,m); for(let i=0;i<8;i++){ const r=armorPiece(X().trim,new THREE.BoxGeometry(0.03,0.3,0.02),0,0.1,R*0.86,m); r.rotation.z=i/8*Math.PI; } }   // a jewel in a sunburst
+      if(o>=3) for(let i=0;i<3+(o-3);i++){ const f=armorPiece(X().trim,new THREE.BoxGeometry(0.04,R*(1.1-i*0.15),R*0.75),0,R*(0.55-i*0.42),-R*(0.95+0.05*i),m); f.rotation.x=0.5+i*0.15; }   // fins down the back
+      if(o>=4) for(const sx of [-1,1]) for(let i=0;i<5;i++){ const w=armorPiece(i%2?X().trim:X().metal,new THREE.BoxGeometry(R*0.34,R*(2.1-i*0.22),0.03),sx*R*(0.75+i*0.36),R*(1.15-i*0.16),-R*0.8,m); w.rotation.z=-sx*(0.35+i*0.3); }   // wings: five long feathers a side
+      if(o>=2){ armorPiece(X().accent,new THREE.SphereGeometry(0.085,12,10),0,0.1,R*0.9,m); for(let i=0;i<8;i++){ const r=armorPiece(X().trim,new THREE.BoxGeometry(0.03,0.3,0.02),0,0.1,R*0.86,m); r.rotation.z=i/8*Math.PI; } }   // a jewel in a sunburst
       return m; }],
    ['helm'+t,'head',()=>{ const m=new THREE.Group(), R=0.38; armorPiece(X().metal,new THREE.SphereGeometry(R,20,12,0,Math.PI*2,0,Math.PI/2),0,0.02,0,m); hoop(m,X().trim,R,0.045,0.02);
       if(o===0) armorPiece(X().trim,new THREE.BoxGeometry(0.06,0.32,0.04),0,-0.12,R,m);                                                                                       // an open helm with a nose bar
@@ -2523,6 +2527,8 @@ for(let t=3;t<=5;t++){ const o=t-3, X=()=>tradMat(t);
         for(const sx of [-1,1]) for(let i=0;i<3;i++) armorPiece(X().dark,new THREE.BoxGeometry(0.02,0.07,0.03),sx*(0.07+i*0.06),-0.2,R*0.94,m); }
       armorPiece(X().trim,new THREE.BoxGeometry(0.05,0.06,R*1.7),0,R+0.01,0,m);                                                                                               // comb over the crown
       if(o>=1) for(let i=0;i<7;i++){ const a=-0.5+i*0.42, pl=armorPiece(X().accent,new THREE.SphereGeometry(0.1,10,8),0,0.02+Math.cos(a)*(R+0.16),-Math.sin(a)*(R+0.16),m); pl.scale.set(0.55,1.5+0.12*i,1); pl.rotation.x=-a; }   // a plume running front to back
+      if(o>=3) for(const sx of [-1,1]){ const h=armorPiece(X().trim,new THREE.ConeGeometry(0.08,0.7+0.15*(o-3),6),sx*R*1.05,0.3,0,m); h.rotation.z=-sx*0.95; }   // horns
+      if(o>=4) for(let i=0;i<5;i++){ const c=armorPiece(X().trim,new THREE.BoxGeometry(0.03,R*(1.5-Math.abs(i-2)*0.25),R*0.28),0,R+0.3,0,m); c.rotation.x=(i-2)*0.42; c.position.z=-(i-2)*R*0.3; c.position.y-=Math.abs(i-2)*0.1; }   // a tall fan crest
       if(o>=2) for(let i=0;i<8;i++){ const a=i/8*Math.PI*2, c=armorPiece(X().trim,new THREE.ConeGeometry(0.045,0.26,5),Math.cos(a)*R*0.96,0.16,Math.sin(a)*R*0.96,m); c.rotation.set(Math.sin(a)*0.25,0,-Math.cos(a)*0.25); }   // crown points
       return m; }],
    ...[['guardL'+t,'armL',-1],['guardR'+t,'armR',1]].map(([nm,pt,sx])=>[nm,pt,()=>{ const m=new THREE.Group(), r=0.21; armorPiece(X().metal,new THREE.CylinderGeometry(r*0.9,r*0.74,r*1.8,14),0,0.06,0,m);
@@ -2536,7 +2542,7 @@ const MAXT=10, TIERH=[0,0,0,0, 0.86,0.03,0.74,0.13,0.38,0.93,0.58], tierMats={};
 const tierMat=t=>tierMats[t]||(tierMats[t]=(()=>{ const c=new THREE.Color().setHSL(TIERH[t],0.95,0.58), k=t-3;
   return {k,t,shell:new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0.18+0.05*k,roughness:0.08,metalness:0.4,flatShading:true,transparent:true,opacity:0.4,depthWrite:false,envMap:metalEnv,envMapIntensity:1.4}),
     spike:new THREE.MeshStandardMaterial({color:c.clone().lerp(new THREE.Color(0xffffff),0.12),emissive:c,emissiveIntensity:0.35+0.06*k,roughness:0.05,flatShading:true})}; })());
-for(let t=7;t<=MAXT;t++){ const k=t-3, M2=()=>tierMat(t);
+for(let t=9;t<=MAXT;t++){ const k=t-3, M2=()=>tierMat(t);
   ARMOR.push(
    ['chest'+t,'torso',()=>{ const m=armorPiece(M2().shell,new THREE.IcosahedronGeometry(0.52+0.085*k,1),0,0.03,0); m.scale.set(0.86,1,0.86); const R=0.5+0.085*k, n=6+2*k;
       for(let i=0;i<n;i++){ const a=i/n*Math.PI*2, up=(i%3-1)*0.5; spike(m,M2().spike,Math.cos(a)*R*Math.cos(up),Math.sin(up)*R,Math.sin(a)*R*Math.cos(up),0.3+0.07*k,0.05+0.006*k,Math.sin(a)*(1.57-up),-Math.cos(a)*(1.57-up)); }
@@ -2555,14 +2561,14 @@ const slotOf=e=>e.name.replace(/\d+$/,''), tierOf=e=>+e.name.match(/\d+$/)[0];
 // every layer is larger than the one under it, on a curve that takes off toward the end: each layer is 1.26 times the one under it: layer 4 is twice layer 1, layer 7 four times, layer 10 eight times
 const tierScale=t=>Math.pow(1.26,t-1);
 ARMOR.sort((a,b)=>+a[0].match(/\d+$/)[0]-+b[0].match(/\d+$/)[0]);   // handed out layer by layer, inside out
-for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>6?1+0.16*(t-3):1); if(t>1) e[2]=()=>{ const m=make(); m.scale.multiplyScalar(f); return m; }; }
+for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>8?1+0.16*(t-3):1); if(t>1) e[2]=()=>{ const m=make(); m.scale.multiplyScalar(f); return m; }; }
 let armorBig=1, armorAim=1;
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=3;
 const armorBox=document.createElement('div'); armorBox.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 50px);transform:translateX(-50%);z-index:6;pointer-events:none;text-align:center;font-family:VT323,monospace;line-height:1;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);white-space:nowrap';
 armorBox.innerHTML='<div id="armorN" style="font-size:34px;letter-spacing:1px"></div><div id="armorPips" style="margin-top:3px"></div>'; document.body.appendChild(armorBox);
-let armorShown=-1; const tierHex=t=>t>6?'#'+new THREE.Color().setHSL(TIERH[t],0.9,0.7).getHexString():['#ff8fa3','#ffd98a','#e8eef5','#9aa6b4','#8fb4ff','#ffc23a','#8ff4ff'][t];
+let armorShown=-1; const tierHex=t=>t>8?'#'+new THREE.Color().setHSL(TIERH[t],0.9,0.7).getHexString():['#ff8fa3','#ffd98a','#e8eef5','#9aa6b4','#8fb4ff','#ffc23a','#e0405a','#f6f3ea','#8ff4ff'][t];
 function armorHud(){ const el=$('armorH'); if(!el) return; const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0);
   { const col=tierHex(top), n=$('armorN');
     n.textContent=armor.length?'ARMOR '+armor.length+'  ·  LAYER '+top+'/'+MAXT:'NO ARMOR'; n.style.color=col; n.style.fontSize=armor.length?'34px':'22px'; n.style.opacity=armor.length?1:0.75;
