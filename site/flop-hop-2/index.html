@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-0536'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-1826'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1633,7 +1633,8 @@ function clearGrabOn(body){
 const socket = jr => V(jr.parent.body.translation()).add(jr.la.clone().applyQuaternion(Q(jr.parent.body.rotation())));
 function chain(part){ const out=[part]; for(let i=0;i<out.length;i++) for(const j of B.joints) if(j.parent===out[i] && !j.broken) out.push(j.child); return out; }
 let bonkCD=0, pgRespawn=false;
-function bonk(pos,big){ if(bonkCD>0) return; bonkCD=0.8; dizzy=big?1.6:1.1; whimper(big?0.3:0.2); blood(pos,20,3); if(!gsnd('bonk',big?0.8:0.55,big?0.85:1)){ tone(.18,520,180,.4,'triangle'); noise(.08,700,300,.3); } shake=Math.max(shake,big?0.4:0.2); chaos(big?2.5:1.6); }
+function bonk(pos,big){ if(pg() && (armor.length || armorT>0) && armorSave(T)) return;   /* family mode: a bump that would have dazed him knocks a plate off instead */
+  if(bonkCD>0) return; bonkCD=0.8; dizzy=big?1.6:1.1; whimper(big?0.3:0.2); blood(pos,20,3); if(!gsnd('bonk',big?0.8:0.55,big?0.85:1)){ tone(.18,520,180,.4,'triangle'); noise(.08,700,300,.3); } shake=Math.max(shake,big?0.4:0.2); chaos(big?2.5:1.6); }
 function loosen(jr,dry=false){ if(pg()) return; // dry: popped out by a fall or a bump, so a few drops and no stream
   if(jr.loose||jr.broken) return; jr.loose=true; dollDirty=true;
   const at=socket(jr);
@@ -1756,7 +1757,7 @@ function resetProps(){
 }
 function shatter(c){
   if(!c.alive) return; c.alive=false; if(c.mystery) mysteryPop(V(c.body.translation()));
-  else if(!pg() && Math.abs(c.body.translation().x-T.body.translation().x)<14 && !dead){ const bp=c.body.translation(), tp2=T.body.translation();
+  else if(Math.abs(c.body.translation().x-T.body.translation().x)<14 && !dead){ const bp=c.body.translation(), tp2=T.body.translation();
     boxRun=goreClock<boxRunT?boxRun+1:1; boxRunT=goreClock+1.6; tone(0.08,700*Math.pow(1.122,Math.min(12,boxRun)),700*Math.pow(1.122,Math.min(12,boxRun)),0.09,'triangle');
     for(let k=0;k<7;k++){ const u=rnd(0.5,0.9); emit(bp.x,bp.y,bp.z,(tp2.x-bp.x)/u+rnd(-1,1),(tp2.y+0.3-bp.y)/u+3.5,(tp2.z-bp.z)/u+rnd(-1,1),0.045,u,2,pick([0xffe08a,0xffc04a,0xffffff])); }   // gold flies from the box to him
     if(++bolts>=BOLTS){ bolts=0; if(!giveArmor(1)) bolts=BOLTS-1; }
@@ -2043,7 +2044,8 @@ function spikeCheck(){
   if(pg()){ // family mode: small spike patches bounce you, the big beds send you back to the last flag
     const t=T.body.translation(), low=t.y-gy(t.x)<1.25;
     if(low && !dead && !pgRespawn) for(const z of spikeZones) if(t.x>z.x0 && t.x<z.x1 && t.z>z.z0-0.3 && t.z<z.z1+0.3){
-      if(z.walk){ if(bonkCD<=0 && Math.random()<0.03){ launch(4.5); bonk(V(B.parts.head.body.translation()),false); } }   /* family mode has no armor, so the armor-only stretch is just a bumpy walk */
+      if(armor.length || armorT>0){ armorSave(T); }
+      else if(z.walk){ if(bonkCD<=0 && Math.random()<0.03){ launch(4.5); bonk(V(B.parts.head.body.translation()),false); } }   /* family mode has no armor, so the armor-only stretch is just a bumpy walk */
       else if(z.x1-z.x0>3){ blood(V(t),30,3); tone(.25,500,160,.4,'triangle'); pgRespawn=true; }
       else if(bonkCD<=0){ launch(6.5); bonk(V(B.parts.head.body.translation()),false); }
       break; }
@@ -2433,7 +2435,7 @@ ARMOR.push(
 // spikes, knee spikes. Crystal goes further: blade-like horns swept back, a row of spines down the back, jagged shoulder clusters, and shards that circle him.
 const eyeM=new THREE.MeshStandardMaterial({color:0xff3040,emissive:0xff1020,emissiveIntensity:3}), darkM=new THREE.MeshStandardMaterial({color:0x1b1622,metalness:1,roughness:0.3,envMap:metalEnv,envMapIntensity:1});
 const orbits=[];
-const more=(name,fn)=>{ const e=ARMOR.find(a=>a[0]===name), old=e[2]; e[2]=()=>{ const m=old(); fn(m); return m; }; };
+const more=(name,fn)=>{ const e=ARMOR.find(a=>a[0]===name), old=e[2]; e[2]=()=>{ const m=old(); if(!pg()) fn(m); return m; }; };   // (family mode gets the suit without the visor, horns and spikes)
 const spike=(par,m,x,y,z,len,r,rx,rz)=>{ const c=armorPiece(m,new THREE.ConeGeometry(r,len,7),x,y,z,par); c.rotation.set(rx||0,0,rz||0); return c; };
 more('helm2',m=>{ const vis=armorPiece(darkM,new THREE.SphereGeometry(0.405,18,6,Math.PI/2-1.0,2.0,1.25,0.62),0,0.0,0,m);                         // visor across the face
   for(const sx of [-1,1]){ const eye=armorPiece(eyeM,new THREE.BoxGeometry(0.13,0.04,0.03),sx*0.14,-0.07,0.375,m); eye.rotation.z=-sx*0.38; eye.rotation.y=sx*0.35;      // slanted, burning eye slits
@@ -2451,9 +2453,9 @@ const SUIT=12;   // what the mystery box brings him up to: steel and gold. Every
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=2;
 function armorHud(){ const el=$('armorH'); if(!el) return; el.textContent=(armor.length?'Armor '+armor.length+'/'+ARMOR.length:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=armor.length>SUIT?'#8ff4ff':armor.length?'#ffd98a':'#ff8fa3'; }
-function giveArmor(n){ if(pg()) return 0; let got=0;
+function giveArmor(n){ let got=0;
   for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
-    const mesh=make(); mesh.castShadow=true; part.mesh.add(mesh); const e={name,part,mesh,on:stepN,off:null,ghost:null}; armor.push(e); armorLog.push(e); got++; }
+    const mesh=make(); mesh.castShadow=true; if(pg()) mesh.traverse(o=>{ if(o.geometry && o.geometry.type==='ConeGeometry') o.visible=false; });   /* family mode: the same suit with nothing pointed on it */ part.mesh.add(mesh); const e={name,part,mesh,on:stepN,off:null,ghost:null}; armor.push(e); armorLog.push(e); got++; }
   if(got){ const t=T.body.translation(); { const el=$('armorH'); if(el && el.animate) el.animate([{transform:'scale(1.9)',filter:'brightness(2.2)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:420,easing:'ease-out'}); }
     for(let k=0;k<18;k++){ const a=k/18*Math.PI*2; emit(t.x+Math.cos(a)*0.5,t.y+0.2,t.z+Math.sin(a)*0.5,Math.cos(a)*5,rnd(0.5,2),Math.sin(a)*5,0.04,rnd(0.3,0.5),2,armor.length>SUIT?0x8ff4ff:0xffe08a); } for(let k=0;k<14*got;k++) emit(t.x+rnd(-.4,.4),t.y+rnd(-.3,.8),t.z+rnd(-.4,.4),rnd(-2,2),rnd(1,5),rnd(-2,2),rnd(0.03,0.05),rnd(0.4,0.9),2,pick([0xffe08a,0xffffff,0xffc04a]));
     [0,0.07,0.14].forEach((d,i)=>setTimeout(()=>tone(0.16,660*Math.pow(1.335,i),660*Math.pow(1.335,i),0.16,'triangle'),d*1000)); gsnd('metal',0.35,1.7); }
@@ -2479,7 +2481,7 @@ function chinkOff(a){ armor.splice(armor.indexOf(a),1); a.off=stepN; a.ghost=a.m
 // a crushing blow (the slicer's press coming down): no plate stops it. Every plate is knocked off at once and for a moment nothing can save him
 let crushT=0;
 function armorCrush(){ const n=armor.length; while(armor.length) chinkOff(armor[armor.length-1]); armorT=0; crushT=0.8; if(n){ gsnd('metalH',0.9,1.1); gsnd('metal',0.8,1.4,0.04); shake=Math.max(shake,0.5); } armorHud(); return n; }
-function armorSave(p){ if(dead || pg() || crushT>0) return false; if(armorT>0){ if(sparkBudget>0){ sparkBudget-=5; sparks(p.body.translation(),5,0.7); } return true; }   /* still being hit while a plate holds: it keeps throwing sparks */ if(!armor.length) return false;
+function armorSave(p){ if(dead || crushT>0) return false; if(armorT>0){ if(sparkBudget>0){ sparkBudget-=5; sparks(p.body.translation(),5,0.7); } return true; }   /* still being hit while a plate holds: it keeps throwing sparks */ if(!armor.length) return false;
   const up=q=>{ const j=jointOf(q); return j?j.parent:null; }; const outer=(list)=>list.slice().sort((x,y)=>y.name.slice(-1)-x.name.slice(-1))[0]; let a=null; for(let q=p;q && !a;q=up(q)) a=outer(armor.filter(e=>e.part===q)); if(!a) a=outer(armor);   /* the plate on the part that was hit, outer layer first */
   chinkOff(a); armorT=0.55;
   gsnd('metal',0.75,1.9); gsnd('metalH',0.4,1.5,0.03); tone(0.22,1900,1300,0.1,'triangle'); shake=Math.max(shake,0.22); armorHud(); return true; }
@@ -2500,7 +2502,7 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
   const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,mystery:true}; props.push(pr); propByCol.set(col.handle,pr); }
 function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
   for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
-  if(near && !pg() && armor.length<ARMOR.length){ giveArmor(armor.length<SUIT?SUIT-armor.length:3); }                         // the power-up: a full suit of armor
+  if(near && armor.length<ARMOR.length){ giveArmor(armor.length<SUIT?SUIT-armor.length:3); }                         // the power-up: a full suit of armor
   else if(r<0.85 && near){ // it was a spring
     for(const p of B.list){ const jr=jointOf(p); if(p.impaled || (p!==T && jr && jr.broken)) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:15,z:lv.z},true); } padT=4; tone(0.4,160,700,0.24,'sine'); }
   else { // a shower of small boxes (each one counts toward a plate)
