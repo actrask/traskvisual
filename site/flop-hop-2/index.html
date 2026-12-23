@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261222-2312'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261222-2322'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -592,6 +592,29 @@ function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
 const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
 // spinning bar: saw blades in the regular version, padded bumpers in the family version
 const steelM=mat(0x47525e), boltM=mat(0xc9d2da);
+// ===== the kitchen staff =====
+// The blades do not hang off machines any more: each one is in the hands of a small, round, very happy chef. The chefs are scenery (nothing collides with them);
+// the blades they hold are exactly as dangerous as before.
+const chefM={coat:mat(0xfdfdfb),skin:mat(0xffd9c2),pink:mat(0xff9bb0),dark:mat(0x2a1c14),red:mat(0xe8364a),gold:mat(0xd8a93a),shoe:mat(0x3a2a22)};
+for(const k in chefM) chefM[k].roughness=0.85;
+function cuteChef(sc=1){ const g=new THREE.Group(); const add=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow=true; g.add(o); return o; };
+  const S=(r)=>new THREE.SphereGeometry(r,18,14);
+  add(S(0.55),chefM.coat,0,0.62,0,1,1.05,0.95);                                                                 // round body in a white coat
+  for(const sx of [-1,1]) for(const y of [0.78,0.52]) add(S(0.05),chefM.gold,sx*0.13,y,0.5);                    // double row of buttons
+  const nk=add(new THREE.TorusGeometry(0.3,0.075,8,18),chefM.red,0,1.1,0); nk.rotation.x=Math.PI/2; add(S(0.09),chefM.red,0.1,1.04,0.3,1,1.3,0.7);   // neckerchief with a knot
+  add(S(0.42),chefM.skin,0,1.44,0);                                                                             // big head
+  for(const sx of [-1,1]){ add(S(0.1),chefM.pink,sx*0.25,1.36,0.31,1,0.7,0.5); add(S(0.055),chefM.dark,sx*0.15,1.5,0.385); add(S(0.018),chefM.coat,sx*0.15+0.02,1.52,0.43);   // rosy cheeks, dot eyes with a glint
+    add(S(0.07),chefM.dark,sx*0.1,1.385,0.4,1.7,0.6,0.6).rotation.z=sx*0.35; }                                   // a little curled mustache
+  const sm=add(new THREE.TorusGeometry(0.09,0.02,6,12,Math.PI),chefM.dark,0,1.33,0.4); sm.rotation.z=Math.PI;   // smile
+  add(new THREE.CylinderGeometry(0.3,0.3,0.34,18),chefM.coat,0,1.9,0); add(S(0.4),chefM.coat,0,2.2,0,1,0.72,1); // toque: band and a puffed top
+  for(let i=0;i<6;i++){ const a=i/6*Math.PI*2; add(S(0.2),chefM.coat,Math.cos(a)*0.27,2.14,Math.sin(a)*0.27); }
+  for(const sx of [-1,1]) add(S(0.16),chefM.shoe,sx*0.22,0.07,0.12,1,0.5,1.4);                                   // shoes
+  g.scale.setScalar(sc); g.userData.sh=[new THREE.Vector3(-0.5,1.0,0.12),new THREE.Vector3(0.5,1.0,0.12)]; return g; }
+// an arm: a white sleeve from a to b with a round mitt at b. stick() re-aims it each step
+const _Y=new THREE.Vector3(0,1,0), _d=new THREE.Vector3();
+function chefArm(par,r=0.1){ const sl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.9,1,10),chefM.coat), hand=new THREE.Mesh(new THREE.SphereGeometry(r*1.6,12,10),chefM.skin); sl.castShadow=hand.castShadow=true; par.add(sl); par.add(hand); return {sl,hand}; }
+function stick(arm,a,b){ _d.subVectors(b,a); const len=_d.length()||0.001; arm.sl.position.copy(a).addScaledVector(_d,0.5); arm.sl.quaternion.setFromUnitVectors(_Y,_d.multiplyScalar(1/len)); arm.sl.scale.y=len; arm.hand.position.copy(b); }
+const _a=new THREE.Vector3(), _b=new THREE.Vector3();
 // one saw blade outline: hooked teeth with the steep face leading, an arbor hole and three uneven lightening holes (so the spin is easy to see)
 function bladeGeo(dir){ const n=18, st=Math.PI*2/n, sh=new THREE.Shape(), P=(r,a)=>[Math.cos(a*dir)*r,Math.sin(a*dir)*r];
   for(let i=0;i<n;i++){ const a=i*st; const pts=[P(0.5,a),P(0.56,a+st*0.45),P(0.68,a+st*0.86),P(0.5,a+st*0.97)];
@@ -708,6 +731,8 @@ function rotor(x,ph){ tallX.push(x); const y0=gy(x), H=1.2, L=W+0.35, g=new THRE
   add(new THREE.CylinderGeometry(0.07,0.07,TOPY-H,10),steelM,0,(TOPY+H)/2,0,f); add(new THREE.CylinderGeometry(0.2,0.2,0.3,16),steelM,0,TOPY-0.1,0,f);
   add(new THREE.BoxGeometry(0.3,0.3,5.9),M.side,0,TOPY+0.2,-2.75,f); add(new THREE.BoxGeometry(0.3,30,0.3),M.side,0,TOPY-14.65,-5.6,f); add(new THREE.BoxGeometry(0.2,0.2,1.9),M.side,0,TOPY-0.55,-4.9,f).rotation.x=-Math.PI/4;
   add(new THREE.CylinderGeometry(0.26,0.26,0.2,20),steelM,0,H,0); add(new THREE.CylinderGeometry(0.12,0.12,0.08,6),boltM,0,H-0.14,0);
+  // the one doing the spinning: a chef on the hub, arms straight out, a carving knife in each hand, turning with the blades
+  { const rc=cuteChef(0.85); rc.position.set(0,H+0.1,0); g.add(rc); const ra=[chefArm(rc,0.1),chefArm(rc,0.1)]; ra.forEach((ar,i)=>stick(ar,rc.userData.sh[i],new THREE.Vector3((i?1:-1)*1.05,(0.06)/0.85,0))); }
   const bg=edgeGeo([[0.2,-0.15],[L-0.25,-0.12],[L,0.02],[L-0.3,0.12],[0.2,0.15]],[1,1,1,1,1],0.04,0.075); bg.rotateX(Math.PI/2); // sword-like: both long edges and the tip are ground
   for(const s of [0,1]){ const bl=new THREE.Mesh(bg,bladeM); bl.position.y=H; bl.rotation.y=s*Math.PI; bl.castShadow=true; g.add(bl); sharp.push(bl);
     const pd=add(new THREE.BoxGeometry(L-0.3,0.16,0.3),padM,(s?-1:1)*(L/2+0.05),H,0); soft.push(pd); }
@@ -735,9 +760,12 @@ function scissors(x,ph){ tallX.push(x); const y0=gy(x), H=0.82, L=2*W+1.0, pz=-(
   const bg=edgeGeo([[0.25,-0.2],[L-0.5,-0.1],[L,0],[L-0.5,0.1],[0.25,0.2]],[1,1,1,1,1],0.05,0.1); bg.rotateX(Math.PI/2);
   const arms=[1,-1].map(sg=>{ const a=new THREE.Group(); a.position.set(0,H+sg*0.035,pz); f.add(a); const bl=new THREE.Mesh(bg,bladeM); bl.castShadow=true; a.add(bl); sharp.push(bl);
     const hd=add(new THREE.TorusGeometry(0.34,0.07,8,20),M.bar,-0.55,0,0,a); hd.rotation.x=Math.PI/2; sharp.push(hd); add(new THREE.BoxGeometry(0.4,0.08,0.14),M.bar,-0.1,0,0,a);
-    const fm=add(new THREE.BoxGeometry(L-0.4,0.18,0.3),padM,L/2,0,0,a); soft.push(fm); return {a,sg}; });
+    const fm=add(new THREE.BoxGeometry(L-0.4,0.18,0.3),padM,L/2,0,0,a); soft.push(fm); return {a,sg,hd}; });
+  // kitchen shears, and the chef who snips them: he stands behind the pivot with a hand through each ring
+  const sChef=cuteChef(1.45); sChef.position.set(x,y0,pz-1.75); scene.add(sChef); const sArms=[chefArm(scene,0.13),chefArm(scene,0.13)];
+  const sAim=()=>{ sChef.updateMatrixWorld(); const hs=arms.map(r=>r.hd.getWorldPosition(new THREE.Vector3())).sort((p,q)=>p.x-q.x); sArms.forEach((ar,i)=>{ _a.copy(sChef.userData.sh[i]).applyMatrix4(sChef.matrixWorld); stick(ar,_a,hs[i]); }); }; later.push(sAim);
   const o={id:'x'+blades.length,x,axis:'y',y:y0+H,th:OPEN,prev:OPEN,
-    update(){ const u=(simT*0.38+ph)%1; o.prev=o.th; o.th = u<0.5?OPEN : u<0.56?OPEN*(1-Math.pow((u-0.5)/0.06,2)) : u<0.72?0 : OPEN*(u-0.72)/0.28;
+    update(){ sAim(); sChef.rotation.z=Math.sin(simT*3+ph*6)*0.05; const u=(simT*0.38+ph)%1; o.prev=o.th; o.th = u<0.5?OPEN : u<0.56?OPEN*(1-Math.pow((u-0.5)/0.06,2)) : u<0.72?0 : OPEN*(u-0.72)/0.28;
       for(const {a,sg} of arms) a.rotation.y=-Math.PI/2+sg*o.th;
       if(o.prev>0.02 && o.th<=0.02 && Math.abs(T.body.translation().x-x)<14) gsnd('metal',0.45,1.5); },
     test(t,rad){ if(o.th>=o.prev || Math.abs(t.y-o.y)>rad) return false; const sd=t.z-pz; if(sd<0.3 || sd>L) return false; const dx=Math.abs(t.x-x);
@@ -755,7 +783,11 @@ function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).
   add(new THREE.CylinderGeometry(0.03,0.03,3,6),M.pole,0,3.2,0);
   // the red beam is solid: he can land on it, stand on it, grab it and ride it. It lets go of being solid only for a body that is under it as it comes down
   const b=kin(x,y0+TOP,0,g,[RAPIER.ColliderDesc.cuboid(HL+0.1,0.2,W+0.05).setTranslation(0,1.5,0)]), beam=b.collider(0); const st={y:TOP,prev:TOP,falling:false,last:-1};
-  const upd=()=>{ if(st.last===stepN) return; st.last=stepN; const t=(simT*0.36+ph)%1; st.prev=st.y; st.y = t<0.42?TOP : t<0.5?TOP*(1-Math.pow((t-0.42)/0.08,2)) : t<0.64?0 : TOP*(t-0.64)/0.36; st.falling=st.y<st.prev-1e-4;
+  // the chef who works it: a big one standing behind the track with a hand on each end of the beam, leaning into every chop
+  const chef=cuteChef(3.5); chef.position.set(x,y0,-(W+2.9)); scene.add(chef); const cArms=[chefArm(scene,0.3),chefArm(scene,0.3)];   // a giant: his head shows over the beam even when it is up
+  const chefUpd=()=>{ const down=1-st.y/TOP; chef.rotation.x=0.06+down*0.26; chef.position.y=y0-0.3-down*0.3; chef.updateMatrixWorld();
+    cArms.forEach((ar,i)=>{ _a.copy(chef.userData.sh[i]).applyMatrix4(chef.matrixWorld); _b.set(x+(i?0.75:-0.75),y0+st.y+1.75,-(W-0.3)); stick(ar,_a,_b); }); }; chefUpd();
+  const upd=()=>{ if(st.last===stepN) return; st.last=stepN; chefUpd(); const t=(simT*0.36+ph)%1; st.prev=st.y; st.y = t<0.42?TOP : t<0.5?TOP*(1-Math.pow((t-0.42)/0.08,2)) : t<0.64?0 : TOP*(t-0.64)/0.36; st.falling=st.y<st.prev-1e-4;
     { const q=T.body.translation(), below=Math.abs(q.x-x)<HL+0.7 && q.y<y0+st.y+1.25; let on=!(below && st.y<2.3);
       // it never turns solid around him: if any part of him is inside the beam's box (or about to be, while it is moving), it stays a ghost until he is clear.
       // Turning solid with a body inside throws that body out at enormous speed
@@ -781,8 +813,12 @@ function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=1.15, cy=y0+0.42, g=new T
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.2,16),M.bar); hub.rotation.z=Math.PI/2; g.add(hub); sharp.push(hub);
   const fm=new THREE.Mesh(new THREE.SphereGeometry(R,18,12),padM); fm.scale.x=0.16; g.add(fm); soft.push(fm);
   g.position.set(x,cy,0); scene.add(g);
+  // a small pizza chef rides the wheel, running on top of it to stay up, arms out for balance
+  const pChef=cuteChef(0.72); pChef.position.set(0,R-0.06,0); g.add(pChef); const pArms=[chefArm(pChef,0.1),chefArm(pChef,0.1)];
+  pArms.forEach((ar,i)=>stick(ar,pChef.userData.sh[i],new THREE.Vector3((i?1:-1)*0.95,1.15,0.1)));
   const o={id:'p'+blades.length,x,axis:'x',cz:0,
-    update(){ o.cz=Math.sin(simT*1.25+ph)*(W-0.95); g.position.z=o.cz; disc.rotation.x=-simT*9; },
+    update(){ o.cz=Math.sin(simT*1.25+ph)*(W-0.95); g.position.z=o.cz; disc.rotation.x=-simT*9; const vz=Math.cos(simT*1.25+ph); pChef.rotation.x=vz*0.3; pChef.position.y=R-0.06+Math.abs(Math.sin(simT*11))*0.06; pChef.rotation.y=vz>0?0.5:-0.5;
+      pArms.forEach((ar,i)=>{ const sgn=i?1:-1; _b.set(sgn*0.95,1.15+Math.sin(simT*6+i*2)*0.25,0.1); stick(ar,pChef.userData.sh[i],_b); }); },
     test(t,rad){ return Math.abs(t.x-x)<rad+0.05 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
   blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
