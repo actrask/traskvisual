@@ -59,11 +59,11 @@ body.walk.touch #stick{display:block}
 #foot{position:fixed;left:0;right:0;bottom:0;height:calc(var(--foot) + env(safe-area-inset-bottom));padding:0 16px env(safe-area-inset-bottom);
   display:flex;align-items:center;justify-content:flex-end;gap:10px;background:var(--solid);border-top:1px solid var(--line);z-index:3}
 #foot span{font-size:11px;letter-spacing:.06em;color:var(--muted)}
-#foot img{height:30px;width:auto;display:block}
+#foot img{height:23px;width:auto;display:block}
 #foot a{display:flex;align-items:center;gap:10px;text-decoration:none}
 #views{bottom:calc(var(--foot) + 16px + env(safe-area-inset-bottom))}
 #sun{bottom:calc(var(--foot) + 16px + env(safe-area-inset-bottom))}
-#load .brand{height:28px;width:auto;display:block;margin:28px auto 0;opacity:.9}
+#load .brand{height:21px;width:auto;display:block;margin:28px auto 0;opacity:.9}
 @media (max-width:640px){
   #foot{justify-content:center}
   #sun{bottom:calc(var(--foot) + 66px + env(safe-area-inset-bottom))}
@@ -78,7 +78,7 @@ body.walk.touch #stick{display:block}
 </script>
 </head>
 <body>
-<div id="load"><div>Loading the house…<div id="bar"><i></i></div><img class="brand" src="/brand/trask-visual-logo-negative.png" alt="Trask Visual"></div></div>
+<div id="load"><div>Loading the house…<div id="bar"><i></i></div><img class="brand" src="/brand/trask-visual-logo-negative.png?v=2" alt="Trask Visual"></div></div>
 <canvas id="c"></canvas>
 <header id="top">
   <div id="title"><div id="kicker">The Quarry at La Quinta</div><div id="name">79235 Tom Fazio Lane N</div></div>
@@ -95,7 +95,7 @@ body.walk.touch #stick{display:block}
     <select id="season" aria-label="Season"><option value="172">Summer</option><option value="80" selected>Spring / fall</option><option value="355">Winter</option></select></div>
 </section>
 <div id="stick" aria-hidden="true"><i></i></div>
-<footer id="foot"><a href="https://traskvisual.art" aria-label="Visualization by Trask Visual"><span>Visualization by</span><img src="/brand/trask-visual-logo-negative.png" alt="Trask Visual"></a></footer>
+<footer id="foot"><a href="https://traskvisual.art" aria-label="Visualization by Trask Visual"><span>Visualization by</span><img src="/brand/trask-visual-logo-negative.png?v=2" alt="Trask Visual"></a></footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>
