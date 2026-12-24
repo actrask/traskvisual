@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-1615'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-1700'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -317,6 +317,52 @@ try{ const pm=new THREE.PMREMGenerator(renderer);
       col+=vec3(0.2,0.7,0.8)*smoothstep(0.75,0.98,dot(d,normalize(vec3(0.6,0.1,-0.8))))*0.6;
       gl_FragColor=vec4(col,1.); }`)).texture; pm.dispose(); }catch(e){}
 M.metal=new THREE.MeshStandardMaterial({color:0xe6ebf2,metalness:1,roughness:0.16,envMap:metalEnv,envMapIntensity:1.25});
+// ===== finishes =====
+// The look is a grand hotel lobby: dark polished mahogany underfoot, the pastels of the game kept but carried by polished marble, speckled granite for the heavy
+// blocks, brass for every rail, post and trim. Each finish is a full set of maps (color, roughness, normal) painted once at load by a shader, and every map tiles.
+const TEXLIB=`varying vec2 vUv;
+  float th(vec2 i,vec2 per){ i=mod(i,per); return fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453); }
+  float tn(vec2 p,vec2 per){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(th(i,per),th(i+vec2(1,0),per),f.x),mix(th(i+vec2(0,1),per),th(i+vec2(1,1),per),f.x),f.y); }
+  float tfbm(vec2 p,vec2 per){ float a=0.5, s=0.; for(int k=0;k<5;k++){ s+=a*tn(p,per); p*=2.; per*=2.; a*=0.5; } return s; }
+  vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }`;
+function bakeTex(n,body,srgb){ const rt=new THREE.WebGLRenderTarget(n,n,{depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())}),   /* repeat has to be asked for here: on a texture that has been drawn into, it cannot be switched on afterwards */ sc=new THREE.Scene(), cm=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:TEXLIB+body})));
+  renderer.setRenderTarget(rt); renderer.render(sc,cm); renderer.setRenderTarget(null); return rt.texture; }
+// one function per finish gives color (rgb, as the eye sees it), height and roughness at a point; the three maps are three readings of it
+const WOOD=`// mahogany boards: 20 cm wide, 2 m long, laid end to end with the joints staggered board to board
+  void surf(vec2 uv,out vec3 col,out float h,out float r){ float U=uv.x*4., V=uv.y*4.; float pi=floor(V/0.2), fv=fract(V/0.2); float off=th(vec2(pi,3.),vec2(20.,7.))*4.; float fu=fract((U+off)/2.), pj=floor((U+off)/2.);
+    float id=th(vec2(pi,mod(pj,2.)+5.),vec2(20.,9.));
+    float warp=tfbm(vec2(U*0.75+id*3.,V*2.5),vec2(3.,10.));                                  // the slow wander of the grain along a board
+    float rings=0.5+0.5*sin(6.2831853*(V*10.+warp*2.2+id*4.));                                // growth lines, a few to a board
+    float pores=tfbm(vec2(U*2.,V*40.),vec2(8.,160.));                                         // fine streaks, long in the direction of the grain
+    float fig=tfbm(vec2(U*1.5+id*9.,V*6.),vec2(6.,24.));                                      // ribbon figure: the shimmer mahogany is known for
+    vec3 c=mix(vec3(0.23,0.075,0.04),vec3(0.42,0.155,0.075),rings*0.45+fig*0.55); c=mix(c,vec3(0.14,0.04,0.025),smoothstep(0.5,0.85,pores)*0.6); c*=0.68+0.64*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
+    float seam=min(min(fv,1.-fv)*0.2,min(fu,1.-fu)*2.), sm=1.-smoothstep(0.002,0.009,seam);
+    col=mix(c,vec3(0.05,0.015,0.01),sm); h=(1.-sm)*1.0+0.05*rings-0.04*smoothstep(0.55,0.9,pores); r=mix(0.24+0.10*pores+0.05*(1.-fig),0.7,sm); }`;
+const MARBLE=`// white marble with soft grey clouding, long drifting veins and a few fine gold ones. It is painted near white so each level's pastel can tint it
+  float vein(vec2 p,vec2 dir,float fq,float wob,float sharp){ float w=tfbm(p*3.,vec2(3.)); float w2=tfbm(p*7.+3.7,vec2(7.)); float s=abs(sin(3.14159265*(dot(p,dir)*fq+wob*(w-0.5)*2.+0.6*(w2-0.5)))); return pow(1.-s,sharp); }
+  void surf(vec2 uv,out vec3 col,out float h,out float r){ float cloud=tfbm(uv*4.,vec2(4.)), fine=tfbm(uv*24.,vec2(24.));
+    float v1=vein(uv,vec2(1.,1.),2.,1.7,7.)*smoothstep(0.2,0.6,tfbm(uv*2.+5.,vec2(2.)));  // the big veins come and go
+    float v2=vein(uv+0.31,vec2(1.,-2.),1.,2.4,14.)*0.9; float v3=vein(uv+0.77,vec2(2.,1.),3.,1.1,22.)*0.8;
+    vec3 c=mix(vec3(1.0,1.0,0.99),vec3(0.66,0.68,0.72),smoothstep(0.25,0.8,cloud)); c*=0.95+0.1*fine;
+    c=mix(c,vec3(0.20,0.21,0.26),clamp(v1*0.95+v2*0.7,0.,1.)); c=mix(c,vec3(0.80,0.58,0.22),v3*0.85);
+    col=c; h=1.-0.25*clamp(v1+v2,0.,1.); r=0.10+0.05*cloud+0.16*clamp(v1+v2+v3,0.,1.); }`;
+const GRANITE=`// granite: a pale ground packed with grey, black and warm flecks of three sizes, with the glassy quartz patches a little shinier than the rest
+  void surf(vec2 uv,out vec3 col,out float h,out float r){ float a=tn(uv*64.,vec2(64.)), b=tn(uv*140.+7.,vec2(140.)), c2=tn(uv*28.+3.,vec2(28.)), big=tfbm(uv*6.,vec2(6.));
+    vec3 c=mix(vec3(0.86,0.85,0.84),vec3(0.70,0.69,0.70),big); c=mix(c,vec3(0.50,0.50,0.53),smoothstep(0.55,0.75,c2)); c=mix(c,vec3(0.10,0.10,0.12),smoothstep(0.72,0.82,a)); c=mix(c,vec3(0.16,0.15,0.16),smoothstep(0.80,0.86,b));
+    c=mix(c,vec3(0.93,0.80,0.70),smoothstep(0.80,0.9,1.-a)*0.6); float q=smoothstep(0.6,0.8,c2);
+    col=c; h=0.5+0.05*a; r=0.22-0.10*q+0.10*smoothstep(0.72,0.82,a); }`;
+const texSet=(n,fn,bump)=>{ try{ return { map:bakeTex(n,fn+` void main(){ vec3 c; float h,r; surf(vUv,c,h,r); gl_FragColor=vec4(lin(c),1.); }`,false),   /* stored as light, not as screen values: the renderer does its sums in light */
+    rough:bakeTex(n,fn+` void main(){ vec3 c; float h,r; surf(vUv,c,h,r); gl_FragColor=vec4(0.,r,0.,1.); }`,false),
+    normal:bakeTex(n,fn+` void main(){ vec3 c; float h0,hx,hy,r; float e=1./${n}.; surf(vUv,c,h0,r); surf(vUv+vec2(e,0.),c,hx,r); surf(vUv+vec2(0.,e),c,hy,r); vec3 nn=normalize(vec3((h0-hx)*${bump.toFixed(1)},(h0-hy)*${bump.toFixed(1)},1.)); gl_FragColor=vec4(nn*0.5+0.5,1.); }`,false) }; }catch(e){ return null; } };
+const TX={wood:texSet(1024,WOOD,6),marble:texSet(1024,MARBLE,1.5),granite:texSet(512,GRANITE,1)};
+// the materials. Physical, with a clear coat: wood under lacquer and stone under polish both have a hard glossy skin over a softer base, and that is what a coat is
+const FIN={
+  wood: TX.wood? new THREE.MeshPhysicalMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(0.8,0.8),roughness:1,metalness:0,clearcoat:0.45,clearcoatRoughness:0.16,envMap:metalEnv,envMapIntensity:0.4,side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({color:0x5a1f12,roughness:0.35,side:THREE.DoubleSide}),
+  marble: TX.marble? new THREE.MeshPhysicalMaterial({vertexColors:true,map:TX.marble.map,roughnessMap:TX.marble.rough,normalMap:TX.marble.normal,normalScale:new THREE.Vector2(0.25,0.25),roughness:1,metalness:0,clearcoat:0.6,clearcoatRoughness:0.08,envMap:metalEnv,envMapIntensity:0.55,side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.3,side:THREE.DoubleSide}),
+  brass: new THREE.MeshStandardMaterial({color:0xc79a4a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.3,side:THREE.DoubleSide}),
+  bronze: new THREE.MeshStandardMaterial({color:0x4a3a2a,metalness:1,roughness:0.38,envMap:metalEnv,envMapIntensity:1.1}) };
+if(metalEnv){ M.pole=FIN.brass; M.side=FIN.bronze; }   // every post and rail is brass; the frames of the machines are dark bronze
 if(!metalEnv){ M.metal.metalness=0.6; M.metal.roughness=0.3; }
 // fresnel rim: surfaces turning away from the camera glow a paler shade of their own color, like light caught in fuzz
 function plushify(m){ m.userData.plush=true;
@@ -521,23 +567,25 @@ const slideCols = new Set();
   for(const x of [X0-0.25,X1+0.25]) harmlessCols.add(world.createCollider(RAPIER.ColliderDesc.cuboid(0.25,yH,W).setTranslation(x,yM,0).setCollisionGroups(G_WORLD),groundBody).handle);
 }
 // visuals: treads, risers, slides and side faces in one mesh; each level has its own colors
-{ const pos=[], col=[], c=new THREE.Color(), BOT=Math.min(-75,...segs.map(s=>Math.min(s.ay,s.by)))-30;
-  const PAL=[{g:0x7fd6c2,t1:0x8ae0cc,t2:0x74d3be,r:0x4fa594,side:0x2f6a66,trim:0xd9fff6},
-             {g:0xb9a4f0,t1:0xc6b4f5,t2:0xab94ea,r:0x7a63c4,side:0x3d2f73,trim:0xf0e9ff},
-             {g:0xf2a07a,t1:0xf7b08d,t2:0xea9068,r:0xc26a44,side:0x7a3a22,trim:0xffe9dc}];
-  const quad=(a,b,cc,d,hex)=>{ c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ pos.push(...v); col.push(c.r,c.g,c.b); } };
-  let step=0, sn=0;
+{ const c=new THREE.Color(), BOT=Math.min(-75,...segs.map(s=>Math.min(s.ay,s.by)))-30;
+  // each level keeps its pastel, now as the tint of its marble: mint, lilac, peach. g: walls, r: risers, deep: the tall drops, a shade darker
+  const PAL=[{g:0x9fe6d4,r:0x74cdb8,deep:0x5fb9a6},{g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
+  const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
+  // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
+  const quad=(a,b,cc,d,kind,hex,flat)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); if(flat) o.uv.push(v[0]/4,v[2]/4); else o.uv.push((v[0]+v[2]*0.37)/3.2,v[1]/3.2); if(o.col) o.col.push(c.r,c.g,c.b); } };
   for(const {ax,ay,bx,by,kind,lv} of segs){ const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
-    const riser=dx<1e-6, tread=Math.abs(dy)<1e-6 && dx<0.7;
-    if(tread) step++; if(kind==='s') sn++;
-    const hex = kind==='s'?(sn%4<2?0xffd166:0xffb84d) : kind==='v'?0x2a2530 : riser?(Math.abs(dy)>5?p.side:dy>1?0xff7ab8:p.r) : tread?(step%2?p.t1:p.t2) : p.g;
-    quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],hex);
-    if(!riser){ quad([ax,ay,W],[ax,BOT,W],[bx,BOT,W],[bx,by,W],p.side); quad([bx,by,-W],[bx,BOT,-W],[ax,BOT,-W],[ax,ay,-W],p.side);
-      quad([ax,ay+0.02,W+0.001],[ax,ay-0.1,W+0.001],[bx,by-0.1,W+0.001],[bx,by+0.02,W+0.001],p.trim); }
+    const riser=dx<1e-6;
+    if(kind==='s') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'brass');                                    // slides: a sheet of polished brass
+    else if(kind==='v') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',0x2a2c33,!riser);                 // the dark strips: black marble
+    else if(riser) quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',Math.abs(dy)>5?p.deep:p.r);            // risers and drops: the level's marble, a shade down
+    else quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true);                                  // everything he walks on: mahogany
+    if(!riser){ // the walls are built in courses and bays (10 m by 8 m at most), not one sheet from the floor to the bottom of the world
+      const nx=Math.max(1,Math.ceil(dx/8)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
+        for(let lo=Math.min(y0,y1)-10; ta>BOT || tb>BOT; lo-=10){ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stone',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
+      quad([ax,ay+0.03,W+0.002],[ax,ay-0.13,W+0.002],[bx,by-0.13,W+0.002],[bx,by+0.03,W+0.002],'brass'); }      // a brass nosing along the edge of the floor
   }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  g.computeVertexNormals();
-  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.7,side:THREE.DoubleSide})); m.receiveShadow=true; m.castShadow=true; scene.add(m);
+  for(const [k,mt] of [['wood',FIN.wood],['stone',FIN.marble],['brass',FIN.brass]]){ const o=B3[k]; if(!o.pos.length) continue; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));
+    if(o.col) g.setAttribute('color',new THREE.Float32BufferAttribute(o.col,3)); g.computeVertexNormals(); const m=new THREE.Mesh(g,mt); m.receiveShadow=true; m.castShadow=true; scene.add(m); }
   const posts=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045,0.045,0.8,6),M.pole,2*Math.ceil((X1-X0)/1.6)+2); let n=0;
   for(let x=X0+0.2;x<X1;x+=1.6) for(const z of [-W,W]){ LM.makeTranslation(x,gy(x)+0.38,z); posts.setMatrixAt(n++,LM); }
   posts.count=n; posts.castShadow=true; scene.add(posts);
@@ -1571,12 +1619,19 @@ try{
 // beat against the pixel grid, which is the moire. Lines that sit exactly on pixels cannot do that. The red/blue fringing that used to be added to the whole
 // frame is gone: colored edges now come from the stripes themselves, as on a real tube.
 let crtGain=1, crtFilt='';
-function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P=Math.max(3,Math.round(3*dpr)), dark=Math.max(1,Math.round(P/3)), keep=0.6, gap=0.66;
-  const cv=document.createElement('canvas'); cv.width=3*sw; cv.height=P; const g=cv.getContext('2d');
-  for(let y=0;y<P;y++){ const row=y>=P-dark?gap:1; for(let c=0;c<3;c++){ const v=[0,1,2].map(i=>Math.round(255*row*(i===c?1:keep))); g.fillStyle='rgb('+v.join(',')+')'; g.fillRect(c*sw,y,sw,1); } }
+const CRT_SCALE=1.15;   // the pattern is 15% larger than one-stripe-per-pixel. A stripe is then 1.15 screen pixels wide, which no screen can show as is, so the tile
+// is worked out pixel by pixel: each screen pixel gets exactly the share of red, green and blue stripe that falls inside it. Twenty triads (and twenty scan
+// lines) fit a whole number of pixels, so the tile still repeats exactly on the pixel grid and nothing is resampled by the browser.
+function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.6, gap=0.66, N=20;
+  const TW=Math.round(3*sw*CRT_SCALE*N), TH=Math.round(P0*CRT_SCALE*N), px=TW/N, py=TH/N, lit=2/3;   // px: one triad in screen pixels; py: one scan line
+  const cv=document.createElement('canvas'); cv.width=TW; cv.height=TH; const g=cv.getContext('2d'), im=g.createImageData(TW,TH), d=im.data;
+  const share=(a,b,per,lo,hi)=>{ let t=0; for(let k=Math.floor(a/per)-1;k<=Math.floor(b/per)+1;k++){ const s0=Math.max(a,k*per+lo*per), s1=Math.min(b,k*per+hi*per); if(s1>s0) t+=s1-s0; } return t/(b-a); };   // how much of [a,b] lies in the band lo..hi of each period
+  const col=[], row=[]; for(let x=0;x<TW;x++) col.push([0,1,2].map(c=>keep+(1-keep)*share(x,x+1,px,c/3,(c+1)/3))); for(let y=0;y<TH;y++) row.push(gap+(1-gap)*share(y,y+1,py,0,lit));
+  for(let y=0;y<TH;y++) for(let x=0;x<TW;x++){ const i=(y*TW+x)*4; d[i]=255*row[y]*col[x][0]; d[i+1]=255*row[y]*col[x][1]; d[i+2]=255*row[y]*col[x][2]; d[i+3]=255; }
+  g.putImageData(im,0,0);
   el.style.backgroundImage='radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55)),url('+cv.toDataURL()+')';
-  el.style.backgroundSize='100% 100%,'+(3*sw/dpr)+'px '+(P/dpr)+'px';
-  crtGain=1/(((1+2*keep)/3)*((P-dark+dark*gap)/P))*0.96; }   // the average light the tile lets through, undone
+  el.style.backgroundSize='100% 100%,'+(TW/dpr)+'px '+(TH/dpr)+'px';
+  crtGain=1/(((1+2*keep)/3)*(lit+(1-lit)*gap))*0.96; }   // the average light the tile lets through, undone
 crtBuild(); addEventListener('resize',crtBuild); try{ let mq=null; const watch=()=>{ mq=matchMedia('(resolution: '+(window.devicePixelRatio||1)+'dppx)'); mq.addEventListener('change',()=>{ crtBuild(); watch(); },{once:true}); }; watch(); }catch(_){}
 function draw(){
   updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
@@ -1821,7 +1876,7 @@ function sparkMat(hex,map){ const m=new THREE.MeshStandardMaterial({color:hex,ma
         float gl=step(0.8,h)*pow(max(0.0,dot(normalize(rd*0.9+normal),vd)),70.0);
         totalEmissiveRadiance+=diffuseColor.rgb*fr*0.55+vec3(1.0)*fr*0.3+vec3(1.0,0.97,0.92)*gl*(1.6+2.0*fr); }`); };
   m.customProgramCacheKey=()=>'sparkbox'+(map?'m':''); return m; }
-const boxMats=[0xff5d8f,0x7fd6c2,0xffd166,0xc9b8f0,0xff8fb1,0x8fd3ff,0xff9a62].map(h=>sparkMat(h));
+const boxMats=[0xff8fb1,0x9fe6d4,0xffe0a0,0xd6c8f7,0xffb3c8,0xb0e0ff,0xffc09a].map(h=>{ const m=sparkMat(h,TX.marble&&TX.marble.map); if(TX.marble){ m.roughnessMap=TX.marble.rough; m.roughness=1; m.metalness=0; m.envMapIntensity=1; } return m; });   // the boxes are blocks of pastel marble
 function makeCrate([x,y,z,h]){
   const rb=dynBox(x,y,z,h,h,h,M.crate,0.2); const col=rb.collider(0);
   { const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=boxMats[Math.abs(Math.round(x*7.3+y*3.1+z*5.7))%boxMats.length]; }
@@ -2760,7 +2815,7 @@ function armorTick(){ armorT-=DT; crushT-=DT; sparkBudget=20; armorBitsTick(); {
 const qTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#7a4a00'; x.font='900 104px system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('?',64,70);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
 const qMat=sparkMat(0xffd166,qTex);
-const brickMat=sparkMat(0xff7a3d);
+const brickMat=sparkMat(0xf2b48c,TX.granite&&TX.granite.map); if(TX.granite){ brickMat.roughnessMap=TX.granite.rough; brickMat.roughness=1; brickMat.metalness=0; }   // the heavy bricks are rose granite
 function makeBrick([x,y,z]){ const h=0.46, rb=dynBox(x,y,z,h,h,h,M.crate,7), col=rb.collider(0); col.setFriction(1.2);
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=brickMat;
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.05/DT);
