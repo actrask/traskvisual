@@ -51,6 +51,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
   <span class="chip" id="lvl">Level 1</span>
   <span class="chip" id="time">0.0s</span>
   <span class="chip" id="fails">Deaths 0</span>
+  <span class="chip" id="car" title="Golden carrots found on this level">🥕 0/3</span>
   <span class="sp"></span>
   <button class="ib" id="lbB" aria-label="Leaderboard">🏆</button>
   <button class="ib" id="pauseB" aria-label="Pause">⏸</button>
@@ -231,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261223-1808'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261223-1813'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2697,7 +2698,10 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
   const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,mystery:true}; props.push(pr); propByCol.set(col.handle,pr); }
 function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
   for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
-  if(near && armor.length<ARMOR.length){ giveArmor(6); }   /* one whole layer */                         // the power-up: a full suit of armor
+  if(near && armor.length<ARMOR.length){ // you never know what is in the box: usually one layer, sometimes more, now and then the lot
+    const r2=Math.random(), n=r2<0.5?6:r2<0.78?9:r2<0.93?12:24; giveArmor(n); hype(n===24?'JACKPOT!  +24 ARMOR':n===12?'BIG ONE!  +12':n===9?'NICE!  +9':'+6 ARMOR');
+    if(n>=12){ for(let k=0;k<(n===24?70:30);k++) emit(pos.x,pos.y,pos.z,rnd(-5,5),rnd(5,13),rnd(-5,5),rnd(0.05,0.1),rnd(1,1.8),1,pick([0xffd166,0xffffff,0xff5d8f,0x8ff4ff])); shake=Math.max(shake,n===24?0.5:0.25);
+      [0,0.07,0.14,0.21,0.3,0.42].slice(0,n===24?6:4).forEach((d,i)=>setTimeout(()=>tone(0.22,660*Math.pow(1.26,i),660*Math.pow(1.26,i),0.16,'triangle'),d*1000)); } }                         // the power-up: a full suit of armor
   else if(r<0.85 && near){ // it was a spring
     for(const p of B.list){ const jr=jointOf(p); if(p.impaled || (p!==T && jr && jr.broken)) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:15,z:lv.z},true); } padT=4; tone(0.4,160,700,0.24,'sine'); }
   else { // a shower of small boxes (each one counts toward a plate)
@@ -2785,7 +2789,7 @@ function updateDoll(){
 }
 
 // --- dying (short caption, camera stays on the mess), repair ---
-function die(why){ if(dead) return; dead=true; deadT=0; deadWhy=why; clearGrabOn(null); rumble(1,350);
+function die(why){ if(dead) return; dead=true; deadT=0; deadWhy=why; clearGrabOn(null); rumble(1,350); try{ hookDeath(); }catch(_){}
  }
 function repairBunny(){
   clearCuts();
@@ -2837,7 +2841,7 @@ function respawn(byHand){
   if(!byHand){ fails++; $('fails').textContent=failWord()+fails; }
   camPos.set(cp.pos.x, cp.pos.y+3, 10); camGy=cp.pos.y; camV=0; coyoteT=jumpBufT=jumpRise=stallT=stuckT=0; boostN=0;
 }
-function tickCp(){ const x=T.body.translation().x; if(!dead && grounded) for(const c of checkpoints) if(c.lv===level && x>c.x+0.5 && c.x>cp.x) cp=c; }
+function tickCp(){ const x=T.body.translation().x; if(!dead && grounded) for(const c of checkpoints) if(c.lv===level && x>c.x+0.5 && c.x>cp.x){ cp=c; try{ hookCp(c); }catch(_){} } }
 function animateObstacles(t){
   fh2Animate(t);
   for(const o of spinners) o.body.setNextKinematicRotation(tmpQ.setFromAxisAngle(Y,t*1.6+o.ph));
@@ -2900,7 +2904,7 @@ function frame(now){
       const sg=(p[3]*c[3]+p[4]*c[4]+p[5]*c[5]+p[6]*c[6])<0?-a:a;
       m.quaternion.set(p[3]*b+c[3]*sg,p[4]*b+c[4]*sg,p[5]*b+c[5]*sg,p[6]*b+c[6]*sg).normalize(); } }
   const tp=inPit?pitFocus.clone():(dead && grFocusOn)?grFocus.clone():T.mesh.position.clone(); // camera follows the blended position, so it doesn't shimmer against the bunny
-  tickFps(now);
+  tickFps(now); hookFrame(dt,tp);
   { // the buttons say what they will do right now: at a wall GRAB becomes CLIMB, in the air FLOP becomes GLIDE, and a short hint spells out the wall
     const w=!dead && !climbing && WALLS.find(w=>tp.x>w.x-2.4 && tp.x<w.x+0.5 && tp.y<w.top+0.9), air=!dead && !grounded && airT>0.1;
     const rt=dead && deadT>0.6 && !pending;
@@ -2991,16 +2995,56 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused
     b.onclick=()=>{ try{ const r=fsEl()?out.call(document):req.call(el); if(r&&r.catch) r.catch(()=>{}); }catch(e){} };
     const sync=()=>{ b.style.opacity=fsEl()?1:0.75; b.textContent=fsEl()?'🗗':'⛶'; }; document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync); } }
 function showWin(){
-  const last=level===levels.length-1;
-  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b>${(simT-t0).toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')}<br>${pg()?'':`${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br>`}<button id="again">${last?'Back to level 1':'Next level'}</button><div id="lbBox">Loading fastest times…</div>`;
-  lbAfterWin(level,Math.round((simT-t0)*1000));
+  const last=level===levels.length-1, ms=Math.round((simT-t0)*1000), secs=ms/1000, par=PAR[level], rec=recGet(level), newBest=!rec.ms || ms<rec.ms, off=rec.ms?(ms-rec.ms)/1000:0;
+  const got=[true, secs<=par, fails===0]; rec.stars=[0,1,2].map(i=>!!(got[i] || (rec.stars&&rec.stars[i]))); if(newBest) rec.ms=ms; rec.runs=(rec.runs||0)+1; recPut(level,rec);
+  const nStars=rec.stars.filter(Boolean).length, found=(rec.carrots||[]).filter(Boolean).length;
+  // what to go back for, nearest first: the thing he only just missed is named with how close it was
+  const next=!rec.stars[1]?`Next star: finish in ${par} s`+(secs-par<15?` (you were ${(secs-par).toFixed(1)} s over)`:''):!rec.stars[2]?`Next star: finish without ${pg()?'a retry':'dying'}`+(fails<=2?` (only ${fails} this run)`:''):found<3?`Still out there: ${3-found} golden carrot${3-found>1?'s':''}`:'Everything found on this level. Now chase the board.';
+  $('msgIn').innerHTML=`<b>${last?'All levels done!':'Level '+(level+1)+' done!'}</b><div style="font-size:34px;letter-spacing:8px;line-height:1.1;margin:2px 0 4px">${[0,1,2].map(i=>`<span style="color:${rec.stars[i]?'#ffd166':'#3a4652'};${got[i]&&rec.stars[i]?'text-shadow:0 0 14px #ffd166':''}">★</span>`).join('')}</div>${secs.toFixed(1)} seconds · ${fails} ${pg()?(fails===1?'retry':'retries'):(fails===1?'death':'deaths')} · 🥕 ${found}/3<br><span style="color:${newBest?'#8ff4ff':'#9fb0bb'}">${newBest?(rec.runs>1?'NEW BEST!':'First time through'):`Best ${(rec.ms/1000).toFixed(1)} s · ${off.toFixed(1)} s off it`}</span><br>${pg()?'':`${B.joints.length-B.joints.filter(j=>j.broken).length} of ${B.joints.length} body parts still attached · ${limbsLost} lost along the way<br>`}<span style="color:#ffd98a">${next}</span><br><button id="again">${last?'Back to level 1':'Next level'}</button> <button id="rerun" style="background:#2a3b47;color:#dfe9ee">Run it again</button><div id="lbBox">Loading fastest times…</div>`;
+  if(newBest && rec.runs>1){ [0,0.08,0.16,0.26].forEach((d,i)=>setTimeout(()=>tone(0.25,523*Math.pow(1.26,i),523*Math.pow(1.26,i),0.15,'triangle'),d*1000)); }
+  lbAfterWin(level,ms);
   $('msg').style.display='grid';
   $('again').onclick=()=>{ $('msg').style.display='none'; keepArmor=true; setLevel((level+1)%levels.length); };   // what he is wearing at the finish, he starts the next level in
+  $('rerun').onclick=()=>{ $('msg').style.display='none'; setLevel(level); };
 }
+// ===== reasons to go again =====
+// Built from what the research on why people keep playing actually supports (and leaving out what it shows does harm):
+//  - a clear next goal that is always just in reach: three stars a level (finish, beat the clock, no deaths), a best time, and the card says which is nearest
+//  - near misses named as near misses: die within sight of a flag and it tells you how many meters short you were
+//  - rewards you cannot predict: the armor box pays 6, 9, 12 or a jackpot of 24
+//  - streaks: flags reached in a row without dying pay out more each time
+//  - things to find: three golden carrots a level, one easy (on the line of the last jump), one risky (in a magnet's beam), one that takes a trick (over the slicer)
+//  - progress you can see: a bar across the top of the screen for how far through the level he is
+// Nothing here is timed to bring anyone back on a schedule, nothing is lost by stopping, and there is nothing to buy.
+const PAR=[70,70,80], recKey=l=>'flophop2-rec-'+(pg()?'pg-':'')+l;
+function recGet(l){ try{ return JSON.parse(localStorage.getItem(recKey(l))||'{}')||{}; }catch(_){ return {}; } }
+function recPut(l,r){ try{ localStorage.setItem(recKey(l),JSON.stringify(r)); }catch(_){} }
+let cpStreak=0, cpClean=true;
+function hookDeath(){ cpStreak=0; cpClean=false; if(done) return; const L=levels[level], x=T.body.translation().x; let nx=L.goal.x, flag=false; for(const c of checkpoints) if(c.lv===level && c.x>x && c.x<nx){ nx=c.x; flag=true; }
+  const d=nx-x; if(d>0.5 && d<14) setTimeout(()=>{ if(dead) hype('SO CLOSE!  '+Math.max(1,Math.round(d))+' m from the '+(flag?'flag':'finish')); },650); }
+function hookCp(c){ if(cpClean){ cpStreak++; if(cpStreak>=2){ const n=Math.min(4,Math.floor(cpStreak/2)); hype('FLAWLESS x'+cpStreak+'  +'+n); giveArmor(n); tone(0.12,880,1320,0.1,'triangle'); } } else cpStreak=0; cpClean=true; }
+// --- golden carrots ---
+const carrots=[], carrotG=new THREE.ConeGeometry(0.22,0.7,10), carrotM=new THREE.MeshStandardMaterial({color:0xffb020,emissive:0xff8a00,emissiveIntensity:0.9,roughness:0.35,metalness:0.6}), leafM=new THREE.MeshStandardMaterial({color:0x58d06a,emissive:0x1f7a2e,emissiveIntensity:0.5});
+function carrotAt(lv,i,x,y,r){ const g=new THREE.Group(); const c=new THREE.Mesh(carrotG,carrotM); c.rotation.z=Math.PI; g.add(c); for(let k=0;k<3;k++){ const lf=new THREE.Mesh(new THREE.SphereGeometry(0.1,8,6),leafM); lf.scale.set(0.6,2,0.6); lf.position.set((k-1)*0.1,0.48,0); lf.rotation.z=-(k-1)*0.45; g.add(lf); }
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.03,6,28),new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.6,blending:THREE.AdditiveBlending,depthWrite:false})); g.add(halo);
+  g.position.set(x,y,0); g.scale.setScalar(1.5); scene.add(g); carrots.push({lv,i,x,y,r,g,halo,got:false}); }
+levels.forEach((L,lv)=>{ const inL=x=>x>L.x0 && x<L.goal.x+20;
+  const sx=(window.__slicers||[]).filter(inL).sort((a,b)=>a-b)[0]; if(sx!==undefined) carrotAt(lv,0,sx,gy(sx)+6.5,1.4);                     // over the slicer: ride the beam up to it
+  const mg=magnets.filter(m=>inL(m.x)).sort((a,b)=>a.x-b.x)[0]; if(mg) carrotAt(lv,1,mg.x,gy(mg.x)+2.9,1.3);                               // in the magnet's beam at jump height: time it, or pay a third of your armor
+  const rv=ravines.filter(r=>inL(r.a)).sort((a,b)=>b.a-a.a)[0]; if(rv) carrotAt(lv,2,(rv.a+rv.b)/2,rv.y+[12.6,3.0,3.4][lv],2.4); });           // over the last pit, on the line a clean crossing takes: the easy one, there to be found first
+function carrotSync(){ const rec=recGet(level), have=rec.carrots||[]; let n=0; for(const c of carrots){ if(c.lv!==level) continue; c.got=!!have[c.i]; if(c.got) n++; c.g.traverse(o=>{ if(o.isMesh && o!==c.halo){ o.material=c.got?ghostCarrotM:(o.geometry===carrotG?carrotM:leafM); } }); c.halo.visible=!c.got; } const el=$('car'); if(el) el.textContent='🥕 '+n+'/3'; }
+const ghostCarrotM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.12,depthWrite:false});
+let hookLevel=-1, barT=0; const bar=document.createElement('div'); bar.style.cssText='position:fixed;left:0;top:0;height:4px;width:0;z-index:7;pointer-events:none;background:linear-gradient(90deg,#ff5d8f,#ffd166);box-shadow:0 0 8px #ffd166;transition:width .25s linear'; document.body.appendChild(bar);
+function hookFrame(dt,tp){ if(hookLevel!==level || hookPg!==pg()){ hookLevel=level; hookPg=pg(); cpStreak=0; cpClean=true; carrotSync(); }
+  for(const c of carrots){ if(c.lv!==level || Math.abs(c.x-tp.x)>45) continue; c.g.rotation.y+=dt*2.2; c.g.position.y=c.y+Math.sin(simT*2.4+c.i)*0.18; c.halo.rotation.x=Math.PI/2+Math.sin(simT*1.7)*0.4; c.halo.scale.setScalar(1+0.15*Math.sin(simT*5));
+    if(!c.got && !dead && Math.hypot(tp.x-c.x,tp.y-c.y)<c.r){ const rec=recGet(level); rec.carrots=rec.carrots||[]; rec.carrots[c.i]=true; recPut(level,rec); carrotSync(); const n=rec.carrots.filter(Boolean).length;
+      hype('GOLDEN CARROT  '+n+'/3'); giveArmor(2); for(let k=0;k<40;k++) emit(c.x,c.y,0,rnd(-4,4),rnd(2,9),rnd(-4,4),rnd(0.05,0.09),rnd(0.8,1.5),1,pick([0xffd166,0xffb020,0xffffff])); [0,0.07,0.14,0.24].forEach((d,i)=>setTimeout(()=>tone(0.2,784*Math.pow(1.19,i),784*Math.pow(1.19,i),0.15,'triangle'),d*1000)); rumble(0.4,160); } }
+  if((barT+=dt)>0.25){ barT=0; const L=levels[level]; bar.style.width=(Math.max(0,Math.min(1,(tp.x-L.x0)/(L.goal.x-L.x0)))*100).toFixed(1)+'%'; } }
+let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
