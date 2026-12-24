@@ -82,9 +82,10 @@ export async function onRequestPost({ request, env }) {
     r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model: env.MARGIN_MODEL || MODEL, max_tokens: MAX_TOKENS, system, messages: msgs }) });
-  } catch { return json({ error: 'down' }, 502); }
-  if (!r.ok) return json({ error: 'down', status: r.status }, 502);
+  } catch { return json({ error: 'down', why: 'fetch' }); }
+  // Errors go back as 200 with an error field: Cloudflare replaces a 502 body with its own page.
+  if (!r.ok) { let t = ''; try { t = (await r.text()).slice(0, 300); } catch {} return json({ error: 'down', status: r.status, why: t }); }
   const d = await r.json();
   const a = (d.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();
-  return a ? json({ a }) : json({ error: 'down' }, 502);
+  return a ? json({ a }) : json({ error: 'down', why: 'empty', stop: d.stop_reason || null });
 }
