@@ -3,7 +3,7 @@
 // Needs the Pages secret ANTHROPIC_API_KEY. Without it the desk answers 503 {error:'closed'} and the widget says so.
 // Spending guards (D1): PER_DAY questions per visitor per day, MONTH_CAP questions per calendar month for everyone.
 // No IP address is stored: the visitor id is a hash salted with a value thrown away every day. Questions are not stored.
-const MODEL = 'claude-haiku-5-5', MAX_TOKENS = 380, PER_DAY = 25, MONTH_CAP = 15000, MAX_Q = 500, MAX_TEXT = 7000, MAX_TURNS = 6;
+const MODEL = 'claude-haiku-5-5', MAX_TOKENS = 1600, PER_DAY = 25, MONTH_CAP = 15000, MAX_Q = 500, MAX_TEXT = 7000, MAX_TURNS = 6;
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
   'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: HEAD });
