@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-1700'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-1714'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -506,7 +506,7 @@ S(1,['KEEP','BOUNCING']); flat(4); bpad(12); grate(6.3); bpad(12); grate(6.3); b
 S(1,['PIZZA CUTTER','PICK A SIDE']); flat(11); at(pizza,-4.5,0);
 chaseRun(52,'rock'); flat(4);
 triple();
-S(1.5,['BLADES!','FLOP TO DUCK']); flat(3); even(9); at(rotor,-4.5,0); flat(3); at(checkpoint,-1.5);
+S(1.5,['BLADES!','FLOP TO DUCK']); flat(3); even(13); at(rotor,-6.5,0); flat(3); at(checkpoint,-1.5);
 feast();
 S(1,['THE BIG ONE']); dip(14,3.6); bpad(20,3,7); even(1); chasm(9); even(6); at(checkpoint,-4.5); at(crateWall,-1.2); flat(8); finish();
 
@@ -534,7 +534,7 @@ S(1,['THE SLICER','TIME IT']); flat(11); at(slicer,-4.5,0.3); at(checkpoint,-1);
 S(1,['SCISSORS','FLOP UNDER']); flat(11); at(scissors,-4.5,0); at(checkpoint,-1);
 S(1,['CROSSWIND',"DON'T FLOP"]); flat(4); gustOn(-1); { const a=lx; flat(19); later.push(()=>{ spikes(a+4,a+8,-W,-0.7); spikes(a+12,a+16,-W,-0.7); }); } gustOff(); flat(4); at(checkpoint,-2.5);
 gustOn(1); { const a=lx; arrowRun(13); later.push(()=>{ spikes(a+2,a+11,1.0,W); }); } gustOff(); flat(3);
-S(1.5,['BLADES!','FLOP TO DUCK']); flat(3); even(9); at(rotor,-4.5,0.7); flat(3); at(checkpoint,-1.5);
+S(1.5,['BLADES!','FLOP TO DUCK']); flat(3); even(13); at(rotor,-6.5,0.7); flat(3); at(checkpoint,-1.5);
 gustOn(-1); chaseRun(54,'reel'); gustOff(); flat(4);
 triple();
 S(1,['FLOAT OVER','THE GRATERS']); flat(4); even(1.2); fan(4); grate(6); fan(5); grate(6.5); fan(5); grate(5); even(2); flat(6); at(checkpoint,-4);
@@ -2765,7 +2765,7 @@ function chinkOff(a,quiet){ armor.splice(armor.indexOf(a),1); a.off=stepN; a.gho
 }
 // the upper layers put a spring in his step: from layer four up, each layer adds 7% to the jump's push. At layer ten he leaves the ground half again as fast
 // and goes a little over twice as high
-function jumpArmor(){ let top=0; for(const e of armor){ const t=tierOf(e); if(t>top) top=t; } return 1.065*(1+0.07*Math.max(0,top/2-3)); }   /* the 1.065 keeps his bare jump at the 2 m it was before his legs grew */
+function jumpArmor(){ let top=0; for(const e of armor){ const t=tierOf(e); if(t>top) top=t; } return 1.142*(1+0.07*Math.max(0,top/2-3)); }   /* 1.142: his legs are 0.3 m longer, so his feet hang 0.3 m lower. The jump is 0.3 m higher (2.3 m at the body) so that his feet clear what they always cleared: arrows, low blades, the lips of the graters */
 // ---- crushed armor breaks up ----
 // A plate knocked loose in the pit does not stay whole. Every time it is struck, and all the while it is between the gears, it breaks: one plate into three
 // pieces, each of those into two, and those into two again, every generation a little over half the size of the last. What reaches the floor is scrap.
@@ -2878,12 +2878,13 @@ function handleEvents(){
     if(hz.mul>1 && dv>3) blood(V(p.body.translation()),8,3);
     if(hz.mul===2 && dv>3 && !pg() && goreClock>clangT){ clangT=goreClock+0.12; gsnd(dv>9?'metalH':'metal',Math.min(0.8,0.2+dv*0.04),0.9); gsnd('punch',Math.min(0.9,0.3+dv*0.05),0.85); } // hammers and saws ring when they connect
     const soft=!(hz.mul>1 || hz.min); // anything that isn't a hazard: ground, stairs, walls, crates and their broken pieces
+    if(hz===GROUND && gaitWas && /^(foot|shin|leg)/.test(p.name)) continue;   // his own footsteps are not blows. With longer legs the feet come down harder, and in family mode every step was counting as a knock that dazed him
     if(hz===GROUND){ if(/^(foot|shin)/.test(p.name)) dv*=0.5; if(inp.flop) dv*=0.5; if(padT>0) dv*=0.35; }   // coming down off a bounce or out of the wind is a soft landing
     if(soft) dv=Math.min(dv,TH[keyOf(p.name)]*gm()*0.95); // falls bang you up (limp falls less so) but never tear anything off
     hitPart(p,dv,soft); }
 }
 function hitPart(p,dv,soft=false){ // soft: a knock against something that isn't a hazard. It can thud, hurt and dislocate, but it never sprays blood
-  if(pg()){ maxImp[p.name]=Math.max(maxImp[p.name]||0,dv); if(grace<=0 && dv>7) bonk(V(B.parts.head.body.translation()),dv>12); return; }
+  if(pg()){ maxImp[p.name]=Math.max(maxImp[p.name]||0,dv);   /* a foot or leg meeting the floor, a step or a box is walking, not a knock: it never dazes him */ if(grace<=0 && dv>7 && !(soft && /^(foot|shin|leg)/.test(p.name))) bonk(V(B.parts.head.body.translation()),dv>12); return; }
   const key=keyOf(p.name);
   maxImp[p.name]=Math.max(maxImp[p.name]||0,dv);
   if(grace>0) return;
@@ -3174,7 +3175,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,get world(){return world},carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
