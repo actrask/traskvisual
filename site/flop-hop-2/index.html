@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261223-1834'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261223-2044'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2594,24 +2594,34 @@ for(let t=9;t<=MAXT;t++){ const k=t-3, M2=()=>tierMat(t);
       for(let i=0;i<1+k;i++){ const a=(i-(k)/2)*0.45; spike(m,M2().spike,0.2*Math.sin(a),0.02,0.3+0.03*k,0.3+0.06*k,0.045,Math.PI/2-0.5,-a); } return m; }])); }
 const slotOf=e=>e.name.replace(/\d+$/,''), tierOf=e=>+e.name.match(/\d+$/)[0];
 // every layer is larger than the one under it, on a curve that takes off toward the end: each layer is 1.26 times the one under it: layer 4 is twice layer 1, layer 7 four times, layer 10 eight times
-const tierScale=t=>Math.pow(1.26,t-1);
-ARMOR.sort((a,b)=>+a[0].match(/\d+$/)[0]-+b[0].match(/\d+$/)[0]);   // handed out layer by layer, inside out
-for(const e of ARMOR){ const t=+e[0].match(/\d+$/)[0], make=e[2], f=tierScale(t)/(t>8?1+0.16*(t-3):1); const rad=({chest:0.5,helm:0.42,guardL:0.27,guardR:0.27,greaveL:0.26,greaveR:0.26})[e[0].replace(/\d+$/,'')]*tierScale(t);
-  e[2]=()=>{ const m=make(); if(t>1) m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0;
-    // it grows on: each new piece starts as a speck and swells to size with a bounce, one after another when several come at once
-    m.userData.s0=m.scale.clone(); m.userData.g=-growLag; growLag=Math.min(1.2,growLag+0.09); m.scale.setScalar(0.0001); return m; }; }
+// Twenty steps now, shown as layers 0.5 to 10. Every whole layer keeps the suit it had; between each pair there is a half-step: the next suit up, but in a
+// rougher finish of its own (leather before mail, verdigris before plate, rust before iron and so on) and sized in between. Bare and layer 10 are as they were:
+// the size curve still ends at eight times layer 1. Internally a piece's number is twice its layer (1 = layer 0.5, 20 = layer 10).
+const tierScale=n=>Math.pow(1.26,(n-1)*9/19);
+const HALF_TINT=[0,0x8a5a2b,0x6f8a7a,0x7a3b22,0x4f6fa8,0xe09a78,0x4a1f5a,0xcfc4a0,0xbfe0ea,0,0], halfMats={};
+const halfMat=(m,t0)=>{ const k=m.uuid+':'+t0; if(halfMats[k]) return halfMats[k]; const c=m.clone();
+  if(m.transparent || !HALF_TINT[t0]){ if(c.color) c.color.offsetHSL(0.5,0,-0.05); if(c.emissive) c.emissive.offsetHSL(0.5,0,0); c.opacity=Math.min(1,(m.opacity||1)*0.8); }                       // the see-through suits: the opposite hue, a little fainter
+  else { const tint=new THREE.Color(HALF_TINT[t0]); if(c.color) c.color.lerp(tint,0.72); if('roughness' in c) c.roughness=Math.min(1,c.roughness+0.3); if('metalness' in c) c.metalness*=0.75; if(c.emissive){ c.emissive.lerp(tint,0.6); c.emissiveIntensity=(c.emissiveIntensity||0)*0.6; } }
+  return halfMats[k]=c; };
+{ const old=ARMOR.splice(0).sort((p,q)=>+p[0].match(/\d+$/)[0]-+q[0].match(/\d+$/)[0]);
+  for(const e of old){ const t0=+e[0].match(/\d+$/)[0], slot=e[0].replace(/\d+$/,''), make=e[2];
+    for(const half of [1,0]){ const n=2*t0-half, f=tierScale(n)/(t0>8?1+0.16*(t0-3):1), rad=({chest:0.5,helm:0.42,guardL:0.27,guardR:0.27,greaveL:0.26,greaveR:0.26})[slot]*tierScale(n);
+      ARMOR.push([slot+n,e[1],()=>{ const m=make(); if(half) m.traverse(c=>{ if(c.isMesh) c.material=halfMat(c.material,t0); }); m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0;
+        // it grows on: each new piece starts as a speck and swells to size with a bounce, one after another when several come at once
+        m.userData.s0=m.scale.clone(); m.userData.g=-growLag; growLag=Math.min(1.2,growLag+0.09); m.scale.setScalar(0.0001); return m; }]); } }
+  ARMOR.sort((p,q)=>+p[0].match(/\d+$/)[0]-+q[0].match(/\d+$/)[0]); }   // handed out layer by layer, inside out
 let armorBig=1, armorAim=1, suitLift=0, growLag=0;
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=3;
 const armorBox=document.createElement('div'); armorBox.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 50px);transform:translateX(-50%);z-index:6;pointer-events:none;text-align:center;font-family:VT323,monospace;line-height:1;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);white-space:nowrap';
 armorBox.innerHTML='<div id="armorN" style="font-size:34px;letter-spacing:1px"></div><div id="armorPips" style="margin-top:3px"></div>'; document.body.appendChild(armorBox);
-let armorShown=-1; const tierHex=t=>t>8?'#'+new THREE.Color().setHSL(TIERH[t],0.9,0.7).getHexString():['#ff8fa3','#ffd98a','#e8eef5','#9aa6b4','#8fb4ff','#ffc23a','#e0405a','#f6f3ea','#8ff4ff'][t];
+let armorShown=-1; const tierHex=n=>{ const t=Math.ceil(n/2); return tierHex0(t); }, tierHex0=t=>t>8?'#'+new THREE.Color().setHSL(TIERH[t],0.9,0.7).getHexString():['#ff8fa3','#ffd98a','#e8eef5','#9aa6b4','#8fb4ff','#ffc23a','#e0405a','#f6f3ea','#8ff4ff'][t];
 function armorHud(){ const el=$('armorH'); if(!el) return; const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0);
   { const col=tierHex(top), n=$('armorN');
-    n.textContent=armor.length?'ARMOR '+armor.length+'  ·  LAYER '+top+'/'+MAXT:'NO ARMOR'; n.style.color=col; n.style.fontSize=armor.length?'34px':'22px'; n.style.opacity=armor.length?1:0.75;
-    $('armorPips').innerHTML=armor.length?Array.from({length:MAXT},(_,i)=>{ const t=i+1, c=tierHex(t), w=6+t*1.6; return '<span style="display:inline-block;vertical-align:bottom;width:'+w+'px;height:'+w+'px;margin:0 2px;border-radius:2px;border:1.5px solid '+c+';background:'+(t<=top?c:'transparent')+';opacity:'+(t<=top?1:0.35)+'"></span>'; }).join(''):'';
-    if(armorShown>=0 && armor.length!==armorShown && n.animate) n.animate([{transform:'scale('+(armor.length>armorShown?1.6:0.8)+')',filter:'brightness(2.2)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:380,easing:'ease-out'}); armorShown=armor.length; } el.textContent=(armor.length?'Armor '+armor.length+' · layer '+top:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=tierHex(top); }
+    n.textContent=armor.length?'ARMOR '+armor.length+'  ·  LAYER '+(top/2)+'/'+MAXT:'NO ARMOR'; n.style.color=col; n.style.fontSize=armor.length?'34px':'22px'; n.style.opacity=armor.length?1:0.75;
+    $('armorPips').innerHTML=armor.length?Array.from({length:MAXT},(_,i)=>{ const t=i+1, c=tierHex0(t), w=6+t*1.6, full=top>=2*t, part=top===2*t-1; return '<span style="display:inline-block;vertical-align:bottom;width:'+w+'px;height:'+w+'px;margin:0 2px;border-radius:2px;border:1.5px solid '+c+';background:'+(full?c:part?'linear-gradient(90deg,'+c+' 50%,transparent 50%)':'transparent')+';opacity:'+(full||part?1:0.35)+'"></span>'; }).join(''):'';   /* a square fills half at the half-step, whole at the layer */
+    if(armorShown>=0 && armor.length!==armorShown && n.animate) n.animate([{transform:'scale('+(armor.length>armorShown?1.6:0.8)+')',filter:'brightness(2.2)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:380,easing:'ease-out'}); armorShown=armor.length; } el.textContent=(armor.length?'Armor '+armor.length+' · layer '+(top/2):'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=tierHex(top); }
 function giveArmor(n){ let got=0;
   for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
     const mesh=make(); mesh.castShadow=true; if(pg()) mesh.traverse(o=>{ if(o.geometry && o.geometry.type==='ConeGeometry') o.visible=false; });   /* family mode: the same suit with nothing pointed on it */ part.mesh.add(mesh); const e={name,part,mesh,on:stepN,off:null,ghost:null}; armor.push(e); armorLog.push(e); got++; }
@@ -2642,7 +2652,7 @@ function chinkOff(a,quiet){ armor.splice(armor.indexOf(a),1); a.off=stepN; a.gho
 }
 // the upper layers put a spring in his step: from layer four up, each layer adds 7% to the jump's push. At layer ten he leaves the ground half again as fast
 // and goes a little over twice as high
-function jumpArmor(){ let top=0; for(const e of armor){ const t=tierOf(e); if(t>top) top=t; } return 1+0.07*Math.max(0,top-3); }
+function jumpArmor(){ let top=0; for(const e of armor){ const t=tierOf(e); if(t>top) top=t; } return 1+0.07*Math.max(0,top/2-3); }
 // ---- crushed armor breaks up ----
 // A plate knocked loose in the pit does not stay whole. Every time it is struck, and all the while it is between the gears, it breaks: one plate into three
 // pieces, each of those into two, and those into two again, every generation a little over half the size of the last. What reaches the floor is scrap.
@@ -2930,7 +2940,7 @@ function frame(now){
     growLag=Math.max(0,growLag-dt*1.5);
     for(const e of armor){ const m=e.mesh, u=m.userData; if(!u.p0) continue;
       if(u.g<1){ const was=u.g; u.g=Math.min(1,u.g+dt/0.42); const k=Math.max(0,u.g), c1=2.2, eb=1+(c1+1)*Math.pow(k-1,3)+c1*Math.pow(k-1,2); m.scale.copy(u.s0).multiplyScalar(Math.max(0.0001,eb));   // ease-out-back: overshoots about 15% and settles
-        if(was<=0 && u.g>0 && m.visible){ tone(0.09,520+tierOf(e)*90,900+tierOf(e)*120,0.05,'triangle'); } if(u.g>=1) m.scale.copy(u.s0); }
+        if(was<=0 && u.g>0 && m.visible){ tone(0.09,520+tierOf(e)*45,900+tierOf(e)*60,0.05,'triangle'); } if(u.g>=1) m.scale.copy(u.s0); }
       if(!m.visible){ if(u.moved){ u.moved=false; m.position.copy(u.p0); } continue; }
       const E=(tierScale(tierOf(e))-1)*0.7, b=e.part.body.translation(); let dx=b.x-tb.x, dy=b.y-tb.y, dz=b.z-tb.z; if(dx*dx+dy*dy+dz*dz>4) dx=dy=dz=0;   // a limb that has come off keeps its piece on it
       u.dx=E*dx; u.dy=E*dy; u.dz=E*dz; vis.push(e);
