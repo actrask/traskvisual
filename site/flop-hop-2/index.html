@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261223-1821'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261223-1834'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -358,7 +358,7 @@ const G_WORLD = (0x0001<<16)|0xffff, G_BUNNY = (0x0002<<16)|0x0005, G_LIMB = (0x
 // ---------- levels: three courses built end to end on one walled track, separated by tall barriers ----------
 // Each section asks for one thing: slide, climb (grab), time a hazard, steer, ride (grab), dodge.
 const LM = new THREE.Matrix4();
-const W = 3;                       // half-width of the track (walls at ±W)
+const W = 4;                       // half-width of the track (walls at ±W). A third wider than it was (3)
 const checkpoints = [];            // {x, pos, lv}
 const levels = [];                 // {x0, goal:Vector3, carrot}
 const segs = [];                   // {ax,ay,bx,by,kind,lv}  kind: g ground, s slide
@@ -745,7 +745,7 @@ function scissors(x,ph){ tallX.push(x); const y0=gy(x), H=0.82, L=2*W+1.0, pz=-(
       return dx<sd*Math.tan(o.prev)+0.05 && dx>sd*Math.tan(o.th)-rad-0.06; } };
   blades.push(o); }
 // the slicer: seven blades side by side, edge down, hung in a frame. They drop together and whatever is underneath comes apart in slabs
-function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).push(x); const y0=gy(x), TOP=3.3, HL=0.85, ZS=[-2.1,-1.4,-0.7,0,0.7,1.4,2.1], g=new THREE.Group();
+function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).push(x); const y0=gy(x), TOP=3.3, HL=0.85, ZS=Array.from({length:2*Math.floor((W-0.9)/0.7)+1},(_,i)=>(i-Math.floor((W-0.9)/0.7))*0.7), g=new THREE.Group();
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
   const f=new THREE.Group(); f.position.set(x,y0,0); scene.add(f);
   add(new THREE.BoxGeometry(0.34,5.6,0.26),M.side,0,2.8,-(W+0.2),f); for(const sz of [-1,1]) add(new THREE.BoxGeometry(0.1,5.5,0.08),steelM,0,2.75,sz*(W+0.05),f);
@@ -875,7 +875,7 @@ function lumpGeo(seed,amp,seg=40,sq=1){ const g=new THREE.SphereGeometry(1,seg,M
     const k=0.8+0.34*(r-1)/amp+0.06*Math.sin(7*d.x+5*d.z)*Math.sin(6*d.y); col[i*3]=k; col[i*3+1]=k*0.985; col[i*3+2]=k*1.02; }
   g.setAttribute('color',new THREE.BufferAttribute(col,3)); return g; }
 // --- the chase: a boulder as wide as most of the track drops in behind you on a sprint straight and rolls you down. Outrun it to the wall ---
-const CH_R=2.2, CH_AX=new THREE.Vector3(0,0,1), REELZ=[-2.25,-1.35,-0.45,0.45,1.35,2.25]; let chase=null;
+const CH_R=2.9, CH_AX=new THREE.Vector3(0,0,1), REELZ=[-3.15,-2.25,-1.35,-0.45,0.45,1.35,2.25,3.15]; let chase=null;
 { const g=new THREE.Group(), rock=new THREE.Mesh(lumpGeo(7,0.2,72).scale(CH_R*0.94,CH_R*0.94,CH_R*0.94),rockM); rock.castShadow=true; g.add(rock); sharp.push(rock);
   const cv=document.createElement('canvas'); cv.width=256; cv.height=128; const c=cv.getContext('2d'); ['#ff5d8f','#fff3f7','#7fd6c2','#fff3f7','#ffd166','#fff3f7'].forEach((col,i)=>{ c.fillStyle=col; c.fillRect(i*256/6,0,256/6+1,128); });
   const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; const ball=new THREE.Mesh(new THREE.SphereGeometry(CH_R,28,18),new THREE.MeshStandardMaterial({map:tx,roughness:0.35})); ball.castShadow=true; g.add(ball); soft.push(ball); // family mode: a giant beach ball
@@ -2139,7 +2139,7 @@ function spikeCheck(){
 
 // --- arrows: volleys fly down the track at chest height. Normal ones stick in the bunny; fast red ones tear straight through. ---
 // Flopping drops the bunny under them. In family mode they are suction darts that stick and bonk.
-const arrows=[], LANES=[-2.3,-0.8,0.8,2.3];
+const arrows=[], LANES=[-3.2,-1.6,0,1.6,3.2];
 const shaftM=new THREE.MeshStandardMaterial({color:0xd8c9a3,roughness:0.8}), tipM=M.metal,
   fletchM=new THREE.MeshStandardMaterial({color:0xfff35c,side:THREE.DoubleSide}), fastM=new THREE.MeshStandardMaterial({color:0xff2b4a,emissive:0x7a0010,side:THREE.DoubleSide}),
   dartM=new THREE.MeshStandardMaterial({color:0x5ad1ff,roughness:0.6}), cupM=new THREE.MeshStandardMaterial({color:0xff7a3d,roughness:0.5});
@@ -2331,7 +2331,7 @@ function arrowTick(t){
   const px=T.body.translation().x;
   for(const Z of arrowZones){ // a volley every 1.4 s while the bunny is in or near the run; one lane is left open, except every fourth volley
     if(px<Z.x0-7 || px>Z.x1-1.5 || dead || t-Z.last<1.4) continue;
-    Z.last=t; const k=Z.n++, all=k%4===3, skip=k%4;
+    Z.last=t; const k=Z.n++, all=k%4===3, skip=(k*2)%LANES.length;
     noise(.22,1500,420,.1,'bandpass',0.9); // one soft whoosh for the whole volley
     LANES.forEach((z,i)=>{ if(!all && i===skip) return; fireArrow(Z,z+0.35*Math.sin(k*2.7+i*1.9),1.2+0.3*((k+i)%2),!all && (k+i)%5===0); });
   }
@@ -2632,7 +2632,7 @@ function sparks(at,n,power){ const tv=T.body.linvel(), bx=-tv.x*0.35, bz=-tv.z*0
 const armorLog=[];
 function armorAt(step){ const by={};
   for(const e of armorLog){ const o=e.off==null?e.mesh:e.ghost; if(!o) continue; o.visible=false; if(step>=e.on && (e.off==null || step<e.off)) (by[slotOf(e)]||(by[slotOf(e)]=[])).push(e); }
-  for(const sl in by){ const l=by[sl].sort((a,b)=>tierOf(b)-tierOf(a)); for(let i=0;i<Math.min(2,l.length);i++) (l[i].off==null?l[i].mesh:l[i].ghost).visible=true; } }
+  for(const sl in by){ const l=by[sl].sort((a,b)=>tierOf(b)-tierOf(a)); for(let i=0;i<Math.min(4,l.length);i++) (l[i].off==null?l[i].mesh:l[i].ghost).visible=true; } }   /* the outer four layers on each region are drawn (it was two) */
 function chinkOff(a,quiet){ armor.splice(armor.indexOf(a),1); a.off=stepN; a.ghost=a.mesh.clone(); a.ghost.visible=false; a.part.mesh.add(a.ghost); a.mesh.visible=true;
   if(quiet===2){ a.part.mesh.remove(a.mesh); return; }
   const wp=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(); a.mesh.updateWorldMatrix(true,false); a.mesh.matrixWorld.decompose(wp,wq,ws); a.part.mesh.remove(a.mesh); scene.add(a.mesh); a.mesh.position.copy(wp); a.mesh.quaternion.copy(wq); a.mesh.scale.copy(ws);
@@ -3018,7 +3018,6 @@ function showWin(){
 //  - a clear next goal that is always just in reach: three stars a level (finish, beat the clock, no deaths), a best time, and the card says which is nearest
 //  - near misses named as near misses: die within sight of a flag and it tells you how many meters short you were
 //  - rewards you cannot predict: the armor box pays 6, 9, 12 or a jackpot of 24
-//  - streaks: flags reached in a row without dying pay out more each time
 //  - things to find: three golden carrots a level, one easy (on the line of the last jump), one risky (in a magnet's beam), one that takes a trick (over the slicer)
 //  - progress you can see: a bar across the top of the screen for how far through the level he is
 // Nothing here is timed to bring anyone back on a schedule, nothing is lost by stopping, and there is nothing to buy.
@@ -3028,7 +3027,7 @@ function recPut(l,r){ try{ localStorage.setItem(recKey(l),JSON.stringify(r)); }c
 let cpStreak=0, cpClean=true;
 function hookDeath(){ cpStreak=0; cpClean=false; if(done) return; const L=levels[level], x=T.body.translation().x; let nx=L.goal.x, flag=false; for(const c of checkpoints) if(c.lv===level && c.x>x && c.x<nx){ nx=c.x; flag=true; }
   const d=nx-x; if(d>0.5 && d<14) setTimeout(()=>{ if(dead) hype('SO CLOSE!  '+Math.max(1,Math.round(d))+' m from the '+(flag?'flag':'finish')); },650); }
-function hookCp(c){ if(cpClean){ cpStreak++; if(cpStreak>=2){ const n=Math.min(4,Math.floor(cpStreak/2)); hype('FLAWLESS x'+cpStreak+'  +'+n); giveArmor(n); tone(0.12,880,1320,0.1,'triangle'); } } else cpStreak=0; cpClean=true; }
+function hookCp(c){ cpClean=true; }
 // --- golden carrots ---
 const carrots=[], carrotG=new THREE.ConeGeometry(0.22,0.7,10), carrotM=new THREE.MeshStandardMaterial({color:0xffb020,emissive:0xff8a00,emissiveIntensity:0.9,roughness:0.35,metalness:0.6}), leafM=new THREE.MeshStandardMaterial({color:0x58d06a,emissive:0x1f7a2e,emissiveIntensity:0.5});
 function carrotAt(lv,i,x,y,r){ const g=new THREE.Group(); const c=new THREE.Mesh(carrotG,carrotM); c.rotation.z=Math.PI; g.add(c); for(let k=0;k<3;k++){ const lf=new THREE.Mesh(new THREE.SphereGeometry(0.1,8,6),leafM); lf.scale.set(0.6,2,0.6); lf.position.set((k-1)*0.1,0.48,0); lf.rotation.z=-(k-1)*0.45; g.add(lf); }
