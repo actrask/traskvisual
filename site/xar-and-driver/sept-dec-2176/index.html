@@ -242,5 +242,49 @@ p.dc::first-letter{float:left;font-family:Archivo,Arial,sans-serif;font-weight:9
   setTimeout(function(){hint.classList.add('fade');},3000);   // the hint fades by itself after 3 seconds
 })();
 </script>
-<script id="ndjs">(function(){function f(){document.querySelectorAll("svg.nd").forEach(function(e){var h=e.getBoundingClientRect().height||10;e.style.strokeWidth=Math.max(5.5,Math.min(11,72/h))})}if(document.readyState!="loading")f();else document.addEventListener("DOMContentLoaded",f);addEventListener("resize",f);addEventListener("load",f);setTimeout(f,1200);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f)})()</script></body>
+<script id="ndjs">(function(){function f(){document.querySelectorAll("svg.nd").forEach(function(e){var h=e.getBoundingClientRect().height||10;e.style.strokeWidth=Math.max(5.5,Math.min(11,72/h))})}if(document.readyState!="loading")f();else document.addEventListener("DOMContentLoaded",f);addEventListener("resize",f);addEventListener("load",f);setTimeout(f,1200);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f)})()</script><!--MARGIN-->
+<style>
+#mg-b{display:none;position:fixed;right:14px;bottom:62px;z-index:60;width:42px;height:42px;border-radius:21px;border:1px solid rgba(255,255,255,.35);background:rgba(16,17,20,.72);color:#fff;cursor:pointer;align-items:center;justify-content:center;opacity:.72;transition:opacity .2s;padding:0;-webkit-tap-highlight-color:transparent}
+#mg-b.ok{display:flex}
+#mg-b:hover,#mg-b:focus-visible{opacity:1}
+#mg-p{position:fixed;right:14px;bottom:112px;z-index:61;width:min(340px,calc(100vw - 28px));max-height:min(480px,calc(100vh - 140px));display:none;flex-direction:column;background:#f6f3ea;color:#101114;border:1px solid #101114;box-shadow:0 10px 34px rgba(0,0,0,.4);font-family:'Archivo','Helvetica Neue',Arial,sans-serif}
+#mg-p.on{display:flex}
+#mg-h{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px 8px;border-bottom:4px solid #101114}
+#mg-h b{font-weight:900;font-size:17px;letter-spacing:-.3px}#mg-h span{font-size:9.5px;font-weight:800;letter-spacing:1.6px;opacity:.7}
+#mg-x{border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#101114;padding:0 0 0 10px}
+#mg-l{flex:1;overflow-y:auto;padding:10px 12px;font-size:13.5px;line-height:18.5px}
+#mg-l p{margin:0 0 10px}#mg-l .u{font-weight:700}#mg-l .m{font-family:'Source Serif 4',Georgia,serif;font-size:14.5px;line-height:19.5px}
+#mg-l .m:before{content:"MARGIN  ";font-family:'Archivo',Arial,sans-serif;font-size:9px;font-weight:900;letter-spacing:1.6px;color:#1d4fa8}
+#mg-l .s{font-size:11px;opacity:.65}
+#mg-f{display:flex;border-top:1px solid #101114}
+#mg-i{flex:1;border:0;background:#fff;padding:11px 12px;font:inherit;font-size:16px;color:#101114;min-width:0;outline:none}
+#mg-s{border:0;background:#101114;color:#fff;font:inherit;font-weight:900;font-size:11px;letter-spacing:1.6px;padding:0 14px;cursor:pointer}
+</style>
+<button id="mg-b" type="button" aria-label="Ask Margin, the copy chief, about this page" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button>
+<div id="mg-p" role="dialog" aria-label="Ask Margin"><div id="mg-h"><div><b>Ask Margin</b> &nbsp;<span>COPY CHIEF</span></div><button id="mg-x" type="button" aria-label="Close">&times;</button></div>
+<div id="mg-l" aria-live="polite"><p class="m">You have a question about this page. Margin has read it. Ask.</p></div>
+<form id="mg-f"><input id="mg-i" type="text" maxlength="500" autocomplete="off" placeholder="What is a xar?" aria-label="Your question"><button id="mg-s" type="submit">ASK</button></form></div>
+<script>
+(function(){
+  var ISSUE='Sept-Dec 2176', API='https://traskvisual.art/api/margin';
+  var b=document.getElementById('mg-b'),p=document.getElementById('mg-p'),l=document.getElementById('mg-l'),f=document.getElementById('mg-f'),i=document.getElementById('mg-i'),hist=[],busy=false;
+  fetch(API).then(function(r){return r.json();}).then(function(d){if(d&&d.open)b.classList.add('ok');}).catch(function(){});
+  function stop(e){e.stopPropagation();}
+  ['click','keydown','keyup','touchstart','touchend'].forEach(function(t){p.addEventListener(t,stop);b.addEventListener(t,stop);});
+  function open(on){p.classList.toggle('on',on);b.setAttribute('aria-expanded',on?'true':'false');if(on)setTimeout(function(){i.focus();},50);}
+  b.addEventListener('click',function(){open(!p.classList.contains('on'));});
+  document.getElementById('mg-x').addEventListener('click',function(){open(false);});
+  function add(cls,t){var e=document.createElement('p');e.className=cls;e.textContent=t;l.appendChild(e);l.scrollTop=l.scrollHeight;return e;}
+  function page(){var names=[],text=[];document.querySelectorAll('.sheet').forEach(function(s){if(s.offsetParent!==null&&s.getClientRects().length){names.push(s.getAttribute('data-name')||'');text.push(s.innerText||'');}});
+    return {page:names.join(' / '),text:text.join('\n').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').slice(0,7000)};}
+  var SAY={closed:'The desk is closed. Margin has not been given a key.',limit:'That is 25 questions today. Margin answers 25. Come back tomorrow.',month:'The desk has answered its allotment for the month. This is recorded.',down:'The line to the desk is down. Try again in a minute.',bad:'Margin could not read that.'};
+  f.addEventListener('submit',function(e){e.preventDefault();var q=i.value.trim();if(!q||busy)return;busy=true;i.value='';add('u',q);var w=add('m s','Reading the page.');var pg=page();
+    fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({issue:ISSUE,page:pg.page,text:pg.text,q:q,history:hist})})
+      .then(function(r){return r.json().catch(function(){return{error:'down'};});},function(){return{error:'down'};})
+      .then(function(d){w.className='m';if(d&&d.a){w.textContent=d.a;hist.push({role:'user',content:q},{role:'assistant',content:d.a});if(hist.length>12)hist=hist.slice(-12);}else{w.textContent=SAY[(d&&d.error)||'down']||SAY.down;}
+        l.scrollTop=l.scrollHeight;busy=false;});});
+})();
+</script>
+<!--/MARGIN-->
+</body>
 </html>

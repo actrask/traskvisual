@@ -17,3 +17,8 @@ Studio site for Trask Visual, live at https://traskvisual.art
   - `site/79235-tom-fazio-lane-n/`: real-time 3D viewer for 79235 Tom Fazio Lane N, La Quinta, CA.
 - Pushing `site/**` to `main` deploys in about a minute (`.github/workflows/deploy.yml`, repo secret `CLOUDFLARE_API_TOKEN` with Account > Cloudflare Pages > Edit).
 - New client viewers go in their own folder under `site/`, named after the property.
+
+## Ask Margin (Xar and Driver)
+`functions/api/margin.js` is the reader's question desk: Margin, the magazine's AI copy chief, in character. Each Xar and Driver issue page carries a small chat icon (added by `python3 margin.py index.html "<issue>"`, kept in the xar-and-driver repo under `magazine/tools/`) that sends the visible page's text and the question to `/api/margin`.
+It needs the Pages secret `ANTHROPIC_API_KEY` (Cloudflare dashboard > Workers & Pages > traskvisual > Settings > Variables and Secrets, Production, type Secret). Until that exists the icon stays hidden. Optional `MARGIN_MODEL` overrides the model.
+Spending guards, in D1 table `margin_asks`: 25 questions per visitor per day, 15,000 per month in total. Questions and answers are not stored; only a count. Change the limits at the top of the file.
