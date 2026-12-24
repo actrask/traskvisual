@@ -94,7 +94,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <div id="keys">Move: WASD / arrows · Jump: Space · Grab + climb: hold E or Shift · Flop: hold F (in the air: glide) · R: checkpoint</div>
 
 <style>
-#vhs{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55));}
+#vhs{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;mix-blend-mode:multiply;image-rendering:pixelated;background-repeat:no-repeat,repeat;}
 body.edgy #vhs{display:block}
 #vcr{position:fixed;left:14px;top:max(110px,calc(env(safe-area-inset-top) + 102px));font:22px/1 'VT323',monospace;color:#e8f6ff;text-shadow:2px 0 #ff2a6d,-2px 0 #05d9e8;z-index:9;pointer-events:none;display:none}
 body.edgy #vcr{display:block}
@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261223-2244'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-1615'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -583,11 +583,13 @@ function kin(x,y,z,mesh,colliders){
 }
 // crates: a wall to smash through, or a pile around a barrel
 // a heap of boxes right across the track, three high in the middle: something to plough through
-function boxHeap(x){ for(let r=0;r<3;r++) for(let k=r;k<6-r;k++) crateSpots.push([x+(r%2)*0.2, gy(x)+0.45+r*0.86, -2.15+k*0.86+(r*0.43)-r*0.43+ (r?0:0), 0.42]); }
+// boxes are laid down the path, not across it: a block three wide and three high, two deep, square in the running line. Run straight and you plow through the lot
+function boxHeap(x){ for(let d=0;d<2;d++) for(let r=0;r<3;r++) for(let k=-1;k<=1;k++){ const xx=x-0.6+d*1.2; crateSpots.push([xx, gy(xx)+0.45+r*0.86, k*0.88, 0.42]); } }
 // a ram wall: heavy bricks right across the track, three high. Hit one at a run and it bursts (and counts as a box); walk into it and it does not move
 const ramSpots=[];
 function ramWall(x){ tallX.push(x); for(let r=0;r<3;r++) for(let k=0;k<6;k++) ramSpots.push([x,gy(x)+0.46+r*0.92,-2.3+k*0.92]); }
-function crateWall(x){ for(let r=0;r<2;r++) for(let k=0;k<6;k++) crateSpots.push([x, gy(x)+0.5+r*1.0, -2.5+k*1.0, 0.48]); }
+// the first boxes of a level: a lane two wide and two high, five deep, straight down the middle. No stepping side to side to collect them
+function crateWall(x){ for(let d=0;d<5;d++) for(let r=0;r<2;r++) for(const k of [-0.5,0.5]){ const xx=x-2.6+d*1.3; crateSpots.push([xx, gy(xx)+0.5+r*1.0, k*1.02, 0.48]); } }
 function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.push([x+dx*0.95, gy(x)+0.45, z*0.95, 0.43]); barrel(x,0); }
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
 const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
@@ -775,16 +777,46 @@ function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).
   for(const z of ZS) blades.push({id:'s'+blades.length,x,z,axis:'z',update:upd,
     test(t,rad){ return st.falling && Math.abs(t.z-z)<rad+0.03 && Math.abs(t.x-x)<HL+rad*0.5 && y0+st.y<=t.y+rad*0.4 && y0+st.prev>t.y-rad; } }); }
 // the pizza cutter: one big saw disc that runs from side to side across the track in a slot. Be on the other side when you cross its line
-function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=2.3, cy=y0+0.84, g=new THREE.Group();
-  const slot=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.03,2*W),M.black); slot.position.set(x,y0+0.02,0); scene.add(slot);
-  for(const sz of [-1,1]){ const st=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.3),M.side); st.position.set(x,y0+0.25,sz*(W+0.15)); scene.add(st); }
-  const dg=toothDisc(R,56,0.07); dg.rotateY(Math.PI/2); const disc=new THREE.Mesh(dg,plateM); disc.castShadow=true; g.add(disc); sharp.push(disc);
-  const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.2,16),M.bar); hub.rotation.z=Math.PI/2; g.add(hub); sharp.push(hub);
+// the big saw. A 4.6 m blade that runs back and forth across the track in a slot cut into the floor. Built as a machine, not a disc poking out of the ground:
+// a steel-lipped slot with a rubber skirt, a lead screw turning in it that drags the blade's carriage along, a forked carriage holding the axle, a flanged and
+// bolted hub, and a motor housing with a beacon at each end of the slot.
+const sawM={lip:new THREE.MeshStandardMaterial({color:0x8a96a3,metalness:0.8,roughness:0.35,envMap:metalEnv,envMapIntensity:1.1}),dark:mat(0x14171b),rubber:mat(0x23262b),
+  haz:new THREE.MeshStandardMaterial({color:0xffc21a,roughness:0.6}),screw:new THREE.MeshStandardMaterial({color:0x5d6873,metalness:0.9,roughness:0.3,envMap:metalEnv}),
+  beacon:new THREE.MeshStandardMaterial({color:0xff7a1a,emissive:0xff5a00,emissiveIntensity:1.5})};
+function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=2.3, cy=y0+0.84, TH=0.24, SW=0.62, g=new THREE.Group(), fix=new THREE.Group(); fix.position.set(x,y0,0); scene.add(fix);
+  const fx=(geo,m,px,py,pz,par=fix)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; o.receiveShadow=true; par.add(o); return o; };
+  // the slot: a black trench, a steel lip down each side bolted to the floor, hazard paint outside the lips, a rubber skirt closing the gap to the blade
+  fx(new THREE.BoxGeometry(SW,0.04,2*W),sawM.dark,0,0.012,0);
+  for(const sx of [-1,1]){ fx(new THREE.BoxGeometry(0.14,0.07,2*W),sawM.lip,sx*(SW/2+0.07),0.035,0); fx(new THREE.BoxGeometry(0.1,0.05,2*W),sawM.rubber,sx*(SW/2-0.07),0.03,0);
+    for(let z=-W+0.4;z<W;z+=0.8){ fx(new THREE.CylinderGeometry(0.035,0.035,0.03,8),boltM,sx*(SW/2+0.07),0.08,z); }
+    for(let z=-W+0.3,k=0;z<W-0.2;z+=0.6,k++) if(k%2===0) fx(new THREE.BoxGeometry(0.22,0.012,0.6),sawM.haz,sx*(SW/2+0.26),0.008,z+0.3); }
+  // the lead screw: a threaded shaft the length of the slot. It is what moves the blade, and it turns the way the blade is going
+  const screw=new THREE.Group(); screw.position.set(-SW/2+0.13,0.07,0); fix.add(screw); { const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2*W,10),sawM.screw); sh.rotation.x=Math.PI/2; screw.add(sh);
+    for(let z=-W+0.1;z<W;z+=0.16){ const t=new THREE.Mesh(new THREE.TorusGeometry(0.062,0.014,5,10),sawM.screw); t.position.z=z; t.rotation.y=0.32; screw.add(t); } }
+  // a motor housing at each end: gearbox, finned motor, a cable gland, an amber beacon on top
+  const beacons=[]; for(const sz of [-1,1]){ const h=new THREE.Group(); h.position.set(0,0,sz*(W+0.55)); fix.add(h);
+    fx(new THREE.BoxGeometry(1.1,0.7,0.9),M.side,0,0.35,0,h); fx(new THREE.BoxGeometry(1.16,0.06,0.96),sawM.lip,0,0.72,0,h);
+    const mo=fx(new THREE.CylinderGeometry(0.24,0.24,0.6,16),sawM.screw,0.2,0.36,sz*0.72,h); mo.rotation.x=Math.PI/2; for(let k=0;k<5;k++){ const fin=fx(new THREE.CylinderGeometry(0.29,0.29,0.03,16),sawM.dark,0.2,0.36,sz*(0.5+k*0.1),h); fin.rotation.x=Math.PI/2; }
+    for(const bx of [-0.42,0.42]) for(const by of [0.12,0.58]) fx(new THREE.CylinderGeometry(0.04,0.04,0.03,8),boltM,bx,by,-sz*0.46,h).rotation.x=Math.PI/2;
+    fx(new THREE.CylinderGeometry(0.07,0.07,0.1,10),sawM.dark,-0.3,0.8,0,h); beacons.push(fx(new THREE.SphereGeometry(0.1,12,8,0,Math.PI*2,0,Math.PI/2),sawM.beacon.clone(),-0.3,0.85,0,h)); }
+  // the blade: a thick toothed plate, a raised flange each side with a ring of bolts, lightening holes, an axle through the middle
+  const dg=toothDisc(R,48,TH); dg.rotateY(Math.PI/2); const disc=new THREE.Mesh(dg,plateM); disc.castShadow=true; g.add(disc); sharp.push(disc);
+  const spin=new THREE.Group(); g.add(spin); const sp=(geo,m,px,py,pz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; spin.add(o); sharp.push(o); return o; };
+  for(const sx of [-1,1]){ sp(new THREE.CylinderGeometry(0.62,0.62,0.06,24),steelM,sx*(TH/2+0.03),0,0).rotation.z=Math.PI/2; sp(new THREE.CylinderGeometry(0.3,0.36,0.14,18),M.bar,sx*(TH/2+0.12),0,0).rotation.z=Math.PI/2;
+    for(let k=0;k<8;k++){ const a=k/8*Math.PI*2; sp(new THREE.CylinderGeometry(0.05,0.05,0.05,6),boltM,sx*(TH/2+0.075),Math.cos(a)*0.47,Math.sin(a)*0.47).rotation.z=Math.PI/2; }
+    for(let k=0;k<6;k++){ const a=k/6*Math.PI*2+0.3; sp(new THREE.CylinderGeometry(0.2,0.2,0.012,14),sawM.dark,sx*(TH/2+0.004),Math.cos(a)*1.3,Math.sin(a)*1.3).rotation.z=Math.PI/2; }    // lightening holes, drawn as dark discs on the plate
+    const ring=sp(new THREE.TorusGeometry(R*0.86,0.02,5,48),steelM,sx*(TH/2+0.004),0,0); ring.rotation.y=Math.PI/2; }                                                                      // the line where the teeth are ground
+  // the carriage: a fork that straddles the blade, carries the axle and rides in the slot (it travels with the blade and does not spin)
+  const car=(geo,m,px,py,pz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; g.add(o); sharp.push(o); return o; };
+  car(new THREE.CylinderGeometry(0.11,0.11,TH+0.7,12),sawM.screw,0,0,0).rotation.z=Math.PI/2;
+  for(const sx of [-1,1]){ car(new THREE.BoxGeometry(0.09,cy-y0+0.05,0.3),M.side,sx*(TH/2+0.3),-(cy-y0)/2,0); car(new THREE.CylinderGeometry(0.19,0.19,0.1,14),steelM,sx*(TH/2+0.3),0,0).rotation.z=Math.PI/2; }
   const fm=new THREE.Mesh(new THREE.SphereGeometry(R,18,12),padM); fm.scale.x=0.16; g.add(fm); soft.push(fm);
   g.position.set(x,cy,0); scene.add(g);
   const o={id:'p'+blades.length,x,axis:'x',cz:0,
-    update(){ o.cz=Math.sin(simT*1.25+ph)*(W-0.95); g.position.z=o.cz; disc.rotation.x=-simT*5.5; },
-    test(t,rad){ return Math.abs(t.x-x)<rad+0.05 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
+    update(){ const w=simT*1.25+ph; o.cz=Math.sin(w)*(W-0.95-R*0.35); g.position.z=o.cz; const vz=Math.cos(w); disc.rotation.x=-simT*5.5; spin.rotation.x=-simT*5.5; screw.rotation.z+=vz*0.5;
+      const bl=(Math.sin(simT*7)>0)?2.2:0.25; for(const bc of beacons) bc.material.emissiveIntensity=bl;
+      if(!pg() && Math.random()<0.25 && Math.abs(T.body.translation().x-x)<30) emit(x+rnd(-0.1,0.1),y0+0.08,o.cz+rnd(-1.4,1.4),rnd(-1.5,1.5),rnd(1,3.5),rnd(-2,2)-vz*2,0.03,rnd(0.15,0.35),1,0xffd98a); },   // grit and sparks where the teeth pass the lip
+    test(t,rad){ return Math.abs(t.x-x)<rad+TH/2+0.02 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
   blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; }, lay=o=>{ o.rotation.z=Math.PI/2; return o; };
@@ -1222,8 +1254,8 @@ function control(){
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
   if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
-    for(const p of B.list){ const lv=p.body.linvel(); if(lv.y<-3.9) p.body.applyImpulse({x:0,y:(-3.9-lv.y)*p.body.mass()*Math.min(1,4.5*DT),z:0},true); }
-    const hs=Math.hypot(tv.x,tv.z); if(hs<13.5) T.body.applyImpulse({x:gdir.x*4.2*DT*B.mass,y:0,z:gdir.z*4.2*DT*B.mass},true);
+    for(const p of B.list){ const lv=p.body.linvel(); if(lv.y<-3.3) p.body.applyImpulse({x:0,y:(-3.3-lv.y)*p.body.mass()*Math.min(1,5.2*DT),z:0},true); }   /* 15% stronger than it was: sinks at 3.3 m/s (was 3.9), pushes 15% harder, tops out at 15.5 m/s (was 13.5) */
+    const hs=Math.hypot(tv.x,tv.z); if(hs<15.5) T.body.applyImpulse({x:gdir.x*4.85*DT*B.mass,y:0,z:gdir.z*4.85*DT*B.mass},true);
     T.body.applyImpulse({x:0,y:0,z:(inp.z*4-tv.z)*Math.min(1,3*DT)*B.mass*0.6},true); }
   if(wings||gliding){ // the flaps of skin between arm and leg, only seen while gliding
     if(!wings){ wings=[]; for(const sx of [1,-1]){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([0.18*sx,0.3,0, 0.95*sx,0.28,0, 0.72*sx,-0.6,0, 0.18*sx,0.3,0, 0.72*sx,-0.6,0, 0.18*sx,-0.45,0],3)); g.computeVertexNormals();
@@ -1506,12 +1538,11 @@ try{
     const bm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,PN); bm.instanceMatrix=pMesh.instanceMatrix; bm.geometry.setAttribute('aBlood',aBlood); bm.frustumCulled=false;
     blobScene=new THREE.Scene(); blobScene.add(bm);
     postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
-      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)}},
+      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1}},
       vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-      fragmentShader:`uniform sampler2D tScene,tBlob; uniform vec2 px; varying vec2 vUv;
+      fragmentShader:`uniform sampler2D tScene,tBlob; uniform vec2 px; uniform float gain; varying vec2 vUv;
         void main(){ vec3 c=texture2D(tScene,vUv).rgb; float f=texture2D(tBlob,vUv).r;
-          // CRT color fringing: red and blue pulled apart along the scan lines, barely at the middle of the screen and more toward its sides
-          float ab=0.0003+0.0011*abs(vUv.x-0.5)*2.0; c.r=texture2D(tScene,vUv+vec2(ab,0.)).r; c.b=texture2D(tScene,vUv-vec2(ab,0.)).b;
+          c*=gain;   // the phosphor mask on top of the picture takes light away; this puts it back
           float fx=texture2D(tBlob,vUv+vec2(px.x,0.)).r-texture2D(tBlob,vUv-vec2(px.x,0.)).r;
           float fy=texture2D(tBlob,vUv+vec2(0.,px.y)).r-texture2D(tBlob,vUv-vec2(0.,px.y)).r;
           float a=smoothstep(0.40,0.46,f);
@@ -1532,14 +1563,30 @@ try{
       blobMat.uniforms.uRes.value.set(rtBlob.width,rtBlob.height); postMat.uniforms.px.value.set(1/rtBlob.width,1/rtBlob.height); });
   }
 }catch(e){ blobOK=false; hideU.value=0; }
+// ---- the CRT layer ----
+// One layer over the whole picture (the #vhs element), and it is the only place the tube look comes from. It is a tiny tile repeated across the screen:
+// three columns, each letting one of red, green and blue through and holding the other two back (the phosphor stripes of a tube's screen), and a darker row
+// every few rows (the gap between scan lines). The tile is drawn in real screen pixels, one tile pixel to one screen pixel, whatever the display's scaling or
+// the page zoom. The old scan lines were three CSS pixels tall; on a display where a CSS pixel is 1.25 or 1.5 screen pixels they landed between pixels and
+// beat against the pixel grid, which is the moire. Lines that sit exactly on pixels cannot do that. The red/blue fringing that used to be added to the whole
+// frame is gone: colored edges now come from the stripes themselves, as on a real tube.
+let crtGain=1, crtFilt='';
+function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P=Math.max(3,Math.round(3*dpr)), dark=Math.max(1,Math.round(P/3)), keep=0.6, gap=0.66;
+  const cv=document.createElement('canvas'); cv.width=3*sw; cv.height=P; const g=cv.getContext('2d');
+  for(let y=0;y<P;y++){ const row=y>=P-dark?gap:1; for(let c=0;c<3;c++){ const v=[0,1,2].map(i=>Math.round(255*row*(i===c?1:keep))); g.fillStyle='rgb('+v.join(',')+')'; g.fillRect(c*sw,y,sw,1); } }
+  el.style.backgroundImage='radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55)),url('+cv.toDataURL()+')';
+  el.style.backgroundSize='100% 100%,'+(3*sw/dpr)+'px '+(P/dpr)+'px';
+  crtGain=1/(((1+2*keep)/3)*((P-dark+dark*gap)/P))*0.96; }   // the average light the tile lets through, undone
+crtBuild(); addEventListener('resize',crtBuild); try{ let mq=null; const watch=()=>{ mq=matchMedia('(resolution: '+(window.devicePixelRatio||1)+'dppx)'); mq.addEventListener('change',()=>{ crtBuild(); watch(); },{once:true}); }; watch(); }catch(_){}
 function draw(){
   updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
+  { const f=((!blobOK || P.edge<=0) && document.body.classList.contains('edgy'))?'brightness('+crtGain.toFixed(2)+')':''; if(f!==crtFilt){ crtFilt=f; renderer.domElement.style.filter=f; } }   // where the picture cannot be brightened in the shader, the browser does it
   if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
     renderer.setRenderTarget(rtBlob); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(blobScene,cam);
-    renderer.setRenderTarget(null); renderer.render(postScene,postCam);
+    postMat.uniforms.gain.value=crtGain; renderer.setRenderTarget(null); renderer.render(postScene,postCam);
   }catch(e){ blobOK=false; hideU.value=0; renderer.setRenderTarget(null); renderer.render(scene,cam); }
 }
 // fire and haze from explosions: flat unlit color, added onto the picture (no highlights, overlaps build toward white), with a soft glow where the fire is thickest
@@ -2620,15 +2667,8 @@ const halfMat=(m,t0)=>{ const k=m.uuid+':'+t0; if(halfMats[k]) return halfMats[k
   ARMOR.sort((p,q)=>+p[0].match(/\d+$/)[0]-+q[0].match(/\d+$/)[0]); }   // handed out layer by layer, inside out
 let armorBig=1, armorAim=1, suitLift=0, growLag=0;
 // ---- handling a big suit ----
-// The suit is only for show: what the blades can hit is still the small bunny inside it. So once the suit is big enough to hide him, the game shows where he
-// really is: a bright ring on the ground at his feet and a marker at his body, both drawn through the armor. And he sidesteps faster, up to twice as fast.
+// The suit is only for show: what the blades can hit is still the small bunny inside it. So with a big suit he sidesteps faster, up to twice as fast.
 const suitSteer=()=>1+0.28*Math.max(0,Math.min(3.6,armorBig-1.4));
-const hereM=new THREE.MeshBasicMaterial({color:0x7ff6ff,transparent:true,opacity:0,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
-const hereRing=new THREE.Mesh(new THREE.RingGeometry(0.5,0.66,36),hereM), hereDot=new THREE.Mesh(new THREE.OctahedronGeometry(0.2,0),hereM), hereLine=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,1,6),hereM);
-hereRing.rotation.x=-Math.PI/2; for(const o of [hereRing,hereDot,hereLine]){ o.renderOrder=999; o.castShadow=false; o.frustumCulled=false; scene.add(o); }
-function hereTick(tp,inPit){ const want=(!inPit && !dead && armorBig>1.7)?Math.min(0.85,(armorBig-1.7)*1.2):0; hereM.opacity+=(want-hereM.opacity)*0.12; const on=hereM.opacity>0.02; hereRing.visible=hereDot.visible=hereLine.visible=on; if(!on) return;
-  const g0=gy(tp.x), gy0=isFinite(g0)?Math.min(g0,tp.y):tp.y-1.2, pul=1+0.12*Math.sin(simT*6); hereRing.position.set(tp.x,gy0+0.05,tp.z); hereRing.scale.setScalar(pul);
-  hereDot.position.set(tp.x,tp.y+0.1,tp.z); hereDot.rotation.y=simT*3; hereDot.scale.set(1,1.5,1); const h=Math.max(0.05,tp.y-gy0); hereLine.position.set(tp.x,gy0+h/2,tp.z); hereLine.scale.y=h; }
 const SUIT=12;   // what the mystery box brings him up to: steel and gold. Everything past that is crystal, and only boxes give it
 let boxRun=0, boxRunT=0;   // boxes smashed in quick succession
 let armor=[], armorT=0, bolts=0, keepArmor=false; const armorBits=[], BOLTS=3;
@@ -2980,7 +3020,6 @@ function frame(now){
   // so when a magnet takes the lot the camera glides in over about two seconds and never snaps.
   { const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0), S=top?tierScale(top):1, k=1-Math.exp(-dt*1.7); armorAim+=(S-armorAim)*k; armorBig+=(armorAim-armorBig)*k;
     if(!inPit){ const base=portrait?11:10; want.z+=(base-1.3)*Math.pow(armorBig,0.62)-base; want.y+=(Math.pow(armorBig,0.6)-1)*2.2-0.25; } }
-  hereTick(tp,inPit);
   camPos.lerp(want,1-Math.exp(-dt*(4+Math.min(5,Math.abs(camV)*0.25)))); cam.position.copy(camPos);
   if(shake>0){ cam.position.x+=(Math.random()-.5)*shake; cam.position.y+=(Math.random()-.5)*shake; shake=Math.max(0,shake-dt*2.2); }
   look.lerp(new THREE.Vector3(tp.x+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
@@ -3023,12 +3062,14 @@ let pauseDraw=0;
 function setPaused(on){ if(on===paused) return; paused=on; $('pz').style.display=on?'grid':'none'; $('pauseB').textContent=on?'▶':'⏸'; keys.clear();
   try{ if(ac){ if(on) ac.suspend(); else ac.resume(); } }catch(e){} }
 $('pauseB').onclick=()=>setPaused(!paused); $('pzGo').onclick=()=>setPaused(false);
-addEventListener('keydown',e=>{ if(e.target && e.target.tagName==='INPUT') return; if(e.code==='KeyP' || e.code==='Escape'){ if(e.code==='Escape' && !paused && (document.fullscreenElement||document.webkitFullscreenElement)) return; setPaused(!paused); } });
+addEventListener('keydown',e=>{ if(e.target && e.target.tagName==='INPUT') return; if(e.code==='KeyP' || e.code==='Escape'){ if(e.code==='Escape' && !paused && (document.fullscreenElement||document.webkitFullscreenElement) && !escHeld) return; setPaused(!paused); } });
+let escHeld=false;   // true while the browser has given the page the Esc key in full screen (Chrome and Edge on a computer): Esc then pauses and full screen stays
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused(true); });
 { const el=document.documentElement, req=el.requestFullscreen||el.webkitRequestFullscreen, out=document.exitFullscreen||document.webkitExitFullscreen, fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
   if(req && out && (document.fullscreenEnabled||document.webkitFullscreenEnabled)){ const b=$('fsB'); b.style.display=''; // only offered where the browser allows it (not on iPhone, and not inside some embeds)
     b.onclick=()=>{ try{ const r=fsEl()?out.call(document):req.call(el); if(r&&r.catch) r.catch(()=>{}); }catch(e){} };
-    const sync=()=>{ b.style.opacity=fsEl()?1:0.75; b.textContent=fsEl()?'🗗':'⛶'; }; document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync); } }
+    const sync=()=>{ b.style.opacity=fsEl()?1:0.75; b.textContent=fsEl()?'🗗':'⛶';
+      try{ if(navigator.keyboard && navigator.keyboard.lock){ if(fsEl()) navigator.keyboard.lock(['Escape']).then(()=>{ escHeld=true; }).catch(()=>{ escHeld=false; }); else { navigator.keyboard.unlock(); escHeld=false; } } }catch(_){ escHeld=false; } }; document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync); } }
 function showWin(){
   const last=level===levels.length-1, ms=Math.round((simT-t0)*1000), secs=ms/1000, par=PAR[level], rec=recGet(level), newBest=!rec.ms || ms<rec.ms, off=rec.ms?(ms-rec.ms)/1000:0;
   const got=[true, secs<=par, fails===0]; rec.stars=[0,1,2].map(i=>!!(got[i] || (rec.stars&&rec.stars[i]))); if(newBest) rec.ms=ms; rec.runs=(rec.runs||0)+1; recPut(level,rec);
