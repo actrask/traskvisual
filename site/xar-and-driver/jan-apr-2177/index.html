@@ -55,7 +55,6 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
 body.fs #bar,body.fs #hint{display:none}
 body.fs #mg-b{bottom:14px;opacity:.34}
 #fsx{display:none;position:absolute;right:10px;top:10px;z-index:40;width:40px;height:40px;border-radius:20px;border:0;background:rgba(16,17,20,.45);color:#fff;font-size:22px;line-height:40px;padding:0;cursor:pointer;opacity:.55}
-body.fs.soft #fsx{display:block}
 /* tappable notes on photos */
 .hot{position:absolute;margin:0;padding:0;border:0;background:transparent;cursor:help;-webkit-tap-highlight-color:transparent}
 #note{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);width:min(520px,calc(100% - 32px));box-sizing:border-box;background:#f2f3f1;color:#1D55B8;border-top:4px solid #E8262B;border-radius:2px;padding:14px 16px;font:500 14px/1.5 'IBM Plex Mono','Courier New',monospace;max-height:46%;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.55);display:none;z-index:5}
@@ -108,7 +107,7 @@ body.fs.soft #fsx{display:block}
 <section class="sheet" id="p40" data-w="825" data-name="Advertisement: X tab" aria-label="Advertisement: X tab"><div class="pg" style="width:825px;background:#efe9dc;color:#101114"><img src="images/tab-jacket.jpg" alt="Advertisement: a canvas jacket with an X tab on the chest" style="position:absolute;left:425px;top:0px;width:400px;height:1100px;object-fit:cover;object-position:50% 40%;"><div style="position:absolute;left:48px;top:80px;width:360px;font-family:'Source Serif 4',Georgia,serif;font-size:84px;line-height:.95;font-weight:600;letter-spacing:-2px">Wear the X.</div><div style="position:absolute;left:48px;top:260px;width:340px;font-family:'Source Serif 4',Georgia,serif;font-size:32px;font-style:italic">No test required.</div><div style="position:absolute;left:48px;top:340px;width:340px;font-family:'Source Serif 4',Georgia,serif;font-size:16px;line-height:22px">Permit holders have worn the tab on the left chest for a hundred years. It is a custom. It is not a law. We checked.<br><br>The Brantley Field Jacket comes with the tab already stitched, in the correct place, in the correct thread, on canvas pre-worn at the cuffs to suggest decades at a wheel. Pad attendants will nod. Children will stare. What you do next is up to you.<br><br><b>Also available:</b> the Brantley 4000 hour watch, as seen in our last advertisement, which several readers of this magazine were kind enough to write in about.</div><div style="position:absolute;left:48px;top:830px;width:340px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:22px;font-weight:800"><s style="opacity:.6"><span style="white-space:nowrap"><svg class="nd" viewBox="0 0 60 80" role="img" aria-label="dollars"><path d="M48 20C48 4 12 4 12 22C12 40 48 40 48 58C48 76 12 76 12 60"/><path class="ndb" d="M1 40H59"/></svg>1,140</span></s> &nbsp;<span style="white-space:nowrap"><svg class="nd" viewBox="0 0 60 80" role="img" aria-label="dollars"><path d="M48 20C48 4 12 4 12 22C12 40 48 40 48 58C48 76 12 76 12 60"/><path class="ndb" d="M1 40H59"/></svg>348</span><span style="display:block;font-size:26px;letter-spacing:-.5px;margin-top:8px">Tell any cart: BRANTLEY</span><span style="display:block;font-size:11px;font-weight:600;letter-spacing:.4px;margin-top:10px;line-height:15px;opacity:.8">Wearing a tab is lawful. Accepting the controls of a vehicle on the strength of one is not. Brantley Direct, Duluth, Minnesota.</span></div><div style="position:absolute;left:48px;top:1020px;width:340px;font-family:'Source Serif 4',Georgia,serif;font-size:24px;font-weight:700">Brantley &nbsp;|&nbsp; <span style="font-size:11px;letter-spacing:3.5px;font-weight:800">LOOK THE PART</span></div><span class="adl" style="z-index:5;color:#101114;opacity:1">ADVERTISEMENT</span></div></section>
 <section class="sheet" id="p41" data-w="825" data-name="Back cover" aria-label="Back cover"><div class="pg" style="width:825px;background:#000;color:#fff"><div style="position:absolute;left:60px;top:96px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:76px;line-height:1;font-weight:500;letter-spacing:-2px">Two inches lower.<br>You&rsquo;ll manage.</div><div style="position:absolute;left:60px;top:276px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:3px">MUSTANG. STILL A SPORTS CAR.</div><img src="images/mustang-rolling.jpg" alt="Advertisement: a graphite Ford Mustang, whole car in frame, at speed on a desert road" style="position:absolute;left:0px;top:350px;width:825px;height:550px;object-fit:cover;object-position:50% 50%;"><div style="position:absolute;left:60px;top:1000px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif"><span style="font-size:30px;font-weight:800;letter-spacing:8px">FORD</span><span style="float:right;font-size:10px;letter-spacing:.6px;opacity:.75;padding-top:14px;max-width:420px;text-align:right">Operated by a permit holder on a closed road. Ford recommends a passenger and observance of the override at all times.</span></div><span class="adl" style="z-index:5;color:#fff;opacity:1">ADVERTISEMENT</span></div></section>
 <div id="note" role="status" aria-live="polite"></div>
-<div id="hint">Tap or swipe to turn pages.<br>Tap the left edge or swipe right to go back.<br>Some photos have notes. Tap what catches your eye.</div>
+<div id="hint">Tap or swipe to turn pages.<br>Tap the left edge or swipe right to go back.<br>In full screen, swipe to turn and tap to leave.<br>Some photos have notes. Tap what catches your eye.</div>
 <button id="fsx" type="button" aria-label="Leave full screen">&times;</button>
 <div id="bar">
 <button id="prev" type="button" aria-label="Previous page">Back</button>
@@ -180,18 +179,16 @@ body.fs.soft #fsx{display:block}
   stage.addEventListener('click',function(e){
     if(e.target.closest('button,a'))return;
     if(closeNote())return;   // first tap elsewhere just closes the note
+    if(document.body.classList.contains('fs')){leaveFs();return;}   // in full screen any tap leaves it
     if(Date.now()-swipedAt<500)return;   // a swipe already turned the page
-    if(!started){            // first tap: try full screen; if it is refused, treat the tap as a page turn
-      started=true;hint.classList.add('gone');
-      fullscreen().then(function(ok){if(!ok)go(1);});
-      return;
-    }
+    if(!started){started=true;hint.classList.add('gone');}
     var r=stage.getBoundingClientRect();
     go((e.clientX-r.left)<r.width*0.3?-1:1);
   });
   document.getElementById('prev').addEventListener('click',function(){started=true;hint.classList.add('gone');go(-1);});
   document.getElementById('full').addEventListener('click',function(){started=true;hint.classList.add('gone');fullscreen().then(function(ok){if(!ok)setFs(true,true);});});
   document.getElementById('fsx').addEventListener('click',function(){setFs(false);});
+  function leaveFs(){var on=document.fullscreenElement||document.webkitFullscreenElement;if(on){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch(e){}}setFs(false);}
   function setFs(on,soft){document.body.classList.toggle('fs',!!on);document.body.classList.toggle('soft',!!(on&&soft));relayout();}
   document.addEventListener('keydown',function(e){
     if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(1);}

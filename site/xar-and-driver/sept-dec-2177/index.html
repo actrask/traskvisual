@@ -56,7 +56,6 @@ p.dc::first-letter{float:left;font-family:Archivo,Arial,sans-serif;font-weight:9
 body.fs #bar,body.fs #hint{display:none}
 body.fs #mg-b{bottom:14px;opacity:.34}
 #fsx{display:none;position:absolute;right:10px;top:10px;z-index:40;width:40px;height:40px;border-radius:20px;border:0;background:rgba(16,17,20,.45);color:#fff;font-size:22px;line-height:40px;padding:0;cursor:pointer;opacity:.55}
-body.fs.soft #fsx{display:block}
 /* tappable notes on photos */
 .hot{position:absolute;margin:0;padding:0;border:0;background:transparent;cursor:help;-webkit-tap-highlight-color:transparent}
 #note{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);width:min(520px,calc(100% - 32px));box-sizing:border-box;background:#f2f3f1;color:#1D55B8;border-top:4px solid #E8262B;border-radius:2px;padding:14px 16px;font:500 14px/1.5 'IBM Plex Mono','Courier New',monospace;max-height:46%;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.55);display:none;z-index:5}
@@ -109,7 +108,7 @@ body.fs.soft #fsx{display:block}
 <section class="sheet" id="p40" data-w="825" data-name="Advertisement: Cessna" aria-label="Advertisement: Cessna"><div class="pg" style="width:825px;background:#0a0c14;color:#fff"><img src="images/ad-show.jpg" alt="Advertisement: a vast hall of aircraft on lit platforms, a father lifting a child to see" style="position:absolute;left:0px;top:0px;width:825px;height:1100px;object-fit:cover;object-position:50% 100%;"><div style="position:absolute;left:0;top:0;width:825px;height:700px;background:linear-gradient(180deg,rgba(10,12,20,.95),rgba(10,12,20,0))"></div><div style="position:absolute;left:60px;top:78px;width:705px;font-family:'Source Serif 4',Georgia,serif;font-size:62px;line-height:1;font-weight:600;letter-spacing:-1.8px">The line was at the other end of the hall. We noticed.</div><div style="background:rgba(8,9,12,.5);box-shadow:0 0 44px 22px rgba(8,9,12,.5);border-radius:14px;position:absolute;left:60px;top:290px;width:400px;font-family:'Source Serif 4',Georgia,serif;font-size:17px;line-height:23px">We sold 9,000 Larks last year and you stood 40 minutes to sit in a Toyota. Fair enough. But you get sixteen Saturdays. There are 36 others, and the sky does not close in November. Keep the car. Fly the rest.</div><div style="background:rgba(8,9,12,.27);box-shadow:0 0 44px 22px rgba(8,9,12,.27);border-radius:14px;position:absolute;left:60px;top:1010px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;border-top:3px solid #fff;padding-top:12px"><span style="letter-spacing:3.4px;font-weight:900;font-size:19px">CESSNA LARK</span><span style="float:right;font-size:11px;font-weight:700;letter-spacing:1.2px;text-align:right;line-height:15px;max-width:330px"><span style="white-space:nowrap"><svg class="nd" viewBox="0 0 60 80" role="img" aria-label="dollars"><path d="M48 20C48 4 12 4 12 22C12 40 48 40 48 58C48 76 12 76 12 60"/><path class="ndb" d="M1 40H59"/></svg>188,000</span>. FOLDS TO FIT A PAD THE SIZE OF A PORCH. YOU STILL STEER IT.</span></div><span class="adl" style="z-index:5;color:#fff;opacity:1">ADVERTISEMENT</span></div></section>
 <section class="sheet" id="p41" data-w="825" data-name="Back cover" aria-label="Back cover"><div class="pg" style="width:825px;background:#cfd6da;color:#16181c"><img src="images/ad-back.jpg" alt="Advertisement: a tiny yellow roadster alone at the end of a frosted pier at first light" style="position:absolute;left:0px;top:0px;width:825px;height:1100px;object-fit:cover;object-position:50% 100%;"><div style="position:absolute;left:60px;top:90px;width:705px;font-family:'Source Serif 4',Georgia,serif;font-size:124px;line-height:.95;font-weight:500;letter-spacing:-4px;color:#16181c">It will wait.</div><div style="position:absolute;left:64px;top:232px;width:380px;font-family:'Source Serif 4',Georgia,serif;font-size:18px;line-height:24px;color:#16181c">Sixteen Saturdays. The next one is in May. The Honda Beat weighs 1,720 pounds, holds two people and a sandwich, and does not mind the dark.</div><div style="position:absolute;left:60px;top:1016px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;color:#fff"><span style="letter-spacing:6px;font-weight:900;font-size:19px">HONDA BEAT</span><span style="float:right;font-size:11px;font-weight:700;letter-spacing:1.6px;padding-top:4px">ORDER NOW. COUNT DOWN WITH THE REST OF US.</span></div><span class="adl" style="z-index:5;color:#16181c;opacity:1">ADVERTISEMENT</span></div></section>
 <div id="note" role="status" aria-live="polite"></div>
-<div id="hint">Tap or swipe to turn pages.<br>Tap the left edge or swipe right to go back.<br>Some photos have notes. Tap what catches your eye.</div>
+<div id="hint">Tap or swipe to turn pages.<br>Tap the left edge or swipe right to go back.<br>In full screen, swipe to turn and tap to leave.<br>Some photos have notes. Tap what catches your eye.</div>
 <button id="fsx" type="button" aria-label="Leave full screen">&times;</button>
 <div id="bar">
 <button id="prev" type="button" aria-label="Previous page">Back</button>
@@ -181,18 +180,16 @@ body.fs.soft #fsx{display:block}
   stage.addEventListener('click',function(e){
     if(e.target.closest('button'))return;
     if(closeNote())return;   // first tap elsewhere just closes the note
+    if(document.body.classList.contains('fs')){leaveFs();return;}   // in full screen any tap leaves it
     if(Date.now()-swipedAt<500)return;   // a swipe already turned the page
-    if(!started){            // first tap: try full screen; if it is refused, treat the tap as a page turn
-      started=true;hint.classList.add('gone');
-      fullscreen().then(function(ok){if(!ok)go(1);});
-      return;
-    }
+    if(!started){started=true;hint.classList.add('gone');}
     var r=stage.getBoundingClientRect();
     go((e.clientX-r.left)<r.width*0.3?-1:1);
   });
   document.getElementById('prev').addEventListener('click',function(){started=true;hint.classList.add('gone');go(-1);});
   document.getElementById('full').addEventListener('click',function(){started=true;hint.classList.add('gone');fullscreen().then(function(ok){if(!ok)setFs(true,true);});});
   document.getElementById('fsx').addEventListener('click',function(){setFs(false);});
+  function leaveFs(){var on=document.fullscreenElement||document.webkitFullscreenElement;if(on){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch(e){}}setFs(false);}
   function setFs(on,soft){document.body.classList.toggle('fs',!!on);document.body.classList.toggle('soft',!!(on&&soft));relayout();}
   document.addEventListener('keydown',function(e){
     if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(1);}
