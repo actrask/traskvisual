@@ -52,6 +52,10 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
 .end{display:inline-block;width:8px;height:8px;background:#E8262B;margin-left:5px}
 
 
+body.fs #bar,body.fs #hint{display:none}
+body.fs #mg-b{bottom:14px;opacity:.34}
+#fsx{display:none;position:absolute;right:10px;top:10px;z-index:40;width:40px;height:40px;border-radius:20px;border:0;background:rgba(16,17,20,.45);color:#fff;font-size:22px;line-height:40px;padding:0;cursor:pointer;opacity:.55}
+body.fs.soft #fsx{display:block}
 /* tappable notes on photos */
 .hot{position:absolute;margin:0;padding:0;border:0;background:transparent;cursor:help;-webkit-tap-highlight-color:transparent}
 #note{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);width:min(520px,calc(100% - 32px));box-sizing:border-box;background:#f2f3f1;color:#1D55B8;border-top:4px solid #E8262B;border-radius:2px;padding:14px 16px;font:500 14px/1.5 'IBM Plex Mono','Courier New',monospace;max-height:46%;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.55);display:none;z-index:5}
@@ -105,6 +109,7 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
 <section class="sheet" id="p41" data-w="825" data-name="Back cover" aria-label="Back cover"><div class="pg" style="width:825px;background:#000;color:#fff"><div style="position:absolute;left:60px;top:96px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:76px;line-height:1;font-weight:500;letter-spacing:-2px">Two inches lower.<br>You&rsquo;ll manage.</div><div style="position:absolute;left:60px;top:276px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:3px">MUSTANG. STILL A SPORTS CAR.</div><img src="images/mustang-rolling.jpg" alt="Advertisement: a graphite Ford Mustang, whole car in frame, at speed on a desert road" style="position:absolute;left:0px;top:350px;width:825px;height:550px;object-fit:cover;object-position:50% 50%;"><div style="position:absolute;left:60px;top:1000px;width:705px;font-family:'Archivo','Helvetica Neue',Arial,sans-serif"><span style="font-size:30px;font-weight:800;letter-spacing:8px">FORD</span><span style="float:right;font-size:10px;letter-spacing:.6px;opacity:.75;padding-top:14px;max-width:420px;text-align:right">Operated by a permit holder on a closed road. Ford recommends a passenger and observance of the override at all times.</span></div><span class="adl" style="z-index:5;color:#fff;opacity:1">ADVERTISEMENT</span></div></section>
 <div id="note" role="status" aria-live="polite"></div>
 <div id="hint">Tap or swipe to turn pages.<br>Tap the left edge or swipe right to go back.<br>Some photos have notes. Tap what catches your eye.</div>
+<button id="fsx" type="button" aria-label="Leave full screen">&times;</button>
 <div id="bar">
 <button id="prev" type="button" aria-label="Previous page">Back</button>
 <span style="display:inline-flex;align-items:baseline"><span id="count" aria-live="polite">1 / 1</span><span id="ver">v31 &middot; Dec 23</span></span>
@@ -131,7 +136,7 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
     if(idx>=views.length)idx=views.length-1;
   }
   function show(){
-    var v=views[idx], barH=44+16, W=stage.clientWidth, Ht=stage.clientHeight-barH;
+    var v=views[idx], barH=document.body.classList.contains('fs')?0:44+16, W=stage.clientWidth, Ht=stage.clientHeight-barH;
     var sc=Math.min(W/v.w,Ht/H), cw=v.w*sc, ch=H*sc;
     clips.forEach(function(c,i){c.classList.toggle('on',i===v.i);});
     var c=clips[v.i], s=sheets[v.i];
@@ -145,7 +150,7 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
     try{
       if(on){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return Promise.resolve(true);}
       var req=el.requestFullscreen||el.webkitRequestFullscreen;
-      if(!req)return Promise.resolve(false);
+      if(!req){setFs(!document.body.classList.contains('fs'),true);return Promise.resolve(true);}
       var p=req.call(el);
       return (p&&p.then)?p.then(function(){return true;},function(){return false;}):Promise.resolve(true);
     }catch(e){return Promise.resolve(false);}
@@ -185,14 +190,17 @@ html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-fa
     go((e.clientX-r.left)<r.width*0.3?-1:1);
   });
   document.getElementById('prev').addEventListener('click',function(){started=true;hint.classList.add('gone');go(-1);});
-  document.getElementById('full').addEventListener('click',function(){started=true;hint.classList.add('gone');fullscreen();});
+  document.getElementById('full').addEventListener('click',function(){started=true;hint.classList.add('gone');fullscreen().then(function(ok){if(!ok)setFs(true,true);});});
+  document.getElementById('fsx').addEventListener('click',function(){setFs(false);});
+  function setFs(on,soft){document.body.classList.toggle('fs',!!on);document.body.classList.toggle('soft',!!(on&&soft));relayout();}
   document.addEventListener('keydown',function(e){
     if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(1);}
     else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(-1);}
   });
   function relayout(){buildViews();show();}
   window.addEventListener('resize',relayout);
-  document.addEventListener('fullscreenchange',relayout);
+  function fsChange(){var on=!!(document.fullscreenElement||document.webkitFullscreenElement);if(on||!document.body.classList.contains('soft'))setFs(on);}
+  document.addEventListener('fullscreenchange',fsChange);document.addEventListener('webkitfullscreenchange',fsChange);
   relayout();
   setTimeout(function(){hint.classList.add('fade');},3000);   // the hint fades by itself after 3 seconds
 })();
