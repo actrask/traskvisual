@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261223-1813'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261223-1821'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2057,6 +2057,12 @@ function ravineTick(){ const t=T.body.translation(); bitTick(); if(stepN%10===0)
           if(o.p){ const jr=jointOf(o.p); if(jr && !jr.broken) detach(o.p); if((o.p===T||o.p.name==='head') && !dead){ chaos(5); die('smashed'); } } }
         gsnd('metalH',hit?0.8:0.25,0.6); if(hit){ sfx.splat(1); gsnd('crack',0.8,0.7); shake=Math.max(shake,0.5); } } }
     // gears: turn them into each other; whatever reaches the middle is drawn down between the teeth and pressed flat
+    // the mouth of the pit: the wheels do not wait for him to wander into the gap between them. Any part of him that drops below the rim over the wheels is
+    // dragged toward the gap and down at once, he cannot jump, and whatever he was holding on to he lets go of. One foot over the edge is enough.
+    if(R.gears && R.gears.length){ const rp=R.gearRp; let caught=false;
+      for(const p of B.list){ if(p.mincedStep!=null) continue; const q=p.body.translation(); if(q.x<R.a+0.15 || q.x>R.b-0.15 || q.y>R.y+0.25 || q.y-R.gearY<rp*0.6) continue;
+        const lv=p.body.linvel(), dx=xm-q.x, pull=Math.sign(dx)*Math.min(11,4.5+Math.abs(dx)*3.5); p.body.setLinvel({x:lv.x+(pull-lv.x)*0.45,y:Math.min(lv.y,Math.abs(dx)<1.2?-8:-4),z:lv.z*0.9},true); caught=true; }
+      if(caught && !dead){ jumpCD=Math.max(jumpCD,0.4); grabCD=Math.max(grabCD,0.5); releaseGrabs(); } }
     { const GW=1.15, rp=R.gearRp; for(const G of R.gears){ G.a+=-G.dir*GW*DT; G.body.setNextKinematicRotation(tmpQ.setFromAxisAngle(CH_AX,G.a+G.ph)); }
       let bit=false;
       for(const o of things){ if(o.gone) continue; const dy=o.q.y-R.gearY; if(Math.abs(o.q.x-xm)>0.55+o.rad || dy>rp*0.6 || dy<-rp*0.5) continue;
