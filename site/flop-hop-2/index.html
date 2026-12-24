@@ -231,7 +231,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261223-1742'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261223-1808'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1181,7 +1181,7 @@ function control(){
   if(climbing){ releaseGrabs(); phase+=DT*9;
     T.body.applyImpulse({x:(1.7-tv.x)*0.3*B.mass, y:(3.2-tv.y)*0.35*B.mass, z:-tv.z*0.1*B.mass},true); }
   // tap jump while holding on to something solid to launch upward, then grab again higher up
-  if(!climbing && jp && jumpCD<=0 && solidGrab()){ releaseGrabs(); grabCD=0.3; launch(P.jump); jumpCD=0.35; return; }
+  if(!climbing && jp && jumpCD<=0 && solidGrab()){ releaseGrabs(); grabCD=0.3; launch(P.jump*jumpArmor()); jumpCD=0.35; return; }
   if(legs===0 && !climbing){ // no legs: drag yourself along with whatever arms are left
     if(armsLeft()>0 && moving && grounded){
       const c=new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(P.speed*0.4).sub(new THREE.Vector3(tv.x,0,tv.z)).multiplyScalar(Math.min(1,4*DT));
@@ -1253,7 +1253,7 @@ function control(){
     if(over){ K.v=0; launched=true; slideMom=0.6; shake=Math.max(shake,0.25); } }
   lastX=tp.x;
   // jump
-  if(jumpCD<=0 && !dead && !anyGrab() && ((inp.jump && grounded) || (jumpBufT>0 && coyoteT>0))){ launch(P.jump); jumpCD=0.35; coyoteT=0; jumpBufT=0; jumpRise=DT; }
+  if(jumpCD<=0 && !dead && !anyGrab() && ((inp.jump && grounded) || (jumpBufT>0 && coyoteT>0))){ launch(P.jump*jumpArmor()); jumpCD=0.35; coyoteT=0; jumpBufT=0; jumpRise=DT; }
   // snagged: pushing against a step or a lip and going nowhere gets a small hop up and over, so no ledge can hold him
   { const hs2=Math.hypot(tv.x,tv.z), nearWall=WALLS.some(w=>tp.x>w.x-2.6 && tp.x<w.x+0.6), free=!dead && legs>0 && !flop && !sliding && !climbing && !anyGrab() && !impaled.length && !nearWall;
     stallT = (free && moving && grounded && hs2<0.5) ? stallT+DT : 0;
@@ -2446,9 +2446,9 @@ function magnetTick(){ const t=T.body.translation();
     m.rings.forEach((r,k)=>{ const u=(simT*0.9+k/4)%1; r.position.y=0.1+u*(m.H-0.9); r.scale.setScalar(1.15-0.3*u); r.material.opacity=(live?0.22:0.06)*Math.sin(Math.PI*u); });
     if(live!==was && Math.abs(t.x-m.x)<16){ if(live){ tone(0.3,60,130,0.1,'sawtooth'); tone(0.12,900,1300,0.05,'square'); } else tone(0.2,130,50,0.07,'sawtooth'); }
     const under=Math.abs(t.x-m.x)<0.9; if(!under || !live || inp.flop){ if(Math.abs(t.x-m.x)>2.5) m.on=false; continue; } if(m.on || dead || !armor.length) continue; m.on=true;   // once per pass
-    // it takes everything above the base layer. If the base layer is all he has, it takes that
-    const top=armor.reduce((q,e)=>Math.max(q,tierOf(e)),0), take=top>1?armor.filter(e=>tierOf(e)>1):armor.slice(); let i=0;
-    for(const a of take.reverse()){ const rb=chinkOff(a,i<14?1:2); i++; if(rb){ const q=rb.translation(); rb.setGravityScale(-1.2,true); rb.setLinvel({x:(m.x-q.x)*2.5,y:(m.y-q.y)*2.2+3,z:-q.z*2},true); } }
+    // it takes a third of what he is wearing, outermost plates first
+    const take=armor.slice().sort((p,q)=>tierOf(q)-tierOf(p)).slice(0,Math.ceil(armor.length/3)); let i=0;   // the outer third, rounded up
+    for(const a of take){ const rb=chinkOff(a,i<14?1:2); i++; if(rb){ const q=rb.translation(); rb.setGravityScale(-1.2,true); rb.setLinvel({x:(m.x-q.x)*2.5,y:(m.y-q.y)*2.2+3,z:-q.z*2},true); } }
     hype('MAGNET!  -'+take.length+' ARMOR');
     armorT=0; armorAt(1e12); armorHud(); sparks({x:m.x,y:m.y,z:0},60,1); tone(0.5,90,900,0.2,'sawtooth'); tone(0.35,1400,200,0.1,'square'); gsnd('metalH',0.8,1.3); gsnd('metal',0.7,1.6,0.05); shake=Math.max(shake,0.4); } }
 // ===== armor =====
@@ -2633,6 +2633,41 @@ function chinkOff(a,quiet){ armor.splice(armor.indexOf(a),1); a.off=stepN; a.gho
   world.createCollider(RAPIER.ColliderDesc.ball(0.14).setDensity(1.5).setFriction(0.6).setRestitution(0.45).setCollisionGroups(G_LIMB),rb); links.push({body:rb,mesh:a.mesh}); armorBits.push({body:rb,mesh:a.mesh,t:goreClock+5});
   sparks(wp,quiet?10:90,1); if(!quiet) rumble(0.5,110); return rb;
 }
+// the upper layers put a spring in his step: from layer four up, each layer adds 7% to the jump's push. At layer ten he leaves the ground half again as fast
+// and goes a little over twice as high
+function jumpArmor(){ let top=0; for(const e of armor){ const t=tierOf(e); if(t>top) top=t; } return 1+0.07*Math.max(0,top-3); }
+// ---- crushed armor breaks up ----
+// A plate knocked loose in the pit does not stay whole. Every time it is struck, and all the while it is between the gears, it breaks: one plate into three
+// pieces, each of those into two, and those into two again, every generation a little over half the size of the last. What reaches the floor is scrap.
+const shardGeos=[0,1,2,3,4,5].map(i=>{ const g0=new THREE.IcosahedronGeometry(0.5,0), p=g0.attributes.position, sd=n=>{ const x=Math.sin(n*127.1+i*311.7)*43758.5453; return x-Math.floor(x); };
+  const seen={}; for(let k=0;k<p.count;k++){ const key=p.getX(k).toFixed(3)+','+p.getY(k).toFixed(3)+','+p.getZ(k).toFixed(3); if(!seen[key]) seen[key]=[1+(sd(k)-0.5)*0.9,(sd(k+50)-0.5)*0.5,1+(sd(k+90)-0.5)*0.9]; const j=seen[key];
+    p.setXYZ(k,p.getX(k)*j[0],p.getY(k)*0.2+j[1]*0.3+Math.sin(p.getX(k)*3+i)*0.12,p.getZ(k)*j[2]*0.7); }   // a thin, bent, jagged flake of plate
+  g0.computeVertexNormals(); return g0; });
+let shatterSnd=0, pitChinkT=0;
+function armorBitsTick(){
+  // in the pit the machinery strips him: any plate on a limb that has just been struck, or that is between the gears, is torn off, outermost first,
+  // about eighteen a second. Torn off, it is loose armor, and loose armor in the pit is broken up below.
+  if(armor.length){ const tp=T.body.translation(); let R=null; for(const r of ravines) if(tp.x>r.a-1.5 && tp.x<r.b+1.5 && tp.y<r.y-1.5){ R=r; break; }
+    if(R){ let pick=null; const seen=new Set();
+      for(const e of armor){ const pt=e.part; let st=pt._pit; if(!seen.has(pt)){ seen.add(pt); const p=pt.body.translation(), v=pt.body.linvel(), o=pt._pv||(pt._pv=[v.x,v.y,v.z]);
+          st=pt._pit=(Math.hypot(v.x-o[0],v.y-o[1],v.z-o[2])>2.5) || (R.gearY!==undefined && Math.abs(p.y-R.gearY)<2.6) || R.y-p.y>9; o[0]=v.x; o[1]=v.y; o[2]=v.z; }
+        if(st && (!pick || tierOf(e)>tierOf(pick))) pick=e; }
+      if(pick && goreClock>pitChinkT){ pitChinkT=goreClock+0.055; chinkOff(pick,1); armorAt(1e12); armorHud(); } } }
+  for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i], p=b.body.translation(); let R=null; for(const r of ravines) if(p.x>r.a-0.5 && p.x<r.b+0.5 && p.y<r.y-1){ R=r; break; }
+    const v=b.body.linvel(), hit=b.pv && Math.hypot(v.x-b.pv[0],v.y-b.pv[1],v.z-b.pv[2])>1.8; (b.pv||(b.pv=[0,0,0]))[0]=v.x; b.pv[1]=v.y; b.pv[2]=v.z;
+    if(!R || (b.gen||0)>=3 || goreClock<(b.cd||0)) continue;
+    // and the deeper it gets the smaller it must be: past 5 m down nothing is whole, past 11 m nothing is bigger than a second break, past 18 m it is all scrap
+    const gears=R.gearY!==undefined && Math.abs(p.y-R.gearY)<2.4, deep=R.y-p.y, due=(b.gen||0)<(deep>18?3:deep>11?2:deep>5?1:0); if(!hit && !gears && !due) continue;
+    if(armorBits.length>240){ b.gen=3; b.t=goreClock+0.4; continue; }   /* enough scrap in the air already: this one just goes */
+    const gen=b.gen||0, size=b.size||Math.min(2.6,(b.mesh.userData.rad||0.4)*1.6); let mat=b.mat; if(!mat) b.mesh.traverse(c=>{ if(!mat && c.isMesh && !c.material.transparent) mat=c.material; }); if(!mat) b.mesh.traverse(c=>{ if(!mat && c.isMesh) mat=c.material; });
+    removeBody(b.body,b.mesh); armorBits.splice(i,1); const n=gen===0?3:2, s2=size*0.58;
+    for(let k=0;k<n;k++){ const m=new THREE.Mesh(shardGeos[(Math.random()*shardGeos.length)|0],mat); m.scale.set(s2*rnd(0.8,1.25),s2*rnd(0.8,1.2),s2*rnd(0.8,1.25)); m.castShadow=false; scene.add(m);
+      const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x+rnd(-0.3,0.3)*s2,p.y+rnd(-0.3,0.3)*s2,p.z+rnd(-0.3,0.3)*s2).setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0,6),rnd(0,6),rnd(0,6)))).setLinvel(v.x+rnd(-3,3),v.y+rnd(-1,3),v.z+rnd(-3,3)).setAngvel({x:rnd(-14,14),y:rnd(-14,14),z:rnd(-14,14)}));
+      world.createCollider(RAPIER.ColliderDesc.ball(Math.max(0.06,Math.min(0.22,s2*0.28))).setDensity(1.5).setFriction(0.7).setRestitution(0.35).setCollisionGroups(G_LIMB),rb); links.push({body:rb,mesh:m});
+      armorBits.push({body:rb,mesh:m,gen:gen+1,size:s2,mat,cd:goreClock+0.16+0.1*gen,t:goreClock+16}); }   /* scrap lies in the pit for a quarter of a minute */
+    sparks(V(p),gen===0?16:7,0.7); if(goreClock>shatterSnd){ shatterSnd=goreClock+0.07; gsnd(gen===0?'metalH':'metal',0.35-0.07*gen,1.2+0.35*gen); } }
+  // scrap does not pile up for ever: past a couple of hundred pieces the oldest go
+  while(armorBits.length>270){ const b=armorBits.shift(); removeBody(b.body,b.mesh); } }
 // a crushing blow (the slicer's press coming down): no plate stops it. Every plate is knocked off at once and for a moment nothing can save him
 let crushT=0;
 function armorCrush(){ const n=armor.length; let i=0; while(armor.length) chinkOff(armor[armor.length-1],i++<10?1:2); armorAt(1e12); armorT=0; crushT=0.8; if(n){ gsnd('metalH',0.9,1.1); gsnd('metal',0.8,1.4,0.04); shake=Math.max(shake,0.5); } armorHud(); return n; }
@@ -2644,7 +2679,7 @@ function armorSave(p,n=1){ if(dead || crushT>0) return false; if(armorT>0){ if(s
   chinkOff(a); for(let k=1;k<n;k++){ const b2=here(); if(!b2) break; chinkOff(b2,1); }   /* a heavy blow takes several layers off that region */
   armorT=0.35; armorAt(1e12);
   gsnd('metal',0.75,1.9); gsnd('metalH',0.4,1.5,0.03); tone(0.22,1900,1300,0.1,'triangle'); shake=Math.max(shake,0.22); armorHud(); return true; }
-function armorTick(){ armorT-=DT; crushT-=DT; sparkBudget=20; { const pu=0.5+0.5*Math.sin(simT*4.2); crystalM.emissiveIntensity=0.8+0.9*pu; shardM.emissiveIntensity=1.3+1.4*pu; eyeM.emissiveIntensity=2.2+1.6*Math.abs(Math.sin(simT*2.3)); for(const o of orbits){ o.rotation.y=simT*2.6*(o.userData.dir||1); o.rotation.z=o.userData.tilt||0; } if(orbits.length>80) orbits.splice(0,orbits.length-80);
+function armorTick(){ armorT-=DT; crushT-=DT; sparkBudget=20; armorBitsTick(); { const pu=0.5+0.5*Math.sin(simT*4.2); crystalM.emissiveIntensity=0.8+0.9*pu; shardM.emissiveIntensity=1.3+1.4*pu; eyeM.emissiveIntensity=2.2+1.6*Math.abs(Math.sin(simT*2.3)); for(const o of orbits){ o.rotation.y=simT*2.6*(o.userData.dir||1); o.rotation.z=o.userData.tilt||0; } if(orbits.length>80) orbits.splice(0,orbits.length-80);
     for(const t in tierMats){ const m=tierMats[t], pu2=0.5+0.5*Math.sin(simT*(3+m.k*0.7)+m.k); m.shell.emissiveIntensity=(0.18+0.05*m.k)*(0.6+0.8*pu2); m.spike.emissiveIntensity=(0.35+0.06*m.k)*(0.6+0.8*pu2); if(m.t>=8){ const h=(TIERH[m.t]+simT*0.25*(m.t-7))%1; m.shell.color.setHSL(h,0.95,0.58); m.shell.emissive.setHSL(h,0.95,0.5); m.spike.color.setHSL(h,0.95,0.62); m.spike.emissive.setHSL(h,0.95,0.5); } } } for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i]; if(goreClock<b.t) continue; const k=links.findIndex(l=>l.body===b.body); if(k>=0) links.splice(k,1); removeBody(b.body,b.mesh); armorBits.splice(i,1); } }
 // the mystery box: nobody knows what is in it until it is broken
 const qTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#7a4a00'; x.font='900 104px system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('?',64,70);
@@ -2965,7 +3000,7 @@ function showWin(){
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
