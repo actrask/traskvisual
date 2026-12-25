@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2219'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2229'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -266,9 +266,18 @@ const cam = new THREE.PerspectiveCamera(50,1,0.1,200);
 // The light from the sky is turned well down so the shadows stay dark. Contrast is the drama.
 // On top of the lights, every object (not the floor or the walls) gets a thin rim worked out in its own shading: where its surface turns away from the camera
 // and faces up and back, it picks up the back light's color. That is what draws a bright line round the bunny and the props against the dark.
+// Metal has no fresnel here. By the book a metal brightens toward white where it is seen at a glancing angle; on small, busy metal parts that turns every
+// edge into a bright outline. So a metal's reflection keeps one strength and one color at every angle, and only what it reflects changes.
+THREE.ShaderChunk.lights_physical_fragment+=`
+  material.specularF90=mix(material.specularF90,max(max(material.specularColor.r,material.specularColor.g),material.specularColor.b),metalnessFactor);
+`;
 THREE.ShaderChunk.lights_fragment_end+=`
 #ifndef FH_NORIM
-  { float fhFr=pow(1.-clamp(dot(geometryViewDir,geometryNormal),0.,1.),2.5), fhSide=clamp(dot(geometryNormal,vec3(0.24,0.62,-0.75))*1.3+0.75,0.,1.);
+  { float fhFr=pow(1.-clamp(dot(geometryViewDir,geometryNormal),0.,1.),2.5);
+  #ifdef STANDARD
+    fhFr*=1.-metalnessFactor;   /* metal takes no rim */
+  #endif
+    float fhSide=clamp(dot(geometryNormal,vec3(0.24,0.62,-0.75))*1.3+0.75,0.,1.);
     reflectedLight.directDiffuse+=vec3(0.50,0.80,1.25)*fhFr*fhSide*1.5+vec3(1.1,0.35,0.85)*fhFr*clamp(dot(geometryNormal,vec3(-0.85,0.1,-0.5))*1.4+0.1,0.,1.)*0.35; }
 #endif
 `;
@@ -459,7 +468,7 @@ function worn(m,o={}){ if(!TX.noise || m._worn) return m; m._worn=1; const G=(o.
   m.customProgramCacheKey=()=>'fhworn'+G+S+K+dome; return m; }
 // Painted iron that has been through it: enamel over a casting, chipped and scraped back to bare metal in patches. Where the paint holds it is paint (not
 // metal, fairly dull, scuffed); where it has gone it is iron (metal, darker, with a rim of rust-brown where the edge of the paint is lifting).
-function chipPaint(hex,iron=0x6a6f76){ const m=new THREE.MeshStandardMaterial({color:hex,roughness:0.5,metalness:0,envMap:metalEnv,envMapIntensity:1.0}); if(!TX.noise) return m; const ic=new THREE.Color(iron);
+function chipPaint(hex,iron=0x6a6f76){ const m=new THREE.MeshStandardMaterial({color:hex,roughness:0.5,metalness:0,envMap:metalEnv,envMapIntensity:1.0}); m.defines={FH_NORIM:''}; if(!TX.noise) return m; const ic=new THREE.Color(iron);
   m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU; sh.uniforms.fhIron={value:ic};
     sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D fhN; uniform vec3 fhIron; varying vec3 fhLp; float fhChip=0., fhDirt=0.;')
@@ -485,7 +494,7 @@ const FIN={
   brass: new THREE.MeshStandardMaterial({color:0xc79a4a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.3,side:THREE.DoubleSide}),
   bronze: new THREE.MeshStandardMaterial({color:0x4a3a2a,metalness:1,roughness:0.38,envMap:metalEnv,envMapIntensity:1.1}) };
 worn(M.metal,{grime:0.35,scratch:0.6});
-const rollerM=chipPaint(0xff6b8f), toothM=worn(new THREE.MeshStandardMaterial({color:0xcfd6de,metalness:1,roughness:0.24,envMap:metalEnv,envMapIntensity:1.3}),{grime:0.7,scratch:0.8,scale:14}), bossM=worn(new THREE.MeshStandardMaterial({color:0x4a4f57,metalness:1,roughness:0.45,envMap:metalEnv,envMapIntensity:1.0}),{grime:0.6,scratch:0.3,scale:10}); worn(FIN.brass,{grime:0.3,scratch:0.5,scale:2}); worn(FIN.bronze,{grime:0.45,scratch:0.4,scale:1.5});
+const rollerM=chipPaint(0xff6b8f), toothM=worn(new THREE.MeshStandardMaterial({color:0x8f98a3,metalness:1,roughness:0.44,envMap:metalEnv,envMapIntensity:0.85}),{grime:0.8,scratch:0.6,scale:14}), bossM=worn(new THREE.MeshStandardMaterial({color:0x4a4f57,metalness:1,roughness:0.45,envMap:metalEnv,envMapIntensity:1.0}),{grime:0.6,scratch:0.3,scale:10}); worn(FIN.brass,{grime:0.3,scratch:0.5,scale:2}); worn(FIN.bronze,{grime:0.45,scratch:0.4,scale:1.5});
 if(metalEnv){ M.pole=FIN.brass; M.side=FIN.bronze; }   // every post and rail is brass; the frames of the machines are dark bronze
 if(!metalEnv){ M.metal.metalness=0.6; M.metal.roughness=0.3; }
 // fresnel rim: surfaces turning away from the camera glow a paler shade of their own color, like light caught in fuzz
@@ -2316,9 +2325,9 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
   // at each end, and an axle running into the walls. The teeth are forged steel cones, each seated in a hex boss, and they wind round the drum in a slow screw
   // so no two rings bite at the same moment. The drum was painted pink once. The paint has been chewed off wherever anything touches it, in chips and
   // scrapes down to dull grey iron, and what paint is left is scuffed and grimy.
-  R.rollers=[]; const rq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2), RL=2*W-0.1, NI=15, NA=12, zAt=i=>-W+0.45+i*(2*W-0.9)/(NI-1);
+  R.rollers=[]; const rq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2), RL=2*W-0.1, NI=8, NA=7,   /* 56 teeth to a drum, not 180: fewer and heavier, so the eye reads a drum with teeth on it and not a field of static */ zAt=i=>-W+0.45+i*(2*W-0.9)/(NI-1);
   const holeG=new THREE.CircleGeometry(0.085,14), nutG=new THREE.CylinderGeometry(0.13,0.13,0.05,6), keyG=new THREE.BoxGeometry(0.07,0.035,0.05);
-  const cone=new THREE.ConeGeometry(0.075,0.34,10), boss=new THREE.CylinderGeometry(0.105,0.12,0.07,6), bolt=new THREE.CylinderGeometry(0.035,0.035,0.05,6);
+  const cone=new THREE.ConeGeometry(0.115,0.36,10), boss=new THREE.CylinderGeometry(0.15,0.17,0.08,6), bolt=new THREE.CylinderGeometry(0.035,0.035,0.05,6);
   // the end you see from the front of the pit is a turned end plate: a proud hub, a sunk web with lightening holes, a raised rim with a ring of bolts
   const E=RL/2, prof=[[0.001,-E],[0.20,-E],[0.22,-E+0.02],[0.22,-E+0.07],[0.45,-E+0.07],[0.47,-E+0.03],[0.60,-E+0.03],[0.61,-E+0.05],[0.61,-E+0.13],[0.5,-E+0.16]];
   for(let i=0;i<NI;i++){ const z=zAt(i); prof.push([0.47,z-0.24],[0.50,z-0.13],[0.535,z-0.11],[0.535,z+0.11],[0.50,z+0.13],[0.47,z+0.24]); }
@@ -2327,8 +2336,8 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
   [23.2,25.3].forEach((d,ri)=>{ const y=R.y-d; let k=0; for(let x=R.a+(ri%2?1.45:0.75);x<R.b-0.4;x+=1.45,k++){ const r=new THREE.Group();
       const drum=new THREE.Mesh(drumG,rollerM); drum.castShadow=true; r.add(drum);
       const sp=new THREE.InstancedMesh(cone,toothM,NA*NI), bs=new THREE.InstancedMesh(boss,bossM,NA*NI), q1=new THREE.Quaternion(), one=new THREE.Vector3(1,1,1), zq=new THREE.Vector3(0,0,1); let n=0;
-      for(let a=0;a<NA;a++) for(let i=0;i<NI;i++){ const an=a/NA*Math.PI*2+i*0.19, c=Math.cos(an), sn=Math.sin(an), z=zAt(i); q1.setFromAxisAngle(zq,an-Math.PI/2);
-        LM.compose(new THREE.Vector3(c*0.72,sn*0.72,z),q1,one); sp.setMatrixAt(n,LM); LM.compose(new THREE.Vector3(c*0.555,sn*0.555,z),q1,one); bs.setMatrixAt(n,LM); n++; }
+      for(let a=0;a<NA;a++) for(let i=0;i<NI;i++){ const an=a/NA*Math.PI*2+i*0.26, c=Math.cos(an), sn=Math.sin(an), z=zAt(i); q1.setFromAxisAngle(zq,an-Math.PI/2);
+        LM.compose(new THREE.Vector3(c*0.735,sn*0.735,z),q1,one); sp.setMatrixAt(n,LM); LM.compose(new THREE.Vector3(c*0.555,sn*0.555,z),q1,one); bs.setMatrixAt(n,LM); n++; }
       const bl=new THREE.InstancedMesh(bolt,bossM,20); n=0; for(const sg of [-1,1]) for(let a=0;a<10;a++){ const an=a/10*Math.PI*2; LM.compose(new THREE.Vector3(Math.cos(an)*0.535,Math.sin(an)*0.535,sg*(E-0.02)),rq,one); bl.setMatrixAt(n++,LM); }
       const hl=new THREE.InstancedMesh(holeG,M.black,10); n=0; for(const sg of [-1,1]) for(let a=0;a<5;a++){ const an=a/5*Math.PI*2+0.3; LM.compose(new THREE.Vector3(Math.cos(an)*0.335,Math.sin(an)*0.335,sg*(E-0.066)),sg>0?q1.identity():q1.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI),one); hl.setMatrixAt(n++,LM); }
       for(const sg of [-1,1]){ const nut=new THREE.Mesh(nutG,bossM); nut.rotation.x=Math.PI/2; nut.position.z=sg*(E+0.005); r.add(nut); const key=new THREE.Mesh(keyG,toothM); key.position.set(0.09,0,sg*(E+0.012)); r.add(key); }   /* the key in the shaft is off-centre: it is what shows the drum is turning */
