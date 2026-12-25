@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0134'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0152'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -3355,48 +3355,53 @@ function tickFps(now){
 //   X: back to checkpoint   Y or menu: pause          right stick: turn the model (left/right), size it (up/down)          right stick click: table height
 // The headset draws the scene straight, at its own frame rate, without the screen effects (no CRT layer: that is a flat picture over a flat screen, and here
 // there is no screen). A small board floating behind the model carries what the screen's corners carry: level, time, deaths, armor, and the big callouts.
-const xr={on:false,ar:false,S:16,yaw:0,h:1.2,dist:1.25,drop:0.22,eyeT:0,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
+const xr={on:false,ar:false,S:9,yaw:0,h:1.2,hE:1.4,dist:1.0,drop:0.22,eyeT:0,rp:0,ang:0,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
 scene.add(xr.rig);
 const xrPanel=(()=>{ const c=document.createElement('canvas'); c.width=1024; c.height=256; const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.225),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false})); m.visible=false; m.renderOrder=30; xr.rig.add(m); return {c,tex,m,ctx:c.getContext('2d')}; })();
 function xrPanelDraw(){ const {c,ctx,tex}=xrPanel; ctx.clearRect(0,0,c.width,c.height); ctx.fillStyle='rgba(10,14,24,0.72)'; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(4,4,c.width-8,c.height-8,36); else ctx.rect(4,4,c.width-8,c.height-8); ctx.fill();
   const chips=[...document.querySelectorAll('#hud .chip')].map(e=>e.textContent.trim()).filter(Boolean).join('   ·   '); const card=getComputedStyle($('msg')).display!=='none';
-  ctx.textAlign='center'; ctx.fillStyle='#bfeee2'; ctx.font='600 44px system-ui,sans-serif'; ctx.fillText(chips.slice(0,60),c.width/2,70);
+  ctx.textAlign='center'; ctx.fillStyle='#bfeee2'; ctx.font='600 '+(paused?36:44)+'px system-ui,sans-serif'; ctx.fillText(paused?'stick: turn / zoom  ·  A: checkpoint  ·  B: height':chips.slice(0,60),c.width/2,70);
   ctx.fillStyle=$('armorN').style.color||'#ffe08a'; ctx.font='800 58px system-ui,sans-serif'; ctx.fillText(($('armorN').textContent||'').slice(0,44),c.width/2,150);
   ctx.fillStyle='#ffd23a'; ctx.font='800 50px system-ui,sans-serif';
-  ctx.fillText(paused?'PAUSED  ·  click the stick':card?'Trigger: continue':dead?'Trigger: retry now':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
+  ctx.fillText(paused?'PAUSED  ·  trigger: resume':card?'Trigger: continue':dead?'Trigger: retry now':replay?'REPLAY  ·  trigger: skip':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
 // The model hangs at eye level, not table level: the floor he runs on sits a hand's width under the player's eyes and well out in front, so the track is seen
 // from the side, edge on, the way a side-scroller shows it, and not looked down on. Eye height is read from the headset, so it is right sitting or standing,
 // and it follows slowly if the player sits down or stands up.
-function xrFrame(dt){ const tp=T.body.translation(); { const ey=xr.eye||0; if(ey>0.4 && ey<2.3){ const want=ey-xr.drop; xr.h+=(want-xr.h)*Math.min(1,dt*(xr.eyeT<1.5?6:0.5)); xr.eyeT+=dt; } } xr.F.x+=(tp.x-xr.F.x)*Math.min(1,dt*5); xr.F.y+=(tp.y-xr.F.y)*Math.min(1,dt*(inPit?5:2.2)); xr.F.z+=(0-xr.F.z)*Math.min(1,dt*3);
-  // the rig is the room: one metre of room is S metres of game. It is placed so the point (0, h, -dist) of the room, a spot in front of the player at table height, lies on the bunny
-  const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), ax=0, ay=xr.h, az=-xr.dist, rx=ax*cs+az*sn, rz=-ax*sn+az*cs;
-  if(window.__starM) window.__starM.size=0.18/xr.S;   /* points, like sprites, are sized on the lens: at model scale they have to shrink with the model */
-  xr.rig.scale.setScalar(xr.S); xr.rig.rotation.y=xr.yaw; xr.rig.position.set(xr.F.x-xr.S*rx,xr.F.y+1.0-xr.S*ay,xr.F.z-xr.S*rz);
-  xrPanel.m.position.set(0,xr.h+0.42,-xr.dist-0.45); xr.panelT-=dt; if(xr.panelT<=0){ xr.panelT=0.2; xrPanelDraw(); } }
+function xrFrame(dt){ const tp=T.body.translation(); { const ey=xr.eye||0; if(ey>0.4 && ey<2.3){ xr.hE+=(ey-xr.hE)*Math.min(1,dt*(xr.eyeT<1.5?6:0.5)); xr.eyeT+=dt; } }
+  // A replay gets its own seat. The model swings round to put the bunny right in front of the player, three times the size, level with the eyes, and turns
+  // slowly so the whole thing can be seen; when the replay ends it eases back to where the player had it.
+  const R=replay && replay.focus ? replay : null; xr.rp+=((R?1:0)-xr.rp)*Math.min(1,dt*4); if(R) xr.ang=R.ang;
+  const fx=R?R.focus.x:tp.x, fy=R?R.focus.y:tp.y, fz=R?R.focus.z:0, k=xr.rp;
+  xr.F.x+=(fx-xr.F.x)*Math.min(1,dt*(R?9:5)); xr.F.y+=(fy-xr.F.y)*Math.min(1,dt*(R?9:inPit?5:2.2)); xr.F.z+=(fz-xr.F.z)*Math.min(1,dt*(R?9:3));
+  const S=xr.S+(Math.min(xr.S,4.2)-xr.S)*k, dist=xr.dist+(0.7-xr.dist)*k, drop=xr.drop+(0.06-xr.drop)*k, yaw=xr.yaw+k*(Math.sin(xr.ang*2.4)*0.55+(R&&R.imp?0.5:0)), lift=1.0+(0.25-1.0)*k; xr.h=xr.hE-drop;
+  // the rig is the room: one metre of room is S metres of game. It is placed so the point (0, h, -dist) of the room, a spot in front of the player a little under eye level, lies on the bunny
+  const cs=Math.cos(yaw), sn=Math.sin(yaw), ay=xr.h, az=-dist, rx=az*sn, rz=az*cs;
+  if(window.__starM) window.__starM.size=0.18/S;   /* points, like sprites, are sized on the lens: at model scale they have to shrink with the model */
+  xr.rig.scale.setScalar(S); xr.rig.rotation.y=yaw; xr.rig.position.set(xr.F.x-S*rx,xr.F.y+lift-S*ay,xr.F.z-S*rz);
+  xrPanel.m.position.set(0,xr.h+0.42,-dist-0.45); xr.panelT-=dt; if(xr.panelT<=0){ xr.panelT=0.2; xrPanelDraw(); } }
 // One controller is enough, and either hand will do: each controller on its own carries the whole game.
-//   stick: move      trigger: jump, continue, retry      A or X (lower button): flop / glide      grip: grab + climb
-//   B or Y (upper button): tap = back to checkpoint; hold it and push the stick = turn the model (left/right) and size it (up/down); hold it and click the stick = table height
+//   stick: move      either trigger (the finger one or the side one): jump, continue, retry      lower button (A or X): flop / glide      upper button (B or Y): grab + climb
 //   stick click, or the menu button: pause
+// Nothing on the controller resets the bunny by accident. The rarely used things live behind pause: while paused, the stick turns the model (left/right) and
+// zooms it (up/down), the lower button goes back to the checkpoint, the upper button changes how far under the eyes the track sits, and a trigger resumes.
 // With two controllers both work the same way at once.
 function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; const pads=[]; for(const src of ses.inputSources) if(src.gamepad) pads.push([src.handedness||'h',src.gamepad]);
-  const b=(g,i)=>!!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value>0.4)), hit=(k,v)=>{ const was=xr.prev[k]; xr.prev[k]=v; return v && !was; }, now=performance.now();
-  let x=0, z=0, jump=false, flop=false, grab=false, A=false, pause=false, cp=false;
+  const b=(g,i)=>!!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value>0.4)), hit=(k,v)=>{ const was=xr.prev[k]; xr.prev[k]=v; return v && !was; };
+  let x=0, z=0, jump=false, flop=false, grab=false, A=false, pause=false, lo=false, hi=false;
   for(const [h,g] of pads){ let sx=g.axes.length>3?g.axes[2]:(g.axes[0]||0), sz=g.axes.length>3?g.axes[3]:(g.axes[1]||0); const m=Math.hypot(sx,sz), DEAD=0.18; if(m<DEAD) sx=sz=0; else { const k=Math.min(1,(m-DEAD)/(1-DEAD))/m; sx*=k; sz*=k; }
-    const up=b(g,5), st=xr.prev['t'+h]||(xr.prev['t'+h]={t:0,used:false});
-    if(hit('u'+h,up)){ st.t=now; st.used=false; }
-    if(up){ if(Math.abs(sx)>0.25){ xr.yaw-=sx*0.02; st.used=true; } if(Math.abs(sz)>0.25){ xr.S=Math.max(6,Math.min(40,xr.S*(1+sz*0.012))); st.used=true; }
-      if(hit('c'+h,b(g,3))){ xr.drop=xr.drop<0.15?0.22:xr.drop<0.3?0.4:xr.drop<0.5?0.6:0.08; st.used=true; } }   /* how far under the eyes the track sits: 22 cm, 40, 60 (looking down on it), 8 (dead level) */
-    else { if(xr.prev['w'+h] && !st.used && now-st.t<450) cp=true;                                   // the upper button let go quickly, with nothing adjusted: a tap
-      if(Math.hypot(sx,sz)>Math.hypot(x,z)){ x=sx; z=sz; } if(hit('c'+h,b(g,3))) pause=true; }
-    xr.prev['w'+h]=up;
-    if(b(g,0)) jump=true; if(hit('a'+h,b(g,0))) A=true; if(b(g,4)) flop=true; if(b(g,1)) grab=true; if(hit('m'+h,b(g,12))) pause=true; }
+    if(Math.hypot(sx,sz)>Math.hypot(x,z)){ x=sx; z=sz; }
+    const tr=b(g,0)||b(g,1); if(tr) jump=true; if(hit('a'+h,tr)) A=true; if(b(g,4)) flop=true; if(b(g,5)) grab=true;
+    if(hit('l'+h,b(g,4))) lo=true; if(hit('u'+h,b(g,5))) hi=true; if(hit('c'+h,b(g,3)) || hit('m'+h,b(g,12))) pause=true; }
+  const card=getComputedStyle($('msg')).display!=='none';
+  if(paused){ if(Math.abs(x)>0.25) xr.yaw-=x*0.02; if(Math.abs(z)>0.25) xr.S=Math.max(4,Math.min(40,xr.S*(1+z*0.012)));
+    if(hi) xr.drop=xr.drop<0.15?0.22:xr.drop<0.3?0.4:xr.drop<0.5?0.6:0.08;                                  /* how far under the eyes the track sits: 22 cm, 40, 60 (looking down on it), 8 (dead level) */
+    gp.on=true; gp.used=true; gp.x=gp.z=0; gp.jump=gp.flop=gp.grab=false;
+    if(pause || A) setPaused(false); else if(lo){ setPaused(false); if(!replay && !card) respawn(true); } return; }
   { const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), x2=x*cs+z*sn, z2=-x*sn+z*cs; x=x2; z=z2; }                      // "away from me" on the stick stays away from the player however the model is turned
   gp.on=true; gp.used=true; gp.x=x; gp.z=z; gp.jump=jump; gp.flop=flop; gp.grab=grab;
-  const card=getComputedStyle($('msg')).display!=='none';
-  if(pause) setPaused(!paused);
-  else if(A){ if(replay) skipReplay(); else if(paused) setPaused(false); else if(card){ const btn=$('msgIn').querySelector('button'); if(btn) btn.click(); } }
-  if(cp && !paused && !replay && !card) respawn(true); }
+  if(pause) setPaused(true);
+  else if(A){ if(replay) skipReplay(); else if(card){ const btn=$('msgIn').querySelector('button'); if(btn) btn.click(); } } }
 function xrRumble(strong,ms){ const ses=renderer.xr.getSession(); if(!ses) return; for(const src of ses.inputSources){ const h=src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if(h && h.pulse) try{ h.pulse(Math.min(1,strong),ms); }catch(_){} } }
 async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
     const ses=await navigator.xr.requestSession(mode,{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});
