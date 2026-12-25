@@ -145,7 +145,7 @@ function vJoin(){setNav('#/join');var u=me();if(u)return show([h('h2',{text:'You
   f.appendChild(h('p',{cls:'note',text:'Every member of this board filled out this same form. You are inventing a reader who lives in early 2178, so do not use your real name or any real details about yourself. What you enter is shown on your public card.'}));
   f.appendChild(h('label',{},['Handle',h('small',{text:'3 to 18 letters, digits or underscores.'})]));f.appendChild(h('input',{type:'text',name:'handle',maxlength:'18',autocomplete:'off',autocapitalize:'off'}));
   var g=h('div',{cls:'g2'});
-  g.appendChild(h('div',{},[h('label',{text:'Territory'}),sel('terr',F.terr.map(function(t){return [t[0],t[0]+' \u00b7 '+t[1]]}))]));
+  var ts=sel('terr',F.terr.map(function(t){return [t[0],t[0]+' \u00b7 '+t[1]]}));ts.value='2';g.appendChild(h('div',{},[h('label',{text:'Territory'}),ts]));
   g.appendChild(h('div',{},[h('label',{text:'Town'}),h('input',{type:'text',name:'town',maxlength:'40',placeholder:'Saginaw'})]));
   g.appendChild(h('div',{},[h('label',{},['Age',h('small',{text:'At 80 the work week lets go of you.'})]),h('input',{type:'number',name:'age',min:'16',max:'110',value:'41'})]));
   g.appendChild(h('div',{},[h('label',{},['Work',h('small',{text:'Most people work an 80-hour week.'})]),h('input',{type:'text',name:'work',maxlength:'120',placeholder:'Night nurse, Covenant'})]));
