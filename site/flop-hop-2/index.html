@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-1714'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-1832'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -318,7 +318,7 @@ try{ const pm=new THREE.PMREMGenerator(renderer);
       gl_FragColor=vec4(col,1.); }`)).texture; pm.dispose(); }catch(e){}
 M.metal=new THREE.MeshStandardMaterial({color:0xe6ebf2,metalness:1,roughness:0.16,envMap:metalEnv,envMapIntensity:1.25});
 // ===== finishes =====
-// The look is a grand hotel lobby: dark polished mahogany underfoot, the pastels of the game kept but carried by polished marble, speckled granite for the heavy
+// The look is a grand hotel lobby: pale blond boards under a gloss lacquer underfoot, the pastels of the game kept but carried by polished marble, speckled granite for the heavy
 // blocks, brass for every rail, post and trim. Each finish is a full set of maps (color, roughness, normal) painted once at load by a shader, and every map tiles.
 const TEXLIB=`varying vec2 vUv;
   float th(vec2 i,vec2 per){ i=mod(i,per); return fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453); }
@@ -329,23 +329,23 @@ function bakeTex(n,body,srgb){ const rt=new THREE.WebGLRenderTarget(n,n,{depthBu
   sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:TEXLIB+body})));
   renderer.setRenderTarget(rt); renderer.render(sc,cm); renderer.setRenderTarget(null); return rt.texture; }
 // one function per finish gives color (rgb, as the eye sees it), height and roughness at a point; the three maps are three readings of it
-const WOOD=`// mahogany boards: 20 cm wide, 2 m long, laid end to end with the joints staggered board to board
+const WOOD=`// blond boards (think white oak or maple under a gloss lacquer): on the floor they come out 30 cm wide and 3 m long, laid end to end with the joints staggered board to board
   void surf(vec2 uv,out vec3 col,out float h,out float r){ float U=uv.x*4., V=uv.y*4.; float pi=floor(V/0.2), fv=fract(V/0.2); float off=th(vec2(pi,3.),vec2(20.,7.))*4.; float fu=fract((U+off)/2.), pj=floor((U+off)/2.);
     float id=th(vec2(pi,mod(pj,2.)+5.),vec2(20.,9.));
     float warp=tfbm(vec2(U*0.75+id*3.,V*2.5),vec2(3.,10.));                                  // the slow wander of the grain along a board
     float rings=0.5+0.5*sin(6.2831853*(V*10.+warp*2.2+id*4.));                                // growth lines, a few to a board
     float pores=tfbm(vec2(U*2.,V*40.),vec2(8.,160.));                                         // fine streaks, long in the direction of the grain
-    float fig=tfbm(vec2(U*1.5+id*9.,V*6.),vec2(6.,24.));                                      // ribbon figure: the shimmer mahogany is known for
-    vec3 c=mix(vec3(0.23,0.075,0.04),vec3(0.42,0.155,0.075),rings*0.45+fig*0.55); c=mix(c,vec3(0.14,0.04,0.025),smoothstep(0.5,0.85,pores)*0.6); c*=0.68+0.64*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
+    float fig=tfbm(vec2(U*1.5+id*9.,V*6.),vec2(6.,24.));                                      // ribbon figure: a slow shimmer across the board
+    vec3 c=mix(vec3(0.74,0.58,0.37),vec3(0.90,0.77,0.54),rings*0.4+fig*0.6); c=mix(c,vec3(0.60,0.44,0.26),smoothstep(0.55,0.88,pores)*0.45); c*=0.86+0.26*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
     float seam=min(min(fv,1.-fv)*0.2,min(fu,1.-fu)*2.), sm=1.-smoothstep(0.002,0.009,seam);
-    col=mix(c,vec3(0.05,0.015,0.01),sm); h=(1.-sm)*1.0+0.05*rings-0.04*smoothstep(0.55,0.9,pores); r=mix(0.24+0.10*pores+0.05*(1.-fig),0.7,sm); }`;
+    col=mix(c,vec3(0.30,0.20,0.11),sm); h=(1.-sm)*1.0+0.04*rings-0.03*smoothstep(0.55,0.9,pores); r=mix(0.10+0.07*pores+0.04*(1.-fig),0.55,sm); }`;
 const MARBLE=`// white marble with soft grey clouding, long drifting veins and a few fine gold ones. It is painted near white so each level's pastel can tint it
   float vein(vec2 p,vec2 dir,float fq,float wob,float sharp){ float w=tfbm(p*3.,vec2(3.)); float w2=tfbm(p*7.+3.7,vec2(7.)); float s=abs(sin(3.14159265*(dot(p,dir)*fq+wob*(w-0.5)*2.+0.6*(w2-0.5)))); return pow(1.-s,sharp); }
   void surf(vec2 uv,out vec3 col,out float h,out float r){ float cloud=tfbm(uv*4.,vec2(4.)), fine=tfbm(uv*24.,vec2(24.));
     float v1=vein(uv,vec2(1.,1.),2.,1.7,7.)*smoothstep(0.2,0.6,tfbm(uv*2.+5.,vec2(2.)));  // the big veins come and go
     float v2=vein(uv+0.31,vec2(1.,-2.),1.,2.4,14.)*0.9; float v3=vein(uv+0.77,vec2(2.,1.),3.,1.1,22.)*0.8;
-    vec3 c=mix(vec3(1.0,1.0,0.99),vec3(0.66,0.68,0.72),smoothstep(0.25,0.8,cloud)); c*=0.95+0.1*fine;
-    c=mix(c,vec3(0.20,0.21,0.26),clamp(v1*0.95+v2*0.7,0.,1.)); c=mix(c,vec3(0.80,0.58,0.22),v3*0.85);
+    vec3 c=mix(vec3(1.0,1.0,0.99),vec3(0.82,0.83,0.86),smoothstep(0.25,0.8,cloud)); c*=0.97+0.06*fine;
+    c=mix(c,vec3(0.62,0.63,0.67),clamp(v1*0.8+v2*0.55,0.,1.)); c=mix(c,vec3(0.88,0.78,0.58),v3*0.6);   /* veins a soft grey, a shade or two under the stone, not dark lines */
     col=c; h=1.-0.25*clamp(v1+v2,0.,1.); r=0.10+0.05*cloud+0.16*clamp(v1+v2+v3,0.,1.); }`;
 const GRANITE=`// granite: a pale ground packed with grey, black and warm flecks of three sizes, with the glassy quartz patches a little shinier than the rest
   void surf(vec2 uv,out vec3 col,out float h,out float r){ float a=tn(uv*64.,vec2(64.)), b=tn(uv*140.+7.,vec2(140.)), c2=tn(uv*28.+3.,vec2(28.)), big=tfbm(uv*6.,vec2(6.));
@@ -358,7 +358,7 @@ const texSet=(n,fn,bump)=>{ try{ return { map:bakeTex(n,fn+` void main(){ vec3 c
 const TX={wood:texSet(1024,WOOD,6),marble:texSet(1024,MARBLE,1.5),granite:texSet(512,GRANITE,1)};
 // the materials. Physical, with a clear coat: wood under lacquer and stone under polish both have a hard glossy skin over a softer base, and that is what a coat is
 const FIN={
-  wood: TX.wood? new THREE.MeshPhysicalMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(0.8,0.8),roughness:1,metalness:0,clearcoat:0.45,clearcoatRoughness:0.16,envMap:metalEnv,envMapIntensity:0.4,side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({color:0x5a1f12,roughness:0.35,side:THREE.DoubleSide}),
+  wood: TX.wood? new THREE.MeshPhysicalMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(0.7,0.7),roughness:1,metalness:0,clearcoat:0.9,clearcoatRoughness:0.05,envMap:metalEnv,envMapIntensity:0.6,side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({color:0x5a1f12,roughness:0.35,side:THREE.DoubleSide}),
   marble: TX.marble? new THREE.MeshPhysicalMaterial({vertexColors:true,map:TX.marble.map,roughnessMap:TX.marble.rough,normalMap:TX.marble.normal,normalScale:new THREE.Vector2(0.25,0.25),roughness:1,metalness:0,clearcoat:0.6,clearcoatRoughness:0.08,envMap:metalEnv,envMapIntensity:0.55,side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.3,side:THREE.DoubleSide}),
   brass: new THREE.MeshStandardMaterial({color:0xc79a4a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.3,side:THREE.DoubleSide}),
   bronze: new THREE.MeshStandardMaterial({color:0x4a3a2a,metalness:1,roughness:0.38,envMap:metalEnv,envMapIntensity:1.1}) };
@@ -572,16 +572,21 @@ const slideCols = new Set();
   const PAL=[{g:0x9fe6d4,r:0x74cdb8,deep:0x5fb9a6},{g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
   const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
   // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
-  const quad=(a,b,cc,d,kind,hex,flat)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); if(flat) o.uv.push(v[0]/4,v[2]/4); else o.uv.push((v[0]+v[2]*0.37)/3.2,v[1]/3.2); if(o.col) o.col.push(c.r,c.g,c.b); } };
+  // stone is laid as slabs. Every slab is cut from a different place in the block and turned a different way (a random shift, one of four quarter turns, sometimes
+  // mirrored), so the veining never carries on from one slab to the next and the eye finds no repeat. The join between slabs reads as a join, as it does on a real wall.
+  let slabN=0; const sh=n=>{ const x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); };
+  const quad=(a,b,cc,d,kind,hex,flat)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); const k=++slabN, ox=sh(k), oy=sh(k+0.5), rot=Math.floor(sh(k+0.25)*4), mir=sh(k+0.75)>0.5?-1:1, cs=[1,0,-1,0][rot], sn=[0,1,0,-1][rot], SC=5.5;
+    for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); if(flat && kind==='wood') o.uv.push(v[0]/6,v[2]/6);   /* one tile of boards covers 6 m (it was 4): every board half as big again */
+      else { const p=flat?v[0]:(v[0]+v[2]*0.9), q=(flat?v[2]:v[1]), u0=p/SC*mir, v0=q/SC; o.uv.push(u0*cs-v0*sn+ox,u0*sn+v0*cs+oy); } if(o.col) o.col.push(c.r,c.g,c.b); } };
   for(const {ax,ay,bx,by,kind,lv} of segs){ const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
     const riser=dx<1e-6;
     if(kind==='s') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'brass');                                    // slides: a sheet of polished brass
     else if(kind==='v') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',0x2a2c33,!riser);                 // the dark strips: black marble
     else if(riser) quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',Math.abs(dy)>5?p.deep:p.r);            // risers and drops: the level's marble, a shade down
-    else quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true);                                  // everything he walks on: mahogany
-    if(!riser){ // the walls are built in courses and bays (10 m by 8 m at most), not one sheet from the floor to the bottom of the world
-      const nx=Math.max(1,Math.ceil(dx/8)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
-        for(let lo=Math.min(y0,y1)-10; ta>BOT || tb>BOT; lo-=10){ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stone',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
+    else quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true);                                  // everything he walks on: blond boards
+    if(!riser){ // the walls are built of slabs, 4 m wide and 5 m deep
+      const nx=Math.max(1,Math.ceil(dx/4)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
+        for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stone',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
       quad([ax,ay+0.03,W+0.002],[ax,ay-0.13,W+0.002],[bx,by-0.13,W+0.002],[bx,by+0.03,W+0.002],'brass'); }      // a brass nosing along the edge of the floor
   }
   for(const [k,mt] of [['wood',FIN.wood],['stone',FIN.marble],['brass',FIN.brass]]){ const o=B3[k]; if(!o.pos.length) continue; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));
@@ -1876,7 +1881,7 @@ function sparkMat(hex,map){ const m=new THREE.MeshStandardMaterial({color:hex,ma
         float gl=step(0.8,h)*pow(max(0.0,dot(normalize(rd*0.9+normal),vd)),70.0);
         totalEmissiveRadiance+=diffuseColor.rgb*fr*0.55+vec3(1.0)*fr*0.3+vec3(1.0,0.97,0.92)*gl*(1.6+2.0*fr); }`); };
   m.customProgramCacheKey=()=>'sparkbox'+(map?'m':''); return m; }
-const boxMats=[0xff8fb1,0x9fe6d4,0xffe0a0,0xd6c8f7,0xffb3c8,0xb0e0ff,0xffc09a].map(h=>{ const m=sparkMat(h,TX.marble&&TX.marble.map); if(TX.marble){ m.roughnessMap=TX.marble.rough; m.roughness=1; m.metalness=0; m.envMapIntensity=1; } return m; });   // the boxes are blocks of pastel marble
+const boxMats=[0xff5d8f,0x7fd6c2,0xffd166,0xc9b8f0,0xff8fb1,0x8fd3ff,0xff9a62].map(h=>sparkMat(h));   // the boxes are frosted candy: sugar sparkle and a bright rim, as they were before the stone went in
 function makeCrate([x,y,z,h]){
   const rb=dynBox(x,y,z,h,h,h,M.crate,0.2); const col=rb.collider(0);
   { const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=boxMats[Math.abs(Math.round(x*7.3+y*3.1+z*5.7))%boxMats.length]; }
