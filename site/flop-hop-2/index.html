@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2119'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2122'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2753,7 +2753,7 @@ const ARMOR=[
       const cop=armorPiece(trimM,new THREE.SphereGeometry(0.09,12,8,0,Math.PI*2,0,Math.PI*0.5),0,-0.07,0.15,m); cop.rotation.x=Math.PI/2; armorPiece(gemM,new THREE.OctahedronGeometry(0.035,0),0,-0.07,0.235,m);                 // knee cop and gem
       for(const y of [0.09,-0.02]){ const b=armorPiece(trimM,new THREE.TorusGeometry(0.186,0.016,6,22),0,y,0,m); b.rotation.x=Math.PI/2; } return m; }])];
 // --- third layer: crystal. It only comes from smashing boxes, on top of a full gold suit: glowing, faceted, see-through ---
-const crystalM=new THREE.MeshStandardMaterial({color:0x9ff8ff,emissive:0x2fd8ff,emissiveIntensity:1.1,roughness:0.08,metalness:0.3,flatShading:true,transparent:true,opacity:0.6,depthWrite:false,envMap:metalEnv,envMapIntensity:1.6});
+const crystalM=new THREE.MeshStandardMaterial({defines:{FH_NORIM:''},color:0x9ff8ff,emissive:0x2fd8ff,emissiveIntensity:1.1,roughness:0.08,metalness:0.3,flatShading:true,transparent:true,opacity:0.6,depthWrite:false,envMap:metalEnv,envMapIntensity:1.6});
 const shardM=new THREE.MeshStandardMaterial({color:0xd8fdff,emissive:0x55ecff,emissiveIntensity:1.8,roughness:0.05,flatShading:true});
 const shards=(par,pts,len=0.2,r=0.045)=>{ for(const [x,y,z,rx,rz] of pts){ const c=armorPiece(shardM,new THREE.ConeGeometry(r,len,5),x,y,z,par); c.rotation.set(rx||0,0,rz||0); } };
 ARMOR.push(
@@ -2824,8 +2824,8 @@ for(let t=3;t<=7;t++){ const o=t-3, X=()=>tradMat(t);
 //     Only the outer two layers on each part are drawn at any time, so a huge stack costs no more to draw than a small one. ---
 const MAXT=10, TIERH=[0,0,0,0, 0.86,0.03,0.74,0.13,0.38,0.93,0.58], tierMats={};
 const tierMat=t=>tierMats[t]||(tierMats[t]=(()=>{ const c=new THREE.Color().setHSL(TIERH[t],0.95,0.58), k=t-3;
-  return {k,t,shell:new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0.18+0.05*k,roughness:0.08,metalness:0.4,flatShading:true,transparent:true,opacity:0.4,depthWrite:false,envMap:metalEnv,envMapIntensity:1.4}),
-    spike:new THREE.MeshStandardMaterial({color:c.clone().lerp(new THREE.Color(0xffffff),0.12),emissive:c,emissiveIntensity:0.35+0.06*k,roughness:0.05,flatShading:true})}; })());
+  return {k,t,shell:new THREE.MeshStandardMaterial({defines:{FH_NORIM:''},color:c,emissive:c,emissiveIntensity:0.18+0.05*k,roughness:0.34,metalness:0.4,flatShading:true,transparent:true,opacity:0.4,depthWrite:false,envMap:metalEnv,envMapIntensity:1.4}),
+    spike:new THREE.MeshStandardMaterial({defines:{FH_NORIM:''},color:c.clone().lerp(new THREE.Color(0xffffff),0.12),emissive:c,emissiveIntensity:0.35+0.06*k,roughness:0.3,flatShading:true})}; })());
 for(let t=9;t<=MAXT;t++){ const k=t-3, M2=()=>tierMat(t);
   ARMOR.push(
    ['chest'+t,'torso',()=>{ const m=armorPiece(M2().shell,new THREE.IcosahedronGeometry(0.52+0.085*k,1),0,0.03,0); m.scale.set(0.86,1,0.86); const R=0.5+0.085*k, n=6+2*k;
@@ -2944,7 +2944,19 @@ function megaFrame(dt){ megaClock+=dt;
   for(const r of megaRings){ if(!r.m.visible) continue; r.t+=dt; const k=r.t/r.life; if(k>=1){ r.m.visible=false; continue; } r.m.scale.setScalar(r.size*(1-Math.pow(1-k,2.2))+0.3); r.m.material.opacity=0.9*(1-k)*(1-k); }
   for(const f of megaFl) f.I*=Math.exp(-dt*5.5); mega.flash*=Math.exp(-dt*7); }
 const megaV=new THREE.Vector3();
-function megaUniforms(u){ megaFl.forEach((f,i)=>{ megaV.copy(f.p).project(cam); const ok=f.I>0.01 && megaV.z<1 && megaV.z>-1; u.flP.value[i].set(megaV.x*0.5+0.5,megaV.y*0.5+0.5,ok?f.I:0); u.flC.value[i].copy(f.c); }); u.flash.value=mega.flash; }
+// The aura suits (layer 15 and up, the glowing ones) flare the lens all the time they are worn: a soft, breathing flare in the suit's own color that sits at
+// its crown, with the streak and the ghosts drifting as he moves across the frame. It grows with every layer from 15 to 20, and each new layer gained at that
+// height arrives with a bright flash of its own. It is kept gentle next to the crush: it must never hide where he is standing.
+const auraC=new THREE.Color(); let auraTop=0, auraK=0;
+function megaUniforms(u){ let top=0; if(!dead) for(const e of armor){ const t=tierOf(e); if(t>top) top=t; }
+  const tp=T.body.translation(), sc=top?tierScale(top):1, want=top>=15?0.34+0.15*(top-15):0; auraK+=(want-auraK)*0.08;
+  megaV.set(tp.x,tp.y+0.55+0.33*sc,tp.z);
+  if(top>auraTop && top>=15){ let w=megaFl[0]; for(const f of megaFl) if(f.I<w.I) w=f; w.p.copy(megaV); w.I=1.7; w.c.set(tierHex(top)).lerp(new THREE.Color(1,1,1),0.4); }   /* a new aura layer */
+  auraTop=top;
+  let low=0; megaFl.forEach((f,i)=>{ if(f.I<megaFl[low].I) low=i; });
+  megaFl.forEach((f,i)=>{ let P=f.p, I=f.I, C=f.c; if(i===low && auraK>0.02){ const br=auraK*(0.78+0.22*Math.sin(megaClock*2.6)+0.08*Math.sin(megaClock*11.3)); if(br>I){ P=megaV; I=br; C=auraC.set(tierHex(Math.max(top,15))).lerp(new THREE.Color(1,1,1),0.35); } }
+    const q=megaQ.copy(P).project(cam), ok=I>0.01 && q.z<1 && q.z>-1; u.flP.value[i].set(q.x*0.5+0.5,q.y*0.5+0.5,ok?I:0); u.flC.value[i].copy(C); }); u.flash.value=mega.flash; }
+const megaQ=new THREE.Vector3();
 // while the suit is in the gears: the gears throw sparks without a break, and the scrap that came off it is still glowing
 function megaTick(){ if(!mega.on){ if(goreClock>mega.hotT) return; } const R=mega.R; if(!R) return;
   if(mega.on && R.gearY!==undefined){ const xm=(R.a+R.b)/2; for(let k=0;k<5;k++){ const z=rnd(-W+0.5,W-0.5); emit(xm+rnd(-0.3,0.3),R.gearY+rnd(0.2,1),z,rnd(-7,7),rnd(4,15),rnd(-3,3),rnd(0.025,0.05),rnd(0.4,1.1),2,pick([0xfff06a,0xffd23a,0xff8a1e,0xffffff])); } }
