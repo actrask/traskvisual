@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0122'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0134'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -290,7 +290,7 @@ THREE.ShaderChunk.lights_fragment_end+=`
 scene.add(new THREE.HemisphereLight(0xa9c8ff,0x1c1226,0.38));
 const KEY=[-6,11,6];
 const sun = new THREE.DirectionalLight(0xffdcae,3.1);
-{ const back=new THREE.DirectionalLight(0x9fd4ff,1.25); back.position.set(3,5.5,-10); const kick=new THREE.DirectionalLight(0xff6fd0,1.1); kick.position.set(-9,2.5,-6); scene.add(back,kick); }
+const backL=new THREE.DirectionalLight(0x9fd4ff,1.25), kickL=new THREE.DirectionalLight(0xff6fd0,1.1); backL.position.set(3,5.5,-10); kickL.position.set(-9,2.5,-6); scene.add(backL,kickL);
 sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60}); sun.shadow.normalBias=0.06; sun.shadow.bias=-0.0005;   // keeps a lit surface from shadowing itself in a fine weave where the light meets it at a slant
 scene.add(sun, sun.target);
@@ -397,7 +397,7 @@ const TX={wood:texSet(1024,WOOD,9),granite:texSet(512,GRANITE,1)};
 // A sheet of plain soft noise, four different ones in the four channels, that repeats. Nothing is ever shown from it directly: the stone and the worn metal read it at
 // several sizes and angles at once and build their patterns from the readings, so no pattern on screen ever repeats.
 try{ TX.noise=bakeTex(512,` void main(){ vec2 u=vUv; gl_FragColor=vec4(tfbm(u*4.,vec2(4.)),tfbm(u*4.+17.3,vec2(4.)),tfbm(u*16.+5.1,vec2(16.)),tfbm(u*48.+9.2,vec2(48.))); }`,false); }catch(e){ TX.noise=null; }
-const noiseU={value:TX.noise};
+const noiseU={value:TX.noise}, liteU={value:0};   // liteU: 1 in a headset, where the fine relief on walls and floor is left out (it costs a great deal across two eyes and cannot be seen at model scale)
 const FH_V=['#include <common>','#include <common>\nvarying vec3 fhWp; varying vec3 fhWn; varying vec3 fhLp;'], FH_V2=['#include <project_vertex>',`#include <project_vertex>
   fhLp=transformed; { mat4 mm=modelMatrix;
   #ifdef USE_INSTANCING
@@ -410,10 +410,10 @@ const FH_V=['#include <common>','#include <common>\nvarying vec3 fhWp; varying v
 // and every lump throws its own small shadow. The paint is dead matte, a little chalkier on the high spots, darker in the pits where dirt sits, with faint
 // streaks down the walls where rain has run.
 function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92,metalness:0,side:THREE.DoubleSide}); m.defines={FH_NORIM:''};
-  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU;
+  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU; sh.uniforms.fhLite=liteU;
     sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-      uniform sampler2D fhN; varying vec3 fhWp; varying vec3 fhWn; float fhH0=0.5;
+      uniform sampler2D fhN; uniform float fhLite; varying vec3 fhWp; varying vec3 fhWn; float fhH0=0.5;
       vec2 fhPlane(vec3 w){ vec3 an=abs(fhWn); return an.y>0.6? w.xz : (an.x>an.z? w.zy+vec2(0.,w.x*0.6) : w.xy); }
       // No single reading of the noise is ever shown on its own, because any one reading repeats. Each size of lump is read two or three times, turned to
       // different angles and at sizes that share no common multiple, and a slow, wide mask decides which reading shows where. The repeats never line up.
@@ -427,7 +427,7 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
         float tone=(0.93+0.14*big.g)*(0.94+0.09*smoothstep(0.45,0.85,fhH0))*(abs(fhWn.y)>0.6?1.:0.90+0.14*streak);
         diffuseColor.rgb*=tone; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.33))),0.10*big.r); }`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      { vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float hx=fhStucco(fhPlane(fhWp+sx)), hy=fhStucco(fhPlane(fhWp+sy));
+      if(fhLite<0.5){ vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float hx=fhStucco(fhPlane(fhWp+sx)), hy=fhStucco(fhPlane(fhWp+sy));
         float px1=max(length(sx),length(sy)), fade=clamp(0.22/max(px1,1e-4)-0.4,0.,1.);                    // far off the grain is finer than a pixel: the relief eases out instead of sparkling
         vec2 dH=vec2(hx-fhH0,hy-fhH0)*0.034*fade;                                                      // a soft, shallow relief                                                      // the relief stands about five centimetres at most
         vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
@@ -440,10 +440,10 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
 // board and breaks at each joint. Under it lie the painted maps for the boards themselves (tone, figure, joints, wear). The finish is oil, not lacquer: no
 // glassy coat over the top, because an even coat is exactly what makes a floor look like vinyl.
 function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(1.3,1.3),roughness:1,metalness:0,envMap:metalEnv,envMapIntensity:0.9,side:THREE.DoubleSide}); m.defines={FH_NORIM:''};
-  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU;
+  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU; sh.uniforms.fhLite=liteU;
     sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-      uniform sampler2D fhN; varying vec3 fhWp; float fhG0=0.5, fhGk=0.;
+      uniform sampler2D fhN; uniform float fhLite; varying vec3 fhWp; float fhG0=0.5, fhGk=0.;
       float fhGrain(vec3 w){ float b=floor(w.z/0.45), o=fract(sin(b*12.9898)*43758.5453)*9.; vec2 q=vec2(w.x*0.22+o,w.z*2.3);          // long along the board, fine across it, shifted board by board
         return 0.50*texture2D(fhN,q).a+0.30*texture2D(fhN,vec2(q.x*0.5+0.3,q.y*0.37)).b+0.28*texture2D(fhN,vec2(q.x*2.1,q.y*2.7)+0.5).a; }`)
     .replace('#include <map_fragment>',`#include <map_fragment>
@@ -451,7 +451,7 @@ function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roug
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor*0.55+0.17+0.62*fhGk,0.15,0.96);                                                             // and much duller than the wood between it`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      { vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float px1=max(length(sx),length(sy)), fade=clamp(0.016/max(px1,1e-4),0.,1.);
+      if(fhLite<0.5){ vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float px1=max(length(sx),length(sy)), fade=clamp(0.016/max(px1,1e-4),0.,1.);
         vec2 dH=-vec2(smoothstep(0.42,0.70,fhGrain(fhWp+sx))-fhGk,smoothstep(0.42,0.70,fhGrain(fhWp+sy))-fhGk)*0.0035*fade;             // and it is a dent: the same pattern, read as depth
         vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
         normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2)); }`); };
@@ -1844,7 +1844,7 @@ function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/10
   updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   { const f=((!blobOK || P.edge<=0) && document.body.classList.contains('edgy'))?'brightness('+crtGain.toFixed(2)+')':''; if(f!==crtFilt){ crtFilt=f; renderer.domElement.style.filter=f; } }   // where the picture cannot be brightened in the shader, the browser does it
-  if(xr.on){ renderer.render(scene,cam); return; }   // in a headset the picture goes to the headset's own buffer, which is already selected for this frame: selecting the screen here (as the flat game does) is what sent the first build's picture to the page and left the headset black
+  if(xr.on){ if((xr.fr=(xr.fr|0)+1)%2===0) renderer.shadowMap.needsUpdate=true;   /* shadows are redrawn on every other picture */ renderer.render(scene,cam); xr.eye=cam.position.y;   /* straight after drawing, the camera holds the headset's own position in the room: its height is the player's eye height */ return; }   // in a headset the picture goes to the headset's own buffer, which is already selected for this frame: selecting the screen here (as the flat game does) is what sent the first build's picture to the page and left the headset black
   if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
@@ -3352,11 +3352,10 @@ function tickFps(now){
 // In a headset the game is a tabletop. The whole track is shrunk to model size and hung in the room in front of the player, at table height, and it slides
 // past so the bunny is always there in front of them; they can lean in, look down the track, look under it. In mixed reality the room is seen through the
 // headset's cameras and the model floats in it; in VR it floats in the game's own night sky. It is played with the two controllers:
-//   left stick: move        A: jump        right trigger or B: flop / glide        either grip: grab + climb
 //   X: back to checkpoint   Y or menu: pause          right stick: turn the model (left/right), size it (up/down)          right stick click: table height
 // The headset draws the scene straight, at its own frame rate, without the screen effects (no CRT layer: that is a flat picture over a flat screen, and here
 // there is no screen). A small board floating behind the model carries what the screen's corners carry: level, time, deaths, armor, and the big callouts.
-const xr={on:false,ar:false,S:14,yaw:0,h:0.85,dist:0.8,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
+const xr={on:false,ar:false,S:16,yaw:0,h:1.2,dist:1.25,drop:0.22,eyeT:0,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
 scene.add(xr.rig);
 const xrPanel=(()=>{ const c=document.createElement('canvas'); c.width=1024; c.height=256; const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.225),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false})); m.visible=false; m.renderOrder=30; xr.rig.add(m); return {c,tex,m,ctx:c.getContext('2d')}; })();
@@ -3365,15 +3364,18 @@ function xrPanelDraw(){ const {c,ctx,tex}=xrPanel; ctx.clearRect(0,0,c.width,c.h
   ctx.textAlign='center'; ctx.fillStyle='#bfeee2'; ctx.font='600 44px system-ui,sans-serif'; ctx.fillText(chips.slice(0,60),c.width/2,70);
   ctx.fillStyle=$('armorN').style.color||'#ffe08a'; ctx.font='800 58px system-ui,sans-serif'; ctx.fillText(($('armorN').textContent||'').slice(0,44),c.width/2,150);
   ctx.fillStyle='#ffd23a'; ctx.font='800 50px system-ui,sans-serif';
-  ctx.fillText(paused?'PAUSED  ·  click the stick':card?'A: continue':dead?'A: retry now':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
-function xrFrame(dt){ const tp=T.body.translation(); xr.F.x+=(tp.x-xr.F.x)*Math.min(1,dt*5); xr.F.y+=(tp.y-xr.F.y)*Math.min(1,dt*(inPit?5:2.2)); xr.F.z+=(0-xr.F.z)*Math.min(1,dt*3);
+  ctx.fillText(paused?'PAUSED  ·  click the stick':card?'Trigger: continue':dead?'Trigger: retry now':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
+// The model hangs at eye level, not table level: the floor he runs on sits a hand's width under the player's eyes and well out in front, so the track is seen
+// from the side, edge on, the way a side-scroller shows it, and not looked down on. Eye height is read from the headset, so it is right sitting or standing,
+// and it follows slowly if the player sits down or stands up.
+function xrFrame(dt){ const tp=T.body.translation(); { const ey=xr.eye||0; if(ey>0.4 && ey<2.3){ const want=ey-xr.drop; xr.h+=(want-xr.h)*Math.min(1,dt*(xr.eyeT<1.5?6:0.5)); xr.eyeT+=dt; } } xr.F.x+=(tp.x-xr.F.x)*Math.min(1,dt*5); xr.F.y+=(tp.y-xr.F.y)*Math.min(1,dt*(inPit?5:2.2)); xr.F.z+=(0-xr.F.z)*Math.min(1,dt*3);
   // the rig is the room: one metre of room is S metres of game. It is placed so the point (0, h, -dist) of the room, a spot in front of the player at table height, lies on the bunny
   const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), ax=0, ay=xr.h, az=-xr.dist, rx=ax*cs+az*sn, rz=-ax*sn+az*cs;
   if(window.__starM) window.__starM.size=0.18/xr.S;   /* points, like sprites, are sized on the lens: at model scale they have to shrink with the model */
   xr.rig.scale.setScalar(xr.S); xr.rig.rotation.y=xr.yaw; xr.rig.position.set(xr.F.x-xr.S*rx,xr.F.y+1.0-xr.S*ay,xr.F.z-xr.S*rz);
   xrPanel.m.position.set(0,xr.h+0.42,-xr.dist-0.45); xr.panelT-=dt; if(xr.panelT<=0){ xr.panelT=0.2; xrPanelDraw(); } }
 // One controller is enough, and either hand will do: each controller on its own carries the whole game.
-//   stick: move      A or X (lower button): jump, continue, retry      trigger: flop / glide      grip: grab + climb
+//   stick: move      trigger: jump, continue, retry      A or X (lower button): flop / glide      grip: grab + climb
 //   B or Y (upper button): tap = back to checkpoint; hold it and push the stick = turn the model (left/right) and size it (up/down); hold it and click the stick = table height
 //   stick click, or the menu button: pause
 // With two controllers both work the same way at once.
@@ -3384,11 +3386,11 @@ function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; const pa
     const up=b(g,5), st=xr.prev['t'+h]||(xr.prev['t'+h]={t:0,used:false});
     if(hit('u'+h,up)){ st.t=now; st.used=false; }
     if(up){ if(Math.abs(sx)>0.25){ xr.yaw-=sx*0.02; st.used=true; } if(Math.abs(sz)>0.25){ xr.S=Math.max(6,Math.min(40,xr.S*(1+sz*0.012))); st.used=true; }
-      if(hit('c'+h,b(g,3))){ xr.h=xr.h<0.8?0.85:xr.h<1.0?1.1:xr.h<1.2?1.3:0.65; st.used=true; } }
+      if(hit('c'+h,b(g,3))){ xr.drop=xr.drop<0.15?0.22:xr.drop<0.3?0.4:xr.drop<0.5?0.6:0.08; st.used=true; } }   /* how far under the eyes the track sits: 22 cm, 40, 60 (looking down on it), 8 (dead level) */
     else { if(xr.prev['w'+h] && !st.used && now-st.t<450) cp=true;                                   // the upper button let go quickly, with nothing adjusted: a tap
       if(Math.hypot(sx,sz)>Math.hypot(x,z)){ x=sx; z=sz; } if(hit('c'+h,b(g,3))) pause=true; }
     xr.prev['w'+h]=up;
-    if(b(g,4)) jump=true; if(hit('a'+h,b(g,4))) A=true; if(b(g,0)) flop=true; if(b(g,1)) grab=true; if(hit('m'+h,b(g,12))) pause=true; }
+    if(b(g,0)) jump=true; if(hit('a'+h,b(g,0))) A=true; if(b(g,4)) flop=true; if(b(g,1)) grab=true; if(hit('m'+h,b(g,12))) pause=true; }
   { const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), x2=x*cs+z*sn, z2=-x*sn+z*cs; x=x2; z=z2; }                      // "away from me" on the stick stays away from the player however the model is turned
   gp.on=true; gp.used=true; gp.x=x; gp.z=z; gp.jump=jump; gp.flop=flop; gp.grab=grab;
   const card=getComputedStyle($('msg')).display!=='none';
@@ -3398,12 +3400,14 @@ function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; const pa
 function xrRumble(strong,ms){ const ses=renderer.xr.getSession(); if(!ses) return; for(const src of ses.inputSources){ const h=src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if(h && h.pulse) try{ h.pulse(Math.min(1,strong),ms); }catch(_){} } }
 async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
     const ses=await navigator.xr.requestSession(mode,{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});
-    renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local-floor'); try{ renderer.xr.setFoveation(1); }catch(_){}
+    renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local-floor'); try{ renderer.xr.setFramebufferScaleFactor(0.85); renderer.xr.setFoveation(1); }catch(_){}   /* a little under full sharpness, and softer toward the edge of view where the lenses blur anyway */
     await renderer.xr.setSession(ses);
+    try{ if(ses.updateTargetFrameRate && ses.supportedFrameRates && [...ses.supportedFrameRates].includes(72)) await ses.updateTargetFrameRate(72); }catch(_){}   // 72 pictures a second held steadily is smoother than 90 that keeps falling to 45
+    kickL.visible=false; liteU.value=1; renderer.shadowMap.autoUpdate=false; xr.eyeT=0;
     xr.on=true; xr.ar=mode==='immersive-ar'; xr.bg=scene.background; if(xr.ar){ scene.background=null; renderer.setClearColor(0x000000,0); }
     xr.near=cam.near; xr.far=cam.far; cam.near=0.04; cam.far=80; cam.updateProjectionMatrix();
     const tp=T.body.translation(); xr.F.set(tp.x,tp.y,0); xr.rig.add(cam); cam.position.set(0,0,0); cam.quaternion.identity(); xrPanel.m.visible=true; hideU.value=0; $('vhs').style.display='none'; document.body.classList.add('xr');
-    ses.addEventListener('end',()=>{ xr.on=false; renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
+    ses.addEventListener('end',()=>{ xr.on=false; kickL.visible=true; liteU.value=0; renderer.shadowMap.autoUpdate=true; renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
     renderer.setAnimationLoop(t=>frame(t));
   }catch(e){ console.warn('headset',e); const el=$('xrNote'); if(el) el.textContent='Could not start: '+(e && e.message||e); } }
 if(navigator.xr){ const mk=(mode,label)=>navigator.xr.isSessionSupported(mode).then(ok=>{ if(!ok) return; const bar=$('xrBar'); bar.style.display='flex'; const b=document.createElement('button'); b.textContent=label; b.onclick=()=>xrStart(mode); bar.insertBefore(b,$('xrNote')); }).catch(()=>{});
