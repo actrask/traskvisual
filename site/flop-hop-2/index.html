@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-1205'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-1533'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1838,7 +1838,7 @@ let crtGain=1, crtFilt='';
 const CRT_SCALE=1.76;   /* a third larger again (it was 1.15) */   // the pattern is 15% larger than one-stripe-per-pixel. A stripe is then 1.15 screen pixels wide, which no screen can show as is, so the tile
 // is worked out pixel by pixel: each screen pixel gets exactly the share of red, green and blue stripe that falls inside it. Twenty triads (and twenty scan
 // lines) fit a whole number of pixels, so the tile still repeats exactly on the pixel grid and nothing is resampled by the browser.
-function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.40, gap=0.88, N=20;   /* the dark lines between scan lines are much fainter now (they took 39% of the light, now 20%); the color stripes are a little purer, so edges fringe red and blue more, as phosphors do   /* the stripes and scan lines bite 15% deeper than they did (0.60 and 0.66) */
+function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.60, gap=0.92, N=20;   /* a third weaker than it was (0.40 and 0.88): the stripes and lines take a third less light */   /* the dark lines between scan lines are much fainter now (they took 39% of the light, now 20%); the color stripes are a little purer, so edges fringe red and blue more, as phosphors do   /* the stripes and scan lines bite 15% deeper than they did (0.60 and 0.66) */
   const TW=Math.round(3*sw*CRT_SCALE*N), TH=Math.round(P0*CRT_SCALE*N), px=TW/N, py=TH/N, lit=2/3;   // px: one triad in screen pixels; py: one scan line
   const cv=document.createElement('canvas'); cv.width=TW; cv.height=TH; const g=cv.getContext('2d'), im=g.createImageData(TW,TH), d=im.data;
   const share=(a,b,per,lo,hi)=>{ let t=0; for(let k=Math.floor(a/per)-1;k<=Math.floor(b/per)+1;k++){ const s0=Math.max(a,k*per+lo*per), s1=Math.min(b,k*per+hi*per); if(s1>s0) t+=s1-s0; } return t/(b-a); };   // how much of [a,b] lies in the band lo..hi of each period
@@ -2046,7 +2046,7 @@ function reattach(jr){
 function tryReattach(dt){
   if(dead) return;
   for(const jr of B.joints){
-    if(!jr.broken || jr.child.name==='head' || jr.child.grate>=1 || !chain(T).includes(jr.parent)) continue; // ground-down limbs are gone for good
+    if(!jr.broken || jr.noSock || jr.child.name==='head' || jr.child.grate>=1 || !chain(T).includes(jr.parent)) continue; // ground-down limbs are gone for good
     jr.tDet+=dt; if(jr.tDet<1) continue;
     const c=V(jr.child.body.translation());
     const near = c.distanceTo(socket(jr))<0.6 || (jr.parent===T && c.distanceTo(V(T.body.translation()))<0.75)
@@ -2730,7 +2730,9 @@ function slicePart(p,wp){ // a part of the living bunny meets a blade
   limbsLost++; dollDirty=true; p.dmg=Math.max(p.dmg,0.6); p.mesh.material.color.copy(p.base).lerp(BLOODC,0.5);
   if(jr && !jr.broken){ jr.cut=true; jr.loose=true; }
   // anything that was joined on beyond the cut goes with it
-  for(const j2 of B.joints) if(j2.parent===p && !j2.broken && plane.distanceToPoint(j2.la.clone().applyQuaternion(q).add(t))<0) detach(j2.child);
+  // and it can never go back on: the place it joined is in the piece that was cut away. (A torn-off limb snaps back when he comes near it. Without this, a limb
+  // beyond a cut did the same a second later, and hung in the air off the end of a stump that was no longer there, tugging at him.)
+  for(const j2 of B.joints) if(j2.parent===p && plane.distanceToPoint(j2.la.clone().applyQuaternion(q).add(t))<0){ j2.noSock=true; if(!j2.broken) detach(j2.child); }
   if(!lite){ lastSliceT=goreClock; gsnd('stab',0.9,1.1); gsnd('rip',0.5,1.1,0.02); sfx.splat(0.9); hitstop=0.06; shake=Math.max(shake,0.5); }
   if(p===T || p.name==='head'){ whimper(1); chaos(5); die('slice'); } else { if(!lite) whimper(0.85); chaos(lite?0.6:2.5); }
   return true;
@@ -2740,7 +2742,7 @@ function clearCuts(){ // back to whole: called when the bunny is put back togeth
   cuts.length=0;
   for(const s of slicePieces){ for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s.body) gush.splice(k,1); const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); s.mesh.traverse(o=>{ if(o.isMesh && o.material.dispose) o.material.dispose(); }); } slicePieces.length=0;
   for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); if(p.m0) p.col.setMass(p.m0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.lastCut=null; }
-  for(const j of B.joints) j.cut=false;
+  for(const j of B.joints){ j.cut=false; j.noSock=false; }
 }
 // --- blades. Each one answers a single question every step: is this point (with this radius) being cut right now, and along which plane? ---
 const cutQ=new THREE.Quaternion();
@@ -3704,7 +3706,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name], t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
