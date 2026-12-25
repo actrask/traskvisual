@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0109'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0115'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1840,7 +1840,8 @@ function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/10
   updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   { const f=((!blobOK || P.edge<=0) && document.body.classList.contains('edgy'))?'brightness('+crtGain.toFixed(2)+')':''; if(f!==crtFilt){ crtFilt=f; renderer.domElement.style.filter=f; } }   // where the picture cannot be brightened in the shader, the browser does it
-  if(xr.on || !blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
+  if(xr.on){ renderer.render(scene,cam); return; }   // in a headset the picture goes to the headset's own buffer, which is already selected for this frame: selecting the screen here (as the flat game does) is what sent the first build's picture to the page and left the headset black
+  if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
     renderer.setRenderTarget(rtBlob); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(blobScene,cam);
@@ -3393,10 +3394,10 @@ if(navigator.xr){ const mk=(mode,label)=>navigator.xr.isSessionSupported(mode).t
 const nextFrame=()=>{ if(!xr.on) requestAnimationFrame(frame); };
 function frame(now){
   pollPad();
-  if(paused){ last=now; if(now-pauseDraw>300){ pauseDraw=now; draw(); } nextFrame(); return; } // frozen: the clock, physics, replays and the level timer all wait
+  if(paused){ last=now; if(xr.on){ xrFrame(0.016); draw(); } else if(now-pauseDraw>300){ pauseDraw=now; draw(); } nextFrame(); return; }   /* a headset has to be given a picture every frame, paused or not */ // frozen: the clock, physics, replays and the level timer all wait
   if(now>4000 && now-last<1000 && t0!==null) worstMs=Math.max(worstMs,now-last);   /* the longest single frame of this run, shown beside the frame rate */
   const dt=Math.min(0.1,(now-last)/1000); last=now;
-  if(replay){ replayFrame(dt); tickFps(now); draw(); nextFrame(); return; }
+  if(replay){ replayFrame(dt); tickFps(now); if(xr.on) xrFrame(dt); draw(); nextFrame(); return; }
   if(!window.__hold) acc+=dt*(inPit?0.5:1);   /* __hold: test hook, time stands still but the picture keeps drawing */   // falling through the shaft plays at under half speed
   readInput();
   if(t0===null && (Math.abs(inp.x)+Math.abs(inp.z)>0 || inp.jump)) t0=simT;
