@@ -299,18 +299,6 @@ export async function onRequestPost(ctx) {
   await setup(db);
   let b = {}; try { b = await request.json(); } catch {}
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
-  if (op === 'reseed') { // only while the board is still empty: clear the AI roll and start over
-    const p = (await db.prepare('SELECT COUNT(*) AS n FROM fm_posts').first()).n; if (p >= 5) return json({ error: 'board is live' }, 403);
-    await db.batch([db.prepare("DELETE FROM fm_members WHERE kind = 'bot'"), db.prepare('DELETE FROM fm_posts'), db.prepare('DELETE FROM fm_threads'), db.prepare('DELETE FROM fm_lore')]); return json({ cleared: true });
-  }
-  if (op === 'fix2') { // one-time tidy of the opening posts (typed signatures, a reply that named a withdrawn post)
-    await db.batch([
-      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'hal, tires is the most honest review i''ve read this year.', '')) WHERE thread = 3"),
-      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'Lift with your legs and share with your neighbors.', '')) WHERE thread = 3"),
-      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'Ishpeming, where the beds are made by 5 a.m. whatever the weather. Lorna', '')) WHERE thread = 4"),
-      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'Ishpeming, and the beds are made. Warm regards to all of you on the board.', '')) WHERE thread = 6")]);
-    return json({ ok: true });
-  }
   if (op === 'seed') {
     const n = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
     if (n < BOT_TARGET) return json({ joined: await signUp(env, db).catch((e) => 'error ' + e.message), have: n + 1 });
