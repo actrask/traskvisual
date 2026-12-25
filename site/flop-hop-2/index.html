@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0036'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0044'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -879,7 +879,7 @@ function guillotine(x,ph){ tallX.push(x); const y0=gy(x), TOP=3.5, g=new THREE.G
     update(){ const t=(simT*0.42+ph)%1; o.prev=o.y;                                     // 2.4 s cycle: hang, drop, rest, rise
       o.y = t<0.38?TOP : t<0.46?TOP*(1-Math.pow((t-0.38)/0.08,2)) : t<0.66?0 : TOP*(t-0.66)/0.34; o.falling=o.y<o.prev-1e-4;
       b.setNextKinematicTranslation({x,y:y0+o.y,z:0}); },
-    test(t,rad){ if(!o.falling || Math.abs(t.x-x)>rad+0.04 || Math.abs(t.z)>W) return false;
+    test(t,rad,ext=rad){ if(!o.falling || Math.abs(t.x-x)>ext+0.04 || Math.abs(t.z)>W) return false;
       const e=y0+o.y+SL*(W-t.z)/(2*W), ep=y0+o.prev+SL*(W-t.z)/(2*W);                   // edge height at this spot, now and a step ago
       return e<=t.y+rad*0.4 && ep>t.y-rad; } };
   blades.push(o); }
@@ -899,7 +899,7 @@ function cleaver(x,ph){ tallX.push(x); const HY=gy(x)+5.2, R=4.3, g=new THREE.Gr
   for(const sx of [-0.21,0.21]) add(new THREE.BoxGeometry(0.07,0.85,0.4),steelM,sx,0.12,0,f); add(new THREE.BoxGeometry(0.5,0.12,0.5),steelM,0,0.54,0,f);
   const o={id:'c'+blades.length,x,axis:'x',cy:0,cz:0,
     update(){ const a=Math.sin(simT*1.9+ph)*1.0; b.setNextKinematicRotation(tmpQ.setFromAxisAngle(X,a)); o.cy=HY-Math.cos(a)*(R-0.1); o.cz=Math.sin(a)*(R-0.1); o.sp=Math.abs(Math.cos(simT*1.9+ph)); },
-    test(t,rad){ return o.sp>0.25 && Math.abs(t.x-x)<rad+0.04 && Math.hypot(t.y-o.cy,t.z-o.cz)<1.0+rad*0.5; } };
+    test(t,rad,ext=rad){ return o.sp>0.25 && Math.abs(t.x-x)<ext+0.04 && Math.hypot(t.y-o.cy,t.z-o.cz)<1.0+rad*0.5; } };
   blades.push(o); }
 // rotor: two long blades turning flat at chest height. Run through between passes, or drop flat (flop) and let them go over
 function rotor(x,ph){ tallX.push(x); const y0=gy(x), H=1.2, L=W+0.35, g=new THREE.Group();
@@ -915,7 +915,7 @@ function rotor(x,ph){ tallX.push(x); const y0=gy(x), H=1.2, L=W+0.35, g=new THRE
   const b=kin(x,y0,0,g,[]);
   const o={id:'r'+blades.length,x,axis:'y',y:y0+H,a:0,
     update(){ o.a=simT*1.7+ph; b.setNextKinematicRotation(tmpQ.setFromAxisAngle(Y,o.a)); },
-    test(t,rad){ if(Math.abs(t.y-o.y)>rad) return false; const dx=t.x-x, dz=t.z, ca=Math.cos(o.a), sa=Math.sin(o.a);
+    test(t,rad,ext=rad){ if(Math.abs(t.y-o.y)>ext) return false; const dx=t.x-x, dz=t.z, ca=Math.cos(o.a), sa=Math.sin(o.a);
       const u=dx*ca-dz*sa, v=dx*sa+dz*ca; return Math.abs(u)>0.22 && Math.abs(u)<L+rad*0.5 && Math.abs(v)<rad+0.1; } };  // u along the blades, v across them
   blades.push(o); }
 // ===== Flop Hop 2: more ways to be cut =====
@@ -941,7 +941,7 @@ function scissors(x,ph){ tallX.push(x); const y0=gy(x), H=0.82, L=2*W+1.0, pz=-(
     update(){ const u=(simT*0.38+ph)%1; o.prev=o.th; o.th = u<0.5?OPEN : u<0.56?OPEN*(1-Math.pow((u-0.5)/0.06,2)) : u<0.72?0 : OPEN*(u-0.72)/0.28;
       for(const {a,sg} of arms) a.rotation.y=-Math.PI/2+sg*o.th;
       if(o.prev>0.02 && o.th<=0.02 && Math.abs(T.body.translation().x-x)<14) gsnd('metal',0.45,1.5); },
-    test(t,rad){ if(o.th>=o.prev || Math.abs(t.y-o.y)>rad) return false; const sd=t.z-pz; if(sd<0.3 || sd>L) return false; const dx=Math.abs(t.x-x);
+    test(t,rad,ext=rad){ if(o.th>=o.prev || Math.abs(t.y-o.y)>ext) return false; const sd=t.z-pz; if(sd<0.3 || sd>L) return false; const dx=Math.abs(t.x-x);
       return dx<sd*Math.tan(o.prev)+0.05 && dx>sd*Math.tan(o.th)-rad-0.06; } };
   blades.push(o); }
 // the slicer: seven blades side by side, edge down, hung in a frame. They drop together and whatever is underneath comes apart in slabs
@@ -973,7 +973,7 @@ function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).
         if(Math.abs(z-q.z)<p.rad+0.2) slicePart(p,new THREE.Plane().setFromNormalAndCoplanarPoint(ZN,new THREE.Vector3(q.x,q.y,z))); if(!p.geoC) crumplePart(p,new THREE.Vector3(0,1,0),'flat',p===T||p.name==='head'?0.2:0.3); } }
     if(st.y>=TOP-0.01) st.hit=false; };
   for(const z of ZS) blades.push({id:'s'+blades.length,x,z,axis:'z',update:upd,
-    test(t,rad){ return st.falling && Math.abs(t.z-z)<rad+0.03 && Math.abs(t.x-x)<HL+rad*0.5 && y0+st.y<=t.y+rad*0.4 && y0+st.prev>t.y-rad; } }); }
+    test(t,rad,ext=rad){ return st.falling && Math.abs(t.z-z)<ext+0.03 && Math.abs(t.x-x)<HL+rad*0.5 && y0+st.y<=t.y+rad*0.4 && y0+st.prev>t.y-rad; } }); }
 // the pizza cutter: one big saw disc that runs from side to side across the track in a slot. Be on the other side when you cross its line
 // the big saw. A 4.6 m blade that runs back and forth across the track in a slot cut into the floor. Built as a machine, not a disc poking out of the ground:
 // a steel-lipped slot with a rubber skirt, a lead screw turning in it that drags the blade's carriage along, a forked carriage holding the axle, a flanged and
@@ -1015,7 +1015,7 @@ function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=2.3, cy=y0+0.84, TH=0.24,
     update(){ const w=simT*1.25+ph; o.cz=Math.sin(w)*(W-0.95-R*0.35); g.position.z=o.cz; const vz=Math.cos(w); disc.rotation.x=-simT*5.5; spin.rotation.x=-simT*5.5; screw.rotation.z+=vz*0.5;
       const bl=(Math.sin(simT*7)>0)?2.2:0.25; for(const bc of beacons) bc.material.emissiveIntensity=bl;
       if(!pg() && Math.random()<0.25 && Math.abs(T.body.translation().x-x)<30) emit(x+rnd(-0.1,0.1),y0+0.08,o.cz+rnd(-1.4,1.4),rnd(-1.5,1.5),rnd(1,3.5),rnd(-2,2)-vz*2,0.03,rnd(0.15,0.35),1,0xffd98a); },   // grit and sparks where the teeth pass the lip
-    test(t,rad){ return Math.abs(t.x-x)<rad+TH/2+0.02 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
+    test(t,rad,ext=rad){ return Math.abs(t.x-x)<ext+TH/2+0.02 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
   blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; }, lay=o=>{ o.rotation.z=Math.PI/2; return o; };
@@ -2659,14 +2659,21 @@ function clearCuts(){ // back to whole: called when the bunny is put back togeth
   for(const j of B.joints) j.cut=false;
 }
 // --- blades. Each one answers a single question every step: is this point (with this radius) being cut right now, and along which plane? ---
+const cutQ=new THREE.Quaternion();
 const bladeP=new THREE.Plane(), XN=new THREE.Vector3(1,0,0), YN=new THREE.Vector3(0,1,0), ZN=new THREE.Vector3(0,0,1);
 const bladePlane=(b,t)=>b.axis==='x'?bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)):b.axis==='z'?bladeP.setFromNormalAndCoplanarPoint(ZN,cutV.set(t.x,t.y,b.z)):bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
 function bladeTick(){
   const tx=T.body.translation().x; let budget=2; /* cuts allowed this step; any more wait for the next one, a sixtieth of a second later */
   for(const b of blades){ if(Math.abs((b.cx??b.x)-tx)>(b.reach||9)) continue; b.update();
-    const hit=(o,rad)=>{ o.lastCut=o.lastCut||{}; if((o.lastCut[b.id]||-9)>goreClock-1) return null; const t=o.body.translation(); return b.test(t,rad)?t:null; };
+    // A blade cuts a part if the blade's plane passes through any of it, not only through its middle. Each part used to be judged as a small ball at its
+    // centre, as wide as the part is thin, so a blade crossing the lower half of a thigh or the bottom of the torso went through it and did nothing. Now the
+    // part's real reach along the blade's direction is worked out from its shape and the way it is turned at that instant.
+    const hit=(o,rad,box)=>{ o.lastCut=o.lastCut||{}; if((o.lastCut[b.id]||-9)>goreClock-1) return null; const t=o.body.translation(); let ext=rad;
+      if(box){ const q=o.body.rotation(); cutV.set(b.axis==='x'?1:0,b.axis==='y'?1:0,b.axis==='z'?1:0).applyQuaternion(cutQ.set(-q.x,-q.y,-q.z,q.w)); ext=Math.max(rad,(Math.abs(cutV.x)*box.x+Math.abs(cutV.y)*box.y+Math.abs(cutV.z)*box.z)*0.8); }   /* a fifth short of the full reach: a blade that only grazes the very end of a part does not count as through it */
+      return b.test(t,rad,ext)?t:null; };
     for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
-      const t=hit(p,p.rad); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
+      if(!p.hb){ p.mesh.geometry.computeBoundingBox(); p.hb=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5); }
+      const t=hit(p,p.rad,p.hb); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
       bladePlane(b,t);
       sawNow=b.id[0]==='p' && !pg(); if(sawNow && goreClock-(b.sawT??-9)>0.8){ b.sawT=goreClock; sawAll(bladeP); } try{ slicePart(p,bladeP); } finally { sawNow=false; } }
     if(pg()) continue;
@@ -2997,12 +3004,13 @@ function armorHud(){ const el=$('armorH'); if(!el) return; const top=armor.reduc
     n.textContent=(armor.length?'ARMOR '+armor.length+'  ·  LAYER '+top+'/20':'NO ARMOR')+(armorBank>0?'  ·  BANK +'+armorBank:''); n.style.color=col; n.style.fontSize=armor.length?'34px':'22px'; n.style.opacity=armor.length?1:0.75;
     $('armorPips').innerHTML=armor.length?Array.from({length:20},(_,i)=>{ const t=i+1, c=tierHex(t), w=5+t*0.7; return '<span style="display:inline-block;vertical-align:bottom;width:'+w+'px;height:'+w+'px;margin:0 1px;border-radius:2px;border:1.5px solid '+c+';background:'+(t<=top?c:'transparent')+';opacity:'+(t<=top?1:0.35)+'"></span>'; }).join(''):'';   /* twenty squares, one per layer */
     if(armorShown>=0 && armor.length!==armorShown && n.animate) n.animate([{transform:'scale('+(armor.length>armorShown?1.6:0.8)+')',filter:'brightness(2.2)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:380,easing:'ease-out'}); armorShown=armor.length; } el.textContent=(armor.length?'Armor '+armor.length+' · layer '+top:'No armor')+' · boxes '+bolts+'/'+BOLTS; el.style.color=tierHex(top); }
-// Armor is built up, never handed over. How many layers he may wear rises as he gets through the level: none in the bare first third, four layers at the
-// gauntlet, then one more for roughly every eleven metres, to all twenty by the last sixth of the level. Whatever he earns beyond that (a jackpot box, a
-// long streak) is not lost: it goes in the bank, shown beside the armor count, and comes out a plate or two at a time as the ceiling rises. So a big win
-// early pays out all the way down the level, and the suit visibly grows the whole way.
+// Armor is built up across the whole game, never handed over. He keeps his suit from one level to the next, and how many layers he may wear rises with how
+// far through the three levels he is: none in the bare first third of level 1, two layers at the first gauntlet, then about one more for every 47 metres,
+// reaching all twenty a third of the way into level 3. Whatever he earns beyond the ceiling (a jackpot box, a long streak) is not lost: it goes in the
+// bank, shown beside the armor count, and comes out a plate or two at a time as the ceiling rises.
 let armorBank=0, bankT=0;
-function armorCap(){ const L=levels[level]; if(!L || !L.goal || window.__nocap) return 20; const u=(T.body.translation().x-L.x0)/(L.goal.x-L.x0); return u<1/3?0:Math.min(20,4+Math.ceil(16*(u-1/3)/0.5)); }
+function armorCap(){ const L=levels[level]; if(!L || !L.goal || window.__nocap) return 20; const u=Math.max(0,Math.min(1,(T.body.translation().x-L.x0)/(L.goal.x-L.x0))), g=(level+u)/levels.length, g0=1/9, g1=7/9;   /* how far through the whole game he is */
+  return g<g0?0:Math.min(20,2+Math.ceil(18*(g-g0)/(g1-g0))); }
 function bankTick(){ if(armorBank<=0 || dead || goreClock<bankT) return; bankT=goreClock+0.35; const g=giveArmor(Math.min(armorBank,2),true); armorBank-=g; if(g) armorHud(); }
 function giveArmor(n,fromBank){ let got=0, held=0; const cap=armorCap();
   for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; if(+name.match(/\d+$/)[0]>cap){ held=1; break; } const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
@@ -3465,7 +3473,7 @@ function showWin(){
   if(newBest && rec.runs>1){ [0,0.08,0.16,0.26].forEach((d,i)=>setTimeout(()=>tone(0.25,523*Math.pow(1.26,i),523*Math.pow(1.26,i),0.15,'triangle'),d*1000)); }
   lbAfterWin(level,ms);
   $('msg').style.display='grid';
-  $('again').onclick=()=>{ $('msg').style.display='none'; setLevel((level+1)%levels.length); };   // what he is wearing at the finish, he starts the next level in
+  $('again').onclick=()=>{ $('msg').style.display='none'; keepArmor=level+1<levels.length; setLevel((level+1)%levels.length); };   /* the suit, and the bank, go with him into the next level (not back round to the first) */   // what he is wearing at the finish, he starts the next level in
   $('rerun').onclick=()=>{ $('msg').style.display='none'; setLevel(level); };
 }
 // ===== reasons to go again =====
@@ -3498,7 +3506,7 @@ let hookLevel=-1, barT=0; const bar=document.createElement('div'); bar.style.css
 function hookFrame(dt,tp){ if(hookLevel!==level || hookPg!==pg()){ hookLevel=level; hookPg=pg(); cpStreak=0; cpClean=true; carrotSync(); }
   for(const c of carrots){ if(c.lv!==level || Math.abs(c.x-tp.x)>45) continue; c.g.rotation.y+=dt*2.2; c.g.position.y=c.y+Math.sin(simT*2.4+c.i)*0.18; c.halo.rotation.x=Math.PI/2+Math.sin(simT*1.7)*0.4; c.halo.scale.setScalar(1+0.15*Math.sin(simT*5));
     if(!c.got && !dead && Math.hypot(tp.x-c.x,tp.y-c.y)<c.r){ const rec=recGet(level); rec.carrots=rec.carrots||[]; rec.carrots[c.i]=true; recPut(level,rec); carrotSync(); const n=rec.carrots.filter(Boolean).length;
-      hype('GOLDEN CARROT  '+n+'/3'); { const L=levels[level]; if(c.x>L.x0+(L.goal.x-L.x0)/3) giveArmor(2); }   /* a carrot found in the bare first third is a carrot, but no armor */ for(let k=0;k<40;k++) emit(c.x,c.y,0,rnd(-4,4),rnd(2,9),rnd(-4,4),rnd(0.05,0.09),rnd(0.8,1.5),1,pick([0xffd166,0xffb020,0xffffff])); [0,0.07,0.14,0.24].forEach((d,i)=>setTimeout(()=>tone(0.2,784*Math.pow(1.19,i),784*Math.pow(1.19,i),0.15,'triangle'),d*1000)); rumble(0.4,160); } }
+      hype('GOLDEN CARROT  '+n+'/3'); giveArmor(2);   /* (in the bare first third of level 1 the ceiling is nothing, so it goes to the bank) */ for(let k=0;k<40;k++) emit(c.x,c.y,0,rnd(-4,4),rnd(2,9),rnd(-4,4),rnd(0.05,0.09),rnd(0.8,1.5),1,pick([0xffd166,0xffb020,0xffffff])); [0,0.07,0.14,0.24].forEach((d,i)=>setTimeout(()=>tone(0.2,784*Math.pow(1.19,i),784*Math.pow(1.19,i),0.15,'triangle'),d*1000)); rumble(0.4,160); } }
   if((barT+=dt)>0.25){ barT=0; const L=levels[level]; bar.style.width=(Math.max(0,Math.min(1,(tp.x-L.x0)/(L.goal.x-L.x0)))*100).toFixed(1)+'%'; } }
 let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
