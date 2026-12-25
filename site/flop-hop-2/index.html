@@ -16,6 +16,7 @@ canvas{display:block}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#xrBar button{font:800 18px system-ui,sans-serif;padding:14px 22px;border-radius:999px;border:0;background:#ff5d8f;color:#fff;box-shadow:0 4px 0 #7a2c55;cursor:pointer}
 </style>
 </head>
 <body>
@@ -55,6 +56,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
   <span class="sp"></span>
   <button class="ib" id="lbB" aria-label="Leaderboard">🏆</button>
   <button class="ib" id="pauseB" aria-label="Pause">⏸</button>
+  <div id="xrBar" style="display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;pointer-events:auto"><span id="xrNote" style="font:600 13px system-ui;color:#ffd2e4"></span></div>
   <button class="ib" id="fsB" aria-label="Full screen" style="display:none">⛶</button>
   <button class="ib" id="sndB" aria-label="Sound on or off">♪</button>
   <button class="ib" id="resetB" aria-label="Back to checkpoint">↺</button>
@@ -232,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0044'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0109'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -288,7 +290,7 @@ const sun = new THREE.DirectionalLight(0xffdcae,3.1);
 sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60}); sun.shadow.normalBias=0.06; sun.shadow.bias=-0.0005;   // keeps a lit surface from shadowing itself in a fine weave where the light meets it at a slant
 scene.add(sun, sun.target);
-function resize(){ renderer.setPixelRatio(basePR()*quality); renderer.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.fov = cam.aspect<1?68:50; cam.updateProjectionMatrix(); }
+function resize(){ if(renderer.xr.isPresenting) return; renderer.setPixelRatio(basePR()*quality); renderer.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.fov = cam.aspect<1?68:50; cam.updateProjectionMatrix(); }
 addEventListener('resize',resize); resize();
 
 // starry backdrop
@@ -1274,8 +1276,8 @@ $('resetB').onclick=()=>respawn(true);
 // (glide in the air); Y goes back to the checkpoint; Start pauses. A also answers whatever is on screen: the sound question, "Next level", the pause card, a replay.
 const gp={on:false,x:0,z:0,jump:false,grab:false,flop:false,prev:[],used:false}, KEYS_TXT=$('keys').textContent,
   PAD_TXT='Move: left stick · Jump: A · Grab + climb: hold X or RB · Flop: hold B or LB (in the air: glide) · Y: checkpoint · Start: pause';
-function rumble(strong,ms){ if(!gp.used) return; try{ const p=[...navigator.getGamepads()].find(q=>q&&q.connected); if(p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:Math.min(1,strong*1.3)}); }catch(_){} }
-function pollPad(){ let p=null; try{ p=[...navigator.getGamepads()].find(q=>q&&q.connected&&q.buttons.length>=4); }catch(_){}
+function rumble(strong,ms){ if(xr.on){ xrRumble(strong,ms); return; } if(!gp.used) return; try{ const p=[...navigator.getGamepads()].find(q=>q&&q.connected); if(p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:Math.min(1,strong*1.3)}); }catch(_){} }
+function pollPad(){ if(xr.on){ pollXR(); return; } let p=null; try{ p=[...navigator.getGamepads()].find(q=>q&&q.connected&&q.buttons.length>=4); }catch(_){}
   if(!p){ gp.on=false; gp.x=gp.z=0; gp.jump=gp.grab=gp.flop=false; return; }
   const b=i=>!!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value>0.35)), hit=i=>b(i) && !gp.prev[i];
   let x=p.axes[0]||0, z=p.axes[1]||0; const m=Math.hypot(x,z), DEAD=0.2; if(m<DEAD) x=z=0; else { const k=Math.min(1,(m-DEAD)/(1-DEAD))/m; x*=k; z*=k; }   // a dead zone, then the rest of the throw rescaled to 0..1
@@ -1838,7 +1840,7 @@ function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/10
   updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   { const f=((!blobOK || P.edge<=0) && document.body.classList.contains('edgy'))?'brightness('+crtGain.toFixed(2)+')':''; if(f!==crtFilt){ crtFilt=f; renderer.domElement.style.filter=f; } }   // where the picture cannot be brightened in the shader, the browser does it
-  if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
+  if(xr.on || !blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
     renderer.setRenderTarget(rtBlob); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(blobScene,cam);
@@ -2188,7 +2190,7 @@ function record(){
 const BIGPG=['BOINK!','WHOOPS!','OOF!','KABLOOEY!','UH OH!','BONK!'];
 const BIG=['KABLOOEY!','CARNAGE!','OH NO!','SPLORCH!','YIKES!','BUNNY DOWN!'];
 const chaosLog=[]; let replayCD=0, pending=null, replay=null;
-function hype(word){ const el=document.createElement('span'); el.className='pop'; el.textContent=word;
+function hype(word){ if(xr.on){ xr.say=String(word); xr.sayT=performance.now()+2200; } const el=document.createElement('span'); el.className='pop'; el.textContent=word;
   el.style.left='50%'; el.style.top='34%'; el.style.fontSize=`min(144px,${Math.min(21,165/word.length).toFixed(1)}vw)`; el.style.animationDuration='1.2s'; el.style.color=pick(POPC); el.style.setProperty('--r',rnd(-10,10)+'deg');
   $('pops').appendChild(el); setTimeout(()=>el.remove(),1250); }
 function chaos(pts){
@@ -3341,12 +3343,60 @@ function tickFps(now){
   bestMs=Math.max(1000/125,Math.min(bestMs,ms)); // the smoothest half-second seen is taken as what this screen can do
   if(ms>bestMs*1.3 && ms>1000/100){ if(++slowRuns>=3 && quality>0.7){ quality=Math.max(0.7,quality-0.1); slowRuns=0; dispatchEvent(new Event('resize')); } } else slowRuns=0;
 }
+// ---- headset mode (Quest 3) ----
+// In a headset the game is a tabletop. The whole track is shrunk to model size and hung in the room in front of the player, at table height, and it slides
+// past so the bunny is always there in front of them; they can lean in, look down the track, look under it. In mixed reality the room is seen through the
+// headset's cameras and the model floats in it; in VR it floats in the game's own night sky. It is played with the two controllers:
+//   left stick: move        A: jump        right trigger or B: flop / glide        either grip: grab + climb
+//   X: back to checkpoint   Y or menu: pause          right stick: turn the model (left/right), size it (up/down)          right stick click: table height
+// The headset draws the scene straight, at its own frame rate, without the screen effects (no CRT layer: that is a flat picture over a flat screen, and here
+// there is no screen). A small board floating behind the model carries what the screen's corners carry: level, time, deaths, armor, and the big callouts.
+const xr={on:false,ar:false,S:14,yaw:0,h:0.85,dist:0.8,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
+scene.add(xr.rig);
+const xrPanel=(()=>{ const c=document.createElement('canvas'); c.width=1024; c.height=256; const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.225),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false})); m.visible=false; m.renderOrder=30; xr.rig.add(m); return {c,tex,m,ctx:c.getContext('2d')}; })();
+function xrPanelDraw(){ const {c,ctx,tex}=xrPanel; ctx.clearRect(0,0,c.width,c.height); ctx.fillStyle='rgba(10,14,24,0.72)'; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(4,4,c.width-8,c.height-8,36); else ctx.rect(4,4,c.width-8,c.height-8); ctx.fill();
+  const chips=[...document.querySelectorAll('#hud .chip')].map(e=>e.textContent.trim()).filter(Boolean).join('   ·   '); const card=getComputedStyle($('msg')).display!=='none';
+  ctx.textAlign='center'; ctx.fillStyle='#bfeee2'; ctx.font='600 44px system-ui,sans-serif'; ctx.fillText(chips.slice(0,60),c.width/2,70);
+  ctx.fillStyle=$('armorN').style.color||'#ffe08a'; ctx.font='800 58px system-ui,sans-serif'; ctx.fillText(($('armorN').textContent||'').slice(0,44),c.width/2,150);
+  ctx.fillStyle='#ffd23a'; ctx.font='800 50px system-ui,sans-serif';
+  ctx.fillText(paused?'PAUSED  ·  Y to go on':card?'A: continue':dead?'A: retry now':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
+function xrFrame(dt){ const tp=T.body.translation(); xr.F.x+=(tp.x-xr.F.x)*Math.min(1,dt*5); xr.F.y+=(tp.y-xr.F.y)*Math.min(1,dt*(inPit?5:2.2)); xr.F.z+=(0-xr.F.z)*Math.min(1,dt*3);
+  // the rig is the room: one metre of room is S metres of game. It is placed so the point (0, h, -dist) of the room, a spot in front of the player at table height, lies on the bunny
+  const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), ax=0, ay=xr.h, az=-xr.dist, rx=ax*cs+az*sn, rz=-ax*sn+az*cs;
+  xr.rig.scale.setScalar(xr.S); xr.rig.rotation.y=xr.yaw; xr.rig.position.set(xr.F.x-xr.S*rx,xr.F.y+1.0-xr.S*ay,xr.F.z-xr.S*rz);
+  xrPanel.m.position.set(0,xr.h+0.42,-xr.dist-0.45); xr.panelT-=dt; if(xr.panelT<=0){ xr.panelT=0.2; xrPanelDraw(); } }
+function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; let L=null, R=null; for(const src of ses.inputSources){ if(!src.gamepad) continue; if(src.handedness==='left') L=src.gamepad; else if(src.handedness==='right') R=src.gamepad; }
+  const b=(g,i)=>!!(g && g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value>0.4)), ax=(g,i)=>g&&g.axes.length>i?g.axes[i]:0, hit=(k,v)=>{ const was=xr.prev[k]; xr.prev[k]=v; return v && !was; };
+  const mv=L||R; let x=ax(mv,2), z=ax(mv,3); const m=Math.hypot(x,z), DEAD=0.18; if(m<DEAD) x=z=0; else { const k=Math.min(1,(m-DEAD)/(1-DEAD))/m; x*=k; z*=k; }
+  { const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), x2=x*cs+z*sn, z2=-x*sn+z*cs; x=x2; z=z2; }                      // "away from me" on the stick stays away from the player however the model is turned
+  gp.on=true; gp.used=true; gp.x=x; gp.z=z; gp.jump=b(R,4); gp.flop=b(R,0)||b(R,5)||b(L,0); gp.grab=b(R,1)||b(L,1);
+  if(L && R){ const rx=ax(R,2), ry=ax(R,3); if(Math.abs(rx)>0.3) xr.yaw-=rx*0.02; if(Math.abs(ry)>0.3) xr.S=Math.max(6,Math.min(40,xr.S*(1+ry*0.012))); }
+  if(hit('rs',b(R,3))) xr.h=xr.h<0.8?0.85:xr.h<1.0?1.1:xr.h<1.2?1.3:0.65;
+  const card=getComputedStyle($('msg')).display!=='none', A=hit('a',b(R,4)), B=hit('b',b(R,5));
+  if(hit('y',b(L,5)) || hit('menu',b(L,12))) setPaused(!paused);
+  else if(A||B){ if(replay) skipReplay(); else if(paused){ if(A) setPaused(false); } else if(card && A){ const btn=$('msgIn').querySelector('button'); if(btn) btn.click(); } }
+  if(hit('x',b(L,4)) && !paused && !replay && !card) respawn(true); }
+function xrRumble(strong,ms){ const ses=renderer.xr.getSession(); if(!ses) return; for(const src of ses.inputSources){ const h=src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if(h && h.pulse) try{ h.pulse(Math.min(1,strong),ms); }catch(_){} } }
+async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
+    const ses=await navigator.xr.requestSession(mode,{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});
+    renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local-floor'); try{ renderer.xr.setFoveation(1); }catch(_){}
+    await renderer.xr.setSession(ses);
+    xr.on=true; xr.ar=mode==='immersive-ar'; xr.bg=scene.background; if(xr.ar){ scene.background=null; renderer.setClearColor(0x000000,0); }
+    xr.near=cam.near; xr.far=cam.far; cam.near=0.04; cam.far=80; cam.updateProjectionMatrix();
+    const tp=T.body.translation(); xr.F.set(tp.x,tp.y,0); xr.rig.add(cam); cam.position.set(0,0,0); cam.quaternion.identity(); xrPanel.m.visible=true; hideU.value=0; $('vhs').style.display='none'; document.body.classList.add('xr');
+    ses.addEventListener('end',()=>{ xr.on=false; renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
+    renderer.setAnimationLoop(t=>frame(t));
+  }catch(e){ console.warn('headset',e); const el=$('xrNote'); if(el) el.textContent='Could not start: '+(e && e.message||e); } }
+if(navigator.xr){ const mk=(mode,label)=>navigator.xr.isSessionSupported(mode).then(ok=>{ if(!ok) return; const bar=$('xrBar'); bar.style.display='flex'; const b=document.createElement('button'); b.textContent=label; b.onclick=()=>xrStart(mode); bar.insertBefore(b,$('xrNote')); }).catch(()=>{});
+  mk('immersive-ar','Play on your table (mixed reality)').then(()=>mk('immersive-vr','Play in VR')); }
+const nextFrame=()=>{ if(!xr.on) requestAnimationFrame(frame); };
 function frame(now){
   pollPad();
-  if(paused){ last=now; if(now-pauseDraw>300){ pauseDraw=now; draw(); } requestAnimationFrame(frame); return; } // frozen: the clock, physics, replays and the level timer all wait
+  if(paused){ last=now; if(now-pauseDraw>300){ pauseDraw=now; draw(); } nextFrame(); return; } // frozen: the clock, physics, replays and the level timer all wait
   if(now>4000 && now-last<1000 && t0!==null) worstMs=Math.max(worstMs,now-last);   /* the longest single frame of this run, shown beside the frame rate */
   const dt=Math.min(0.1,(now-last)/1000); last=now;
-  if(replay){ replayFrame(dt); tickFps(now); draw(); requestAnimationFrame(frame); return; }
+  if(replay){ replayFrame(dt); tickFps(now); draw(); nextFrame(); return; }
   if(!window.__hold) acc+=dt*(inPit?0.5:1);   /* __hold: test hook, time stands still but the picture keeps drawing */   // falling through the shaft plays at under half speed
   readInput();
   if(t0===null && (Math.abs(inp.x)+Math.abs(inp.z)>0 || inp.jump)) t0=simT;
@@ -3418,8 +3468,9 @@ function frame(now){
   look.lerp(new THREE.Vector3(tp.x+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
   sun.shadow.intensity+=((inPit?0:1)-sun.shadow.intensity)*(1-Math.exp(-dt*4));   // no shadows down in the pit: they only smear across the walls
   sun.position.set(tp.x+KEY[0],tp.y+KEY[1],tp.z+KEY[2]); sun.target.position.copy(tp);
+  if(xr.on) xrFrame(dt);
   draw();
-  requestAnimationFrame(frame);
+  nextFrame();
 }
 // --- leaderboard: fastest time per level, kept on traskvisual.art; regular and family mode have separate boards ---
 const LB_URL=(/(^|\.)traskvisual\.art$/.test(location.hostname)?'':'https://traskvisual.art')+'/api/flop-hop-2-scores';
