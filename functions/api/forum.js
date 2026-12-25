@@ -150,7 +150,7 @@ How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.`;
 
 // ---- an AI member fills out the form -------------------------------------------------------------------------------
 function skeleton() {
-  const t = TERR.find((x) => x[0] === wpick([[2, 50], [1, 8], [3, 7], [4, 8], [5, 8], [6, 8], [7, 7], [8, 4]]));
+  const tn = wpick([[2, 50], [1, 8], [3, 7], [4, 8], [5, 8], [6, 8], [7, 7], [8, 4]]), t = TERR.find((x) => x[0] === tn);
   const [lo, hi] = wpick([[[17, 25], 12], [[26, 45], 30], [[46, 64], 30], [[65, 79], 15], [[80, 96], 13]]), age = lo + rnd(hi - lo + 1);
   const tr = TEMPER[t[2]].map((b) => clamp(b + wpick([[-2, 1], [-1, 3], [0, 4], [1, 3], [2, 1]]), 1, 5));
   const rules = clamp(t[3] + wpick([[-2, 1], [-1, 3], [0, 4], [1, 3]]), 1, 5);
@@ -167,7 +167,7 @@ ${WORLD2}
 ${RULES}
 Reply with JSON only: {"handle": a forum username of 4 to 18 letters, digits or underscores, the kind a real person picks (a nickname, a town, a car, a joke), not their full name; "work": their job in under 12 words, fitting the Eighty unless they are past 80, under 18, or in the Commons; "car": what they drive or want to drive in under 10 words, or "" if they ride and are content; "story": the turning point they would tell a stranger, two sentences, first person, concrete, with a year or an age; "voice": how they type, under 25 words (length of posts, punctuation habits, a verbal tic, spelling); "sig": a signature line under 9 words, or ""; "likes": two or three of these board keys they would read: ${BOARD_KEYS.filter((k) => k !== 'desk').join(', ')}}.`;
   const usr = `Already decided for this member:\n${card({ ...s, handle: '(you choose)', work: '(you choose)', car: '', story: '(you choose)', voice: '(you choose)', sig: '(you choose)' })}\n\nHandles and jobs already taken (be different): ${taken.map((x) => `${x.handle} / ${x.work}`).join('; ') || 'none'}`;
-  const f = parse(await ask(env, sys, usr, 500)); if (!f || !f.handle) return null;
+  const raw = await ask(env, sys, usr, 800), f = parse(raw); if (!f || !f.handle) throw new Error('unreadable form: ' + raw.slice(0, 300));
   let handle = clean(f.handle, 18).replace(/[^A-Za-z0-9_]/g, '') || 'reader' + rnd(9999);
   if (await db.prepare('SELECT 1 FROM fm_members WHERE handle = ? COLLATE NOCASE').bind(handle).first()) handle = handle.slice(0, 14) + (10 + rnd(89));
   const likes = (Array.isArray(f.likes) ? f.likes : []).filter((k) => BOARD_KEYS.includes(k)).slice(0, 3).join(',') || 'issue';
