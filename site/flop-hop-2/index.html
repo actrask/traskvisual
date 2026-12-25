@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2117'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2119'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2009,9 +2009,9 @@ function gummyMat(hex){ const m=new THREE.MeshStandardMaterial({color:hex,roughn
         normal=normalize(normal+gmFacet*0.42*gmFade+big*0.10); }`)
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       { vec3 vd=normalize(vViewPosition); float ndv=clamp(dot(vd,normal),0.,1.), rim=pow(1.-ndv,1.6);
-        vec3 jelly=diffuseColor.rgb;
-        diffuseColor.rgb=mix(jelly,vec3(1.),0.20+0.30*gmFrost);                                               // the sugar skin: pale, matte
-        totalEmissiveRadiance+=jelly*(0.30+0.55*rim)+jelly*jelly*0.25;                                        // light held in the jelly, strongest where it is thin
+        vec3 jelly=diffuseColor.rgb; jelly=max(mix(vec3(dot(jelly,vec3(0.2126,0.7152,0.0722))),jelly,1.7),0.);   // deeper, purer color than the paint value alone
+        diffuseColor.rgb=mix(jelly,vec3(1.),0.05+0.15*gmFrost);                                               // the sugar skin: pale, matte
+        totalEmissiveRadiance+=jelly*(0.16+0.40*rim)+jelly*jelly*0.22;                                        // light held in the jelly, strongest where it is thin
         float gl=step(0.93,fract(gmFrost*7.31))*pow(max(0.,dot(normalize(gmFacet+normal*1.4),vd)),24.)*gmFade;
         totalEmissiveRadiance+=vec3(1.,0.98,0.95)*gl*0.55; }`); };
   m.customProgramCacheKey=()=>'gummy'; return m; }
