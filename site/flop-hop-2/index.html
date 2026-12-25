@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-1832'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2016'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -337,8 +337,14 @@ const WOOD=`// blond boards (think white oak or maple under a gloss lacquer): on
     float pores=tfbm(vec2(U*2.,V*40.),vec2(8.,160.));                                         // fine streaks, long in the direction of the grain
     float fig=tfbm(vec2(U*1.5+id*9.,V*6.),vec2(6.,24.));                                      // ribbon figure: a slow shimmer across the board
     vec3 c=mix(vec3(0.74,0.58,0.37),vec3(0.90,0.77,0.54),rings*0.4+fig*0.6); c=mix(c,vec3(0.60,0.44,0.26),smoothstep(0.55,0.88,pores)*0.45); c*=0.86+0.26*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
-    float seam=min(min(fv,1.-fv)*0.2,min(fu,1.-fu)*2.), sm=1.-smoothstep(0.002,0.009,seam);
-    col=mix(c,vec3(0.30,0.20,0.11),sm); h=(1.-sm)*1.0+0.04*rings-0.03*smoothstep(0.55,0.9,pores); r=mix(0.10+0.07*pores+0.04*(1.-fig),0.55,sm); }`;
+    float seam=min(min(fv,1.-fv)*0.2,min(fu,1.-fu)*2.), sm=1.-smoothstep(0.0025,0.0065,seam);
+    // the finish is not one even gloss. Each board took the lacquer a little differently; the open pores along the grain stay matte; and the floor has been walked
+    // on, so there are duller, scuffed patches and fine scratches across it. All of that is in the roughness map, and it is what the light picks out as it moves.
+    float boardR=th(vec2(pi+3.,mod(pj,2.)+11.),vec2(20.,13.)); float wear=smoothstep(0.42,0.7,tfbm(uv*3.+9.,vec2(3.))); float scuff=smoothstep(0.6,0.75,tfbm(vec2(uv.x*6.+uv.y*40.,uv.y*6.-uv.x*40.)*1.5,vec2(69.,69.)));
+    float pr=smoothstep(0.45,0.8,pores);
+    col=mix(c,vec3(0.93,0.88,0.76),sm);                                                        // the joints are filled with a cream grout
+    h=1.-0.35*sm+0.10*rings-0.22*pr-0.05*scuff;                                                // grain you can feel: the pores are cut in, the growth lines stand a little proud
+    r=mix(clamp(0.10+0.22*boardR+0.38*pr+0.30*wear+0.22*scuff-0.08*fig,0.06,0.95),0.85,sm); }`;
 const MARBLE=`// white marble with soft grey clouding, long drifting veins and a few fine gold ones. It is painted near white so each level's pastel can tint it
   float vein(vec2 p,vec2 dir,float fq,float wob,float sharp){ float w=tfbm(p*3.,vec2(3.)); float w2=tfbm(p*7.+3.7,vec2(7.)); float s=abs(sin(3.14159265*(dot(p,dir)*fq+wob*(w-0.5)*2.+0.6*(w2-0.5)))); return pow(1.-s,sharp); }
   void surf(vec2 uv,out vec3 col,out float h,out float r){ float cloud=tfbm(uv*4.,vec2(4.)), fine=tfbm(uv*24.,vec2(24.));
@@ -355,13 +361,71 @@ const GRANITE=`// granite: a pale ground packed with grey, black and warm flecks
 const texSet=(n,fn,bump)=>{ try{ return { map:bakeTex(n,fn+` void main(){ vec3 c; float h,r; surf(vUv,c,h,r); gl_FragColor=vec4(lin(c),1.); }`,false),   /* stored as light, not as screen values: the renderer does its sums in light */
     rough:bakeTex(n,fn+` void main(){ vec3 c; float h,r; surf(vUv,c,h,r); gl_FragColor=vec4(0.,r,0.,1.); }`,false),
     normal:bakeTex(n,fn+` void main(){ vec3 c; float h0,hx,hy,r; float e=1./${n}.; surf(vUv,c,h0,r); surf(vUv+vec2(e,0.),c,hx,r); surf(vUv+vec2(0.,e),c,hy,r); vec3 nn=normalize(vec3((h0-hx)*${bump.toFixed(1)},(h0-hy)*${bump.toFixed(1)},1.)); gl_FragColor=vec4(nn*0.5+0.5,1.); }`,false) }; }catch(e){ return null; } };
-const TX={wood:texSet(1024,WOOD,6),marble:texSet(1024,MARBLE,1.5),granite:texSet(512,GRANITE,1)};
+const TX={wood:texSet(1024,WOOD,9),granite:texSet(512,GRANITE,1)};
+// A sheet of plain soft noise, four different ones in the four channels, that repeats. Nothing is ever shown from it directly: the stone and the worn metal read it at
+// several sizes and angles at once and build their patterns from the readings, so no pattern on screen ever repeats.
+try{ TX.noise=bakeTex(512,` void main(){ vec2 u=vUv; gl_FragColor=vec4(tfbm(u*4.,vec2(4.)),tfbm(u*4.+17.3,vec2(4.)),tfbm(u*16.+5.1,vec2(16.)),tfbm(u*48.+9.2,vec2(48.))); }`,false); }catch(e){ TX.noise=null; }
+const noiseU={value:TX.noise};
+const FH_V=['#include <common>','#include <common>\nvarying vec3 fhWp; varying vec3 fhWn; varying vec3 fhLp;'], FH_V2=['#include <project_vertex>',`#include <project_vertex>
+  fhLp=transformed; { mat4 mm=modelMatrix;
+  #ifdef USE_INSTANCING
+    mm=modelMatrix*instanceMatrix;
+  #endif
+  fhWp=(mm*vec4(transformed,1.)).xyz; fhWn=normalize(mat3(mm)*objectNormal); }`];
+// Polished marble, and it is seamless because it is not a picture laid on the walls: every point of stone works out its own color from where it is in the
+// world. The veins are long waves bent by the noise, in directions that never line up with the noise's own repeat, so there is no tile and no join anywhere.
+// Depth: the stone is read three times, at the surface and at two levels under it. The deeper readings are softer and are taken a little further along the
+// line of sight, so the deep veins slide behind the surface ones as the camera moves, the way they do in real stone that light gets into. Over all of it a
+// hard polish: a mirror coat that picks up the sky and the sun.
+function marbleMat(){ const m=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:0.12,metalness:0,clearcoat:1,clearcoatRoughness:0.03,ior:1.9,envMap:metalEnv,envMapIntensity:1.5,side:THREE.DoubleSide});
+  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU;
+    sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+      uniform sampler2D fhN; varying vec3 fhWp; varying vec3 fhWn; float fhR=0.1;
+      float fhVein(vec2 p,vec2 dir,float warp,float sharp){ return pow(1.-abs(sin(dot(p,dir)+warp)),sharp); }
+      void fhMarble(vec2 p,float soft,out float cloud,out float v,out float fine){
+        vec4 a=texture2D(fhN,p*0.061), b=texture2D(fhN,mat2(0.8,-0.6,0.6,0.8)*p*0.157+0.37), c=texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.43+0.11);
+        cloud=a.r*0.55+b.g*0.3+c.b*0.15; fine=c.a;
+        float w=(a.g-0.5)*6.5+(b.r-0.5)*1.5+(c.r-0.5)*0.3;   /* the bends are long and slow: the fine noise only frays the edge of a vein, it does not curl it */
+        v=fhVein(p,vec2(0.55,0.42),w,mix(11.,4.,soft))*smoothstep(0.40,0.60,b.g*0.5+a.r*0.5)
+         +0.55*fhVein(p,vec2(-0.31,0.83),w*1.3+2.,mix(24.,7.,soft))*smoothstep(0.42,0.62,c.g)
+         +0.35*fhVein(p,vec2(1.9,-1.3),w*2.1+4.,mix(40.,12.,soft))*smoothstep(0.5,0.7,a.b); }`)
+    .replace('#include <map_fragment>',`#include <map_fragment>
+      { vec3 an=abs(fhWn), Vw=normalize(cameraPosition-fhWp); vec2 p, vt; float nv;
+        if(an.y>0.6){ p=fhWp.xz; vt=Vw.xz; nv=abs(Vw.y); } else if(an.x>an.z){ p=fhWp.zy+vec2(0.,fhWp.x*0.6); vt=Vw.zy; nv=abs(Vw.x); } else { p=fhWp.xy; vt=Vw.xy; nv=abs(Vw.z); }
+        vec2 par=-vt/max(nv,0.4); float c0,v0,f0,c1,v1,f1,c2,v2,f2;
+        fhMarble(p,0.,c0,v0,f0); fhMarble(p+par*0.045,0.55,c1,v1,f1); fhMarble(p+par*0.13,1.,c2,v2,f2);
+        vec3 st=mix(vec3(1.),vec3(0.80,0.83,0.88),smoothstep(0.32,0.72,c0*0.55+c2*0.45));    // milky clouding, part of it from deep inside
+        st=mix(st,vec3(0.68,0.72,0.80),clamp(v2*0.7,0.,1.));                                 // the deepest veins: broad, blurred, cool
+        st=mix(st,vec3(0.60,0.63,0.70),clamp(v1*0.50,0.,1.));
+        st=mix(st,vec3(0.50,0.52,0.58),clamp(v0*0.5,0.,1.));                                 // the veins at the surface: fine and the clearest
+        st*=0.955+0.09*f0;                                                                    // the sugar grain of the crystal
+        diffuseColor.rgb*=pow(st,vec3(2.2)); fhR=0.05+0.14*clamp(v0,0.,1.)+0.06*c0; }`)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=fhR;'); };
+  m.customProgramCacheKey=()=>'fhmarble'; return m; }
+// Worn metal. Every piece of machinery gets the marks of use: smears of grime that dull it, long fine scratches along it, and a flag in the picture that tells
+// the shading pass to put a heavier, tighter shadow in its corners than it does elsewhere.
+function worn(m,o={}){ if(!TX.noise || m._worn) return m; m._worn=1; const G=(o.grime??0.5).toFixed(2), S=(o.scratch??0.5).toFixed(2), K=(o.scale??1).toFixed(2), dome=o.dome?1:0;
+  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU;
+    sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D fhN; varying vec3 fhLp; float fhGr=0., fhSc=0.;')
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      { vec3 q=fhLp*${K}; vec4 n1=texture2D(fhN,q.xy*0.23+q.z*0.37), n2=texture2D(fhN,q.zy*0.61+q.x*0.21+0.5), n3=texture2D(fhN,q.xz*1.7+q.y*0.83+0.25);
+        fhGr=smoothstep(0.40,0.72,n1.r*0.45+n2.g*0.35+n3.b*0.2);                              // patches of grime
+        fhSc=smoothstep(0.58,0.68,texture2D(fhN,vec2(q.x*0.3+q.z*0.13,q.y*7.+q.z*5.)).a)+0.6*smoothstep(0.6,0.7,texture2D(fhN,vec2(q.x*6.+q.y*4.,q.z*0.35+q.x*0.1)).a);   // hairline scratches
+        diffuseColor.rgb*=(1.-${G}*0.62*fhGr)*(1.-${S}*0.18*fhSc)*mix(vec3(1.),vec3(1.0,0.90,0.76),${G}*0.5*fhGr*n3.r);   // grime darkens and browns it
+        ${dome?'diffuseColor.rgb*=mix(0.16,1.,smoothstep(0.004,0.036,fhLp.y));   /* each scoop is dark where it rises from the plate: dirt and shadow collect there */':''} }`)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor+${G}*0.5*fhGr+${S}*0.28*fhSc,0.04,1.);`)
+    .replace('#include <dithering_fragment>','#include <dithering_fragment>\n gl_FragColor.a=0.5;   /* the flag: this pixel is metal */'); };
+  m.customProgramCacheKey=()=>'fhworn'+G+S+K+dome; return m; }
 // the materials. Physical, with a clear coat: wood under lacquer and stone under polish both have a hard glossy skin over a softer base, and that is what a coat is
 const FIN={
-  wood: TX.wood? new THREE.MeshPhysicalMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(0.7,0.7),roughness:1,metalness:0,clearcoat:0.9,clearcoatRoughness:0.05,envMap:metalEnv,envMapIntensity:0.6,side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({color:0x5a1f12,roughness:0.35,side:THREE.DoubleSide}),
-  marble: TX.marble? new THREE.MeshPhysicalMaterial({vertexColors:true,map:TX.marble.map,roughnessMap:TX.marble.rough,normalMap:TX.marble.normal,normalScale:new THREE.Vector2(0.25,0.25),roughness:1,metalness:0,clearcoat:0.6,clearcoatRoughness:0.08,envMap:metalEnv,envMapIntensity:0.55,side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.3,side:THREE.DoubleSide}),
+  wood: TX.wood? new THREE.MeshPhysicalMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(1.1,1.1),roughness:1,metalness:0,clearcoat:0.22,clearcoatRoughness:0.12,ior:1.7,envMap:metalEnv,envMapIntensity:1.5,side:THREE.DoubleSide})   /* a thin coat only: under a thick one every board shines the same and the roughness map cannot be seen */ : new THREE.MeshStandardMaterial({color:0x5a1f12,roughness:0.35,side:THREE.DoubleSide}),
+  marble: TX.noise? marbleMat() : new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.3,side:THREE.DoubleSide}),
   brass: new THREE.MeshStandardMaterial({color:0xc79a4a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.3,side:THREE.DoubleSide}),
   bronze: new THREE.MeshStandardMaterial({color:0x4a3a2a,metalness:1,roughness:0.38,envMap:metalEnv,envMapIntensity:1.1}) };
+worn(M.metal,{grime:0.35,scratch:0.6}); worn(FIN.brass,{grime:0.3,scratch:0.5,scale:2}); worn(FIN.bronze,{grime:0.45,scratch:0.4,scale:1.5});
 if(metalEnv){ M.pole=FIN.brass; M.side=FIN.bronze; }   // every post and rail is brass; the frames of the machines are dark bronze
 if(!metalEnv){ M.metal.metalness=0.6; M.metal.roughness=0.3; }
 // fresnel rim: surfaces turning away from the camera glow a paler shade of their own color, like light caught in fuzz
@@ -572,12 +636,7 @@ const slideCols = new Set();
   const PAL=[{g:0x9fe6d4,r:0x74cdb8,deep:0x5fb9a6},{g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
   const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
   // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
-  // stone is laid as slabs. Every slab is cut from a different place in the block and turned a different way (a random shift, one of four quarter turns, sometimes
-  // mirrored), so the veining never carries on from one slab to the next and the eye finds no repeat. The join between slabs reads as a join, as it does on a real wall.
-  let slabN=0; const sh=n=>{ const x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); };
-  const quad=(a,b,cc,d,kind,hex,flat)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); const k=++slabN, ox=sh(k), oy=sh(k+0.5), rot=Math.floor(sh(k+0.25)*4), mir=sh(k+0.75)>0.5?-1:1, cs=[1,0,-1,0][rot], sn=[0,1,0,-1][rot], SC=5.5;
-    for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); if(flat && kind==='wood') o.uv.push(v[0]/6,v[2]/6);   /* one tile of boards covers 6 m (it was 4): every board half as big again */
-      else { const p=flat?v[0]:(v[0]+v[2]*0.9), q=(flat?v[2]:v[1]), u0=p/SC*mir, v0=q/SC; o.uv.push(u0*cs-v0*sn+ox,u0*sn+v0*cs+oy); } if(o.col) o.col.push(c.r,c.g,c.b); } };
+  const quad=(a,b,cc,d,kind,hex,flat)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); o.uv.push(v[0]/9,v[2]/9);   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
   for(const {ax,ay,bx,by,kind,lv} of segs){ const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
     const riser=dx<1e-6;
     if(kind==='s') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'brass');                                    // slides: a sheet of polished brass
@@ -647,7 +706,7 @@ function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.pu
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
 const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
 // spinning bar: saw blades in the regular version, padded bumpers in the family version
-const steelM=mat(0x47525e), boltM=mat(0xc9d2da);
+const steelM=mat(0x47525e), boltM=mat(0xc9d2da); worn(steelM,{grime:0.5,scratch:0.5,scale:3});
 // one saw blade outline: hooked teeth with the steep face leading, an arbor hole and three uneven lightening holes (so the spin is easy to see)
 function bladeGeo(dir){ const n=18, st=Math.PI*2/n, sh=new THREE.Shape(), P=(r,a)=>[Math.cos(a*dir)*r,Math.sin(a*dir)*r];
   for(let i=0;i<n;i++){ const a=i*st; const pts=[P(0.5,a),P(0.56,a+st*0.45),P(0.68,a+st*0.86),P(0.5,a+st*0.97)];
@@ -714,6 +773,7 @@ function edgeGeo(pts,cut,th,bw){ const n=pts.length, h=th/2, V2=(x,y)=>new THREE
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([...A[0],...A[1]],3)); g.setAttribute('normal',new THREE.Float32BufferAttribute([...N[0],...N[1]],3));
   g.addGroup(0,A[0].length/3,0); g.addGroup(A[0].length/3,A[1].length/3,1); return g; }
 const plateM=new THREE.MeshStandardMaterial({color:0xb4bec9,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2});      // the flat of the blade: brushed steel that still reads as steel when it reflects dark sky
+worn(plateM,{grime:1.0,scratch:1.0,scale:3});
 const edgeM=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:0.06,envMap:metalEnv,envMapIntensity:2,emissive:0xcfdae4,emissiveIntensity:0.55}); // the ground bevel: mirror bright, with a little light of its own so the edge always catches the eye
 const bladeM=[plateM,edgeM];
 // guillotine: a slanted blade in a tall frame. It hangs, drops fast, rests on the floor (a wall while it is down), then winches back up
@@ -836,6 +896,7 @@ function slicer(x,ph){ tallX.push(x); (window.__slicers||(window.__slicers=[])).
 const sawM={lip:new THREE.MeshStandardMaterial({color:0x8a96a3,metalness:0.8,roughness:0.35,envMap:metalEnv,envMapIntensity:1.1}),dark:mat(0x14171b),rubber:mat(0x23262b),
   haz:new THREE.MeshStandardMaterial({color:0xffc21a,roughness:0.6}),screw:new THREE.MeshStandardMaterial({color:0x5d6873,metalness:0.9,roughness:0.3,envMap:metalEnv}),
   beacon:new THREE.MeshStandardMaterial({color:0xff7a1a,emissive:0xff5a00,emissiveIntensity:1.5})};
+worn(sawM.lip,{grime:0.55,scratch:0.6,scale:2}); worn(sawM.screw,{grime:0.6,scratch:0.4,scale:4});
 function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=2.3, cy=y0+0.84, TH=0.24, SW=0.62, g=new THREE.Group(), fix=new THREE.Group(); fix.position.set(x,y0,0); scene.add(fix);
   const fx=(geo,m,px,py,pz,par=fix)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; o.receiveShadow=true; par.add(o); return o; };
   // the slot: a black trench, a steel lip down each side bolted to the floor, hazard paint outside the lips, a rubber skirt closing the gap to the blade
@@ -899,15 +960,21 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
   lay(add(new THREE.CylinderGeometry(0.07,0.07,0.62,10),boltM,0,0,0,f));
   for(const sx of [-0.31,0.31]) lay(add(new THREE.CylinderGeometry(0.11,0.11,0.04,6),boltM,sx,0,0,f)); }
 // spikes: anything low over a zone gets hit (see spikeCheck)
+// the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
+// lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
+const scoopM=worn(new THREE.MeshStandardMaterial({color:0xdfe5ec,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.55,scratch:0.7,scale:30,dome:true});
+const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
+const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
+  g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
 function spikes(x0,x1,z0,z1){ // a cheese grater set into the floor: a steel plate covered in raised cutting scoops, each with its hole facing the way you come from
   spikeZones.push({x0,x1,z0,z1});
   const xm=(x0+x1)/2, q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.atan(gslope(xm)));
   const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1), sp=0.27, nx=Math.max(2,Math.round((x1-x0)/sp)), nz=Math.max(2,Math.round((z1-z0)/sp));
   const dome=new THREE.SphereGeometry(1,10,5,0,Math.PI*2,0,Math.PI/2); dome.scale(0.085,0.05,0.07);
-  const scoops=new THREE.InstancedMesh(dome,M.metal,nx*nz), holes=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10).rotateX(-Math.PI/2).scale(0.05,1,0.06),M.black,nx*nz); let n=0;
+  const scoops=new THREE.InstancedMesh(dome,scoopM,nx*nz), soot=new THREE.InstancedMesh(sootG,sootM,nx*nz), holes=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10).rotateX(-Math.PI/2).scale(0.05,1,0.06),M.black,nx*nz); let n=0;
   for(let i=0;i<nx;i++) for(let k=0;k<nz;k++){ const x=x0+(i+0.5)*(x1-x0)/nx, z=z0+(k+0.5+(i%2?0.25:-0.25))*(z1-z0)/nz; if(z<z0+0.06||z>z1-0.06) continue;
-    LM.compose(v.set(x,gy(x)+0.045,z),q,s1); scoops.setMatrixAt(n,LM); LM.compose(v.set(x-0.075,gy(x-0.075)+0.047,z),q,s1); holes.setMatrixAt(n,LM); n++; }
-  scoops.count=holes.count=n; scoops.castShadow=true; scene.add(scoops,holes); sharp.push(scoops,holes);
+    LM.compose(v.set(x,gy(x)+0.045,z),q,s1); scoops.setMatrixAt(n,LM); LM.compose(v.set(x,gy(x)+0.0462,z),q,s1); soot.setMatrixAt(n,LM); LM.compose(v.set(x-0.075,gy(x-0.075)+0.047,z),q,s1); holes.setMatrixAt(n,LM); n++; }
+  scoops.count=holes.count=soot.count=n; scoops.castShadow=true; soot.renderOrder=1; scene.add(scoops,holes,soot); sharp.push(scoops,holes,soot);
   { const jx=Math.max(1,Math.round((x1-x0)/0.5)), jz=Math.max(1,Math.round((z1-z0)/0.5)), s2=new THREE.Vector3();
     const jelly=new THREE.InstancedMesh(new THREE.SphereGeometry(0.27,12,6,0,Math.PI*2,0,Math.PI/2),jellyM,jx*jz); let k2=0;
     for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),q,s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
@@ -1591,10 +1658,37 @@ try{
     const bm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,PN); bm.instanceMatrix=pMesh.instanceMatrix; bm.geometry.setAttribute('aBlood',aBlood); bm.frustumCulled=false;
     blobScene=new THREE.Scene(); blobScene.add(bm);
     postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
-      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1}},
+      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},
+        flP:{value:[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]},flC:{value:[new THREE.Color(),new THREE.Color(),new THREE.Color()]},flash:{value:0}},
       vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-      fragmentShader:`uniform sampler2D tScene,tBlob; uniform vec2 px; uniform float gain; varying vec2 vUv;
-        void main(){ vec3 c=texture2D(tScene,vUv).rgb; float f=texture2D(tBlob,vUv).r;
+      fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
+        float lz(float d){ return camN*camF/(camF-d*(camF-camN)); }
+        // Shading in the corners. For each point, pairs of points either side of it are looked at. On a flat surface the point lies exactly on the line between
+        // its two neighbours; in a corner, a crease, or where something stands on something else, it lies behind that line, and by how much is how shut in it
+        // is. Shut-in places get less of the sky's light, so they are darkened. Metal (flagged in the picture's fourth channel) gets a tighter, heavier version.
+        float occl(vec2 uv,out float metal){ float d0=texture2D(tDepth,uv).r; metal=step(texture2D(tScene,uv).a,0.75); if(d0>0.99995) return 0.;
+          float z0=lz(d0), R=mix(0.55,0.26,metal), rs=R*projY/z0, s=0.;
+          float ang=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+          for(int i=0;i<6;i++){ float a=ang+float(i)*0.5236, rr=rs*(0.3+0.7*fract(float(i)*0.618+0.37)); vec2 o=vec2(cos(a)/asp,sin(a))*rr;
+            float zp=lz((texture2D(tDepth,uv+o).r+texture2D(tDepth,uv-o).r)*0.5), df=z0-zp;
+            s+=smoothstep(0.003+0.001*z0,R*0.11,df)*(1.-smoothstep(R*1.3,R*2.6,df)); }
+          return s/6.; }
+        // A lens flare, drawn on the picture the way a lens makes one: a hot core, a long thin streak across the frame, a star of thin rays, a faint ring, and a
+        // row of ghost discs strung along the line through the middle of the frame, each a different color and size.
+        vec3 flare(vec2 uv,vec3 P,vec3 C){ if(P.z<=0.001) return vec3(0.); vec2 d=(uv-P.xy)*vec2(asp,1.); float r=length(d), I=P.z; vec3 o=vec3(0.);
+          o+=C*I*0.030/(r*r*60.+0.02);                                                                    // core
+          o+=mix(C,vec3(0.45,0.65,1.),0.6)*I*0.55*exp(-abs(d.y)*90.)*exp(-abs(d.x)*1.6);                 // the long streak
+          o+=C*I*0.16*exp(-abs(d.x)*70.)*exp(-abs(d.y)*5.);
+          float an=atan(d.y,d.x); o+=C*I*0.10*pow(abs(cos(an*3.+0.4)),40.)*exp(-r*4.5)+C*I*0.06*pow(abs(cos(an*7.+1.3)),90.)*exp(-r*3.);   // rays
+          o+=vec3(1.,0.55,0.25)*I*0.07*smoothstep(0.03,0.,abs(r-0.34))*(0.6+0.4*cos(an*2.));              // halo ring
+          vec2 ax=(vec2(0.5)-P.xy)*vec2(asp,1.), q=(uv-vec2(0.5))*vec2(asp,1.);
+          for(int k=0;k<5;k++){ float t=float(k), kk=-0.35+t*0.42, sz=0.035+0.03*fract(t*0.618+0.2)+0.02*t; float g=length(q-ax*kk);
+            vec3 tint=0.5+0.5*cos(6.2831853*(t*0.21+vec3(0.,0.33,0.67)));
+            o+=tint*I*0.055*(smoothstep(sz,sz*0.82,g)*0.55+smoothstep(sz*0.12,0.,abs(g-sz*0.9))*0.8); }  // ghosts: a soft disc with a brighter rim
+          return o; }
+        void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; float f=texture2D(tBlob,vUv).r;
+          if(aoK>0.){ float metal, ao=occl(vUv,metal); c*=1.-aoK*mix(0.62,1.,metal)*ao; }
+          c+=min(flare(vUv,flP[0],flC[0])+flare(vUv,flP[1],flC[1])+flare(vUv,flP[2],flC[2]),vec3(3.)); c=mix(c,vec3(1.4,1.3,1.15),clamp(flash,0.,0.85));
           c*=gain;   // the phosphor mask on top of the picture takes light away; this puts it back
           float fx=texture2D(tBlob,vUv+vec2(px.x,0.)).r-texture2D(tBlob,vUv-vec2(px.x,0.)).r;
           float fy=texture2D(tBlob,vUv+vec2(0.,px.y)).r-texture2D(tBlob,vUv-vec2(0.,px.y)).r;
@@ -1638,7 +1732,8 @@ function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,win
   el.style.backgroundSize='100% 100%,'+(TW/dpr)+'px '+(TH/dpr)+'px';
   crtGain=1/(((1+2*keep)/3)*(lit+(1-lit)*gap))*0.96; }   // the average light the tile lets through, undone
 crtBuild(); addEventListener('resize',crtBuild); try{ let mq=null; const watch=()=>{ mq=matchMedia('(resolution: '+(window.devicePixelRatio||1)+'dppx)'); mq.addEventListener('change',()=>{ crtBuild(); watch(); },{once:true}); }; watch(); }catch(_){}
-function draw(){
+function flareFrame(u){ megaUniforms(u); }
+function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/1000); draw.t=n; megaFrame(dt); }
   updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   { const f=((!blobOK || P.edge<=0) && document.body.classList.contains('edgy'))?'brightness('+crtGain.toFixed(2)+')':''; if(f!==crtFilt){ crtFilt=f; renderer.domElement.style.filter=f; } }   // where the picture cannot be brightened in the shader, the browser does it
@@ -1646,7 +1741,7 @@ function draw(){
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
     renderer.setRenderTarget(rtBlob); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(blobScene,cam);
-    postMat.uniforms.gain.value=crtGain; renderer.setRenderTarget(null); renderer.render(postScene,postCam);
+    { const u=postMat.uniforms; u.gain.value=crtGain; u.camN.value=cam.near; u.camF.value=cam.far; u.projY.value=0.5/Math.tan(cam.fov*Math.PI/360); u.asp.value=cam.aspect; flareFrame(u); } renderer.setRenderTarget(null); renderer.render(postScene,postCam);
   }catch(e){ blobOK=false; hideU.value=0; renderer.setRenderTarget(null); renderer.render(scene,cam); }
 }
 // fire and haze from explosions: flat unlit color, added onto the picture (no highlights, overlaps build toward white), with a soft glow where the fire is thickest
@@ -1881,7 +1976,28 @@ function sparkMat(hex,map){ const m=new THREE.MeshStandardMaterial({color:hex,ma
         float gl=step(0.8,h)*pow(max(0.0,dot(normalize(rd*0.9+normal),vd)),70.0);
         totalEmissiveRadiance+=diffuseColor.rgb*fr*0.55+vec3(1.0)*fr*0.3+vec3(1.0,0.97,0.92)*gl*(1.6+2.0*fr); }`); };
   m.customProgramCacheKey=()=>'sparkbox'+(map?'m':''); return m; }
-const boxMats=[0xff5d8f,0x7fd6c2,0xffd166,0xc9b8f0,0xff8fb1,0x8fd3ff,0xff9a62].map(h=>sparkMat(h));   // the boxes are frosted candy: sugar sparkle and a bright rim, as they were before the stone went in
+// Sugar-coated gummies. Nothing hard or mirror-like about them: the body is soft colored jelly that light gets into (it glows from inside, most where it is
+// thin, at the edges and corners), and the outside is a crust of fine sugar: a matte, slightly pale skin whose grains each face their own way, so the surface
+// is softly rough and a few grains at a time catch the light as it moves. The grains are a few millimetres across, far too small to read as dots.
+function gummyMat(hex){ const m=new THREE.MeshStandardMaterial({color:hex,roughness:0.86,metalness:0,envMap:metalEnv,envMapIntensity:0.12});
+  m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vBoxP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvBoxP=position;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vBoxP; float gmFade=0., gmFrost=0.; vec3 gmFacet=vec3(0.);
+      vec3 gmHash(vec3 c){ return fract(sin(vec3(dot(c,vec3(12.9898,78.233,37.719)),dot(c,vec3(93.989,67.345,24.113)),dot(c,vec3(41.21,19.87,71.33))))*43758.5453); }`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      { vec3 gp=vBoxP*210.; gmFade=clamp(1.3-1.1*max(max(fwidth(gp.x),fwidth(gp.y)),fwidth(gp.z)),0.,1.);   // far away the grains are smaller than a pixel: they melt into an even frost
+        vec3 hsh=gmHash(floor(gp)); gmFacet=normalize(hsh-0.5); gmFrost=mix(0.5,hsh.x,gmFade);
+        vec3 big=gmHash(floor(vBoxP*38.))-0.5;                                                                // the crust is lumpy too
+        normal=normalize(normal+gmFacet*0.42*gmFade+big*0.10); }`)
+    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      { vec3 vd=normalize(vViewPosition); float ndv=clamp(dot(vd,normal),0.,1.), rim=pow(1.-ndv,1.6);
+        vec3 jelly=diffuseColor.rgb;
+        diffuseColor.rgb=mix(jelly,vec3(1.),0.20+0.30*gmFrost);                                               // the sugar skin: pale, matte
+        totalEmissiveRadiance+=jelly*(0.30+0.55*rim)+jelly*jelly*0.25;                                        // light held in the jelly, strongest where it is thin
+        float gl=step(0.93,fract(gmFrost*7.31))*pow(max(0.,dot(normalize(gmFacet+normal*1.4),vd)),24.)*gmFade;
+        totalEmissiveRadiance+=vec3(1.,0.98,0.95)*gl*0.55; }`); };
+  m.customProgramCacheKey=()=>'gummy'; return m; }
+const boxMats=[0xff5d8f,0x7fd6c2,0xffd166,0xc9b8f0,0xff8fb1,0x8fd3ff,0xff9a62].map(h=>gummyMat(h));   
 function makeCrate([x,y,z,h]){
   const rb=dynBox(x,y,z,h,h,h,M.crate,0.2); const col=rb.collider(0);
   { const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=boxMats[Math.abs(Math.round(x*7.3+y*3.1+z*5.7))%boxMats.length]; }
@@ -2747,7 +2863,7 @@ function giveArmor(n){ let got=0;
     for(let k=0;k<18;k++){ const a=k/18*Math.PI*2; emit(t.x+Math.cos(a)*0.5,t.y+0.2,t.z+Math.sin(a)*0.5,Math.cos(a)*5,rnd(0.5,2),Math.sin(a)*5,0.04,rnd(0.3,0.5),2,armor.length>SUIT?0x8ff4ff:0xffe08a); } for(let k=0;k<14*got;k++) emit(t.x+rnd(-.4,.4),t.y+rnd(-.3,.8),t.z+rnd(-.4,.4),rnd(-2,2),rnd(1,5),rnd(-2,2),rnd(0.03,0.05),rnd(0.4,0.9),2,pick([0xffe08a,0xffffff,0xffc04a]));
     [0,0.07,0.14].forEach((d,i)=>setTimeout(()=>tone(0.16,660*Math.pow(1.335,i),660*Math.pow(1.335,i),0.16,'triangle'),d*1000)); gsnd('metal',0.35,1.7); }
   armorAt(1e12); armorHud(); return got; }
-function clearArmor(){ for(const a of armor) a.part.mesh.remove(a.mesh); for(const e of armorLog) if(e.ghost) e.part.mesh.remove(e.ghost); armorLog.length=0; armor=[]; armorT=0; bolts=0; armorHud(); }
+function clearArmor(){ mega.on=false; mega.endT=0; mega.hotT=0; for(const a of armor) a.part.mesh.remove(a.mesh); for(const e of armorLog) if(e.ghost) e.part.mesh.remove(e.ghost); armorLog.length=0; armor=[]; armorT=0; bolts=0; armorHud(); }
 // something is about to hurt this part. If he has a plate left it takes the blow, comes off, and he is untouchable for a moment
 // sparks off metal: a hard bright burst that sprays out, mostly away from the way he is moving, with a few slow embers that hang and fall
 let sparkBudget=0;
@@ -2779,7 +2895,44 @@ const shardGeos=[0,1,2,3,4,5].map(i=>{ const g0=new THREE.IcosahedronGeometry(0.
     p.setXYZ(k,p.getX(k)*j[0],p.getY(k)*0.2+j[1]*0.3+Math.sin(p.getX(k)*3+i)*0.12,p.getZ(k)*j[2]*0.7); }   // a thin, bent, jagged flake of plate
   g0.computeVertexNormals(); return g0; });
 let shatterSnd=0, pitChinkT=0;
-function armorBitsTick(){
+// ---- the great crush ----
+// A suit above 85% (layer 18, 19 or 20) going into the gears is the most expensive thing that can happen in the game, and it is staged like it. Every plate
+// the gears tear off goes with a burst of light that flares the lens: a hot core, a streak across the whole frame, rays, a ring and a string of colored
+// ghosts, all drawn on the finished picture. Around each burst in the world itself: a star of light, a ring of force racing outward, fountains of sparks in
+// the plate's own color, and the scrap comes away white-hot, trailing embers as it cools. The gears run with sparks the whole time. The last plate is a nova.
+const mega={on:false,R:null,n:0,hotT:0,flash:0,endT:0,last:0}, megaFl=[0,1,2].map(()=>({p:new THREE.Vector3(),I:0,c:new THREE.Color(1,1,1)}));
+const megaTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d'); x.fillStyle='#000'; x.fillRect(0,0,256,256); x.globalCompositeOperation='lighter';
+  let g=x.createRadialGradient(128,128,0,128,128,120); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.08,'rgba(255,250,235,.95)'); g.addColorStop(0.25,'rgba(255,210,150,.35)'); g.addColorStop(0.6,'rgba(255,150,80,.08)'); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,0,256,256);
+  for(let k=0;k<8;k++){ x.save(); x.translate(128,128); x.rotate(k*Math.PI/8+0.2); const len=k%2?70:124, wd=k%2?1.6:2.6; const l=x.createLinearGradient(-len,0,len,0); l.addColorStop(0,'rgba(0,0,0,0)'); l.addColorStop(0.5,'rgba(255,245,225,.9)'); l.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=l;
+    x.beginPath(); x.moveTo(-len,0); x.quadraticCurveTo(0,-wd*2,len,0); x.quadraticCurveTo(0,wd*2,-len,0); x.fill(); x.restore(); }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
+const megaRingTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d'); const g=x.createRadialGradient(128,128,70,128,128,127); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(0.72,'rgba(255,200,120,.10)'); g.addColorStop(0.9,'rgba(255,240,210,.95)'); g.addColorStop(0.96,'rgba(140,190,255,.5)'); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,0,256,256); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
+const megaStars=[...Array(10)].map(()=>{ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:megaTex,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,transparent:true,opacity:0})); sp.visible=false; sp.renderOrder=20; scene.add(sp); return {sp,t:0,life:1,size:1}; });
+const megaRings=[...Array(6)].map(()=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:megaRingTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0,side:THREE.DoubleSide})); m.visible=false; m.renderOrder=19; scene.add(m); return {m,t:0,life:1,size:1}; });
+let megaStarN=0, megaRingN=0, megaClock=0;
+function megaBurst(wp,hex,big){ const col=new THREE.Color(hex).lerp(new THREE.Color(1,0.95,0.85),0.45);
+  { let w=megaFl[0]; for(const f of megaFl) if(f.I<w.I) w=f; w.p.copy(wp); w.I=big?(big>1?5:2.2):0.9; w.c.copy(col); }                    // the lens flare takes the weakest of its three places
+  { const s=megaStars[megaStarN++%megaStars.length]; s.sp.position.copy(wp); s.t=0; s.life=big?0.55:0.3; s.size=big?(big>1?16:9):4.5; s.sp.material.color.copy(col); s.sp.material.rotation=rnd(0,3); s.sp.visible=true; }
+  if(big){ const r=megaRings[megaRingN++%megaRings.length]; r.m.position.copy(wp); r.t=0; r.life=big>1?1.1:0.6; r.size=big>1?26:11; r.m.rotation.set(rnd(-0.5,0.5),rnd(-0.6,0.6),rnd(0,3)); r.m.material.color.copy(col); r.m.visible=true; }
+  const n=big?(big>1?150:60):22, c0=new THREE.Color(hex).getHex();
+  for(let k=0;k<n;k++){ const a=rnd(0,6.283), e=rnd(-0.6,1.3), sp=rnd(6,22)*(big>1?1.5:1); emit(wp.x,wp.y,wp.z,Math.cos(a)*Math.cos(e)*sp,Math.sin(e)*sp+3,Math.sin(a)*Math.cos(e)*sp,rnd(0.03,0.07),rnd(0.5,1.5),2,pick([0xffffff,0xfff3c4,0xffd23a,c0,c0])); }
+  if(big) mega.flash=Math.max(mega.flash,big>1?0.75:0.22); shake=Math.max(shake,big?(big>1?0.9:0.45):0.2); }
+function megaStart(R){ mega.on=true; mega.R=R; mega.n=0; mega.hotT=goreClock+6; hype('MEGA CRUSH!'); gsnd('metalH',1,0.6); gsnd('burst',0.7,0.7,0.05); tone(1.4,140,900,0.16,'sawtooth'); rumble(1,500); megaBurst(V(T.body.translation()),0xffffff,1); }
+function megaEnd(){ if(!mega.on) return; mega.on=false; const p=V(T.body.translation()); megaBurst(p,0xfff2cc,2); megaBurst(p.clone().add(new THREE.Vector3(rnd(-2,2),rnd(0,2),rnd(-2,2))),0x9fd0ff,1);
+  hype('SUIT OBLITERATED'); gsnd('burst',1,0.5); gsnd('metalH',1,0.45,0.04); gsnd('thud',1,0.5,0.02); tone(0.9,900,60,0.22,'sawtooth'); tone(1.6,2400,300,0.08,'triangle'); rumble(1,700); hitstop=Math.max(hitstop,0.09); mega.endT=goreClock+2.5; }
+// every frame, in real time: the stars swell and die, the rings race out, the flares on the lens fade
+function megaFrame(dt){ megaClock+=dt;
+  for(const s of megaStars){ if(!s.sp.visible) continue; s.t+=dt; const k=s.t/s.life; if(k>=1){ s.sp.visible=false; continue; } const e=1-Math.pow(1-Math.min(1,k*4),3); s.sp.scale.setScalar(s.size*(0.25+0.75*e)*(1+0.15*Math.sin(megaClock*70))); s.sp.material.opacity=(1-k)*(1-k); }
+  for(const r of megaRings){ if(!r.m.visible) continue; r.t+=dt; const k=r.t/r.life; if(k>=1){ r.m.visible=false; continue; } r.m.scale.setScalar(r.size*(1-Math.pow(1-k,2.2))+0.3); r.m.material.opacity=0.9*(1-k)*(1-k); }
+  for(const f of megaFl) f.I*=Math.exp(-dt*5.5); mega.flash*=Math.exp(-dt*7); }
+const megaV=new THREE.Vector3();
+function megaUniforms(u){ megaFl.forEach((f,i)=>{ megaV.copy(f.p).project(cam); const ok=f.I>0.01 && megaV.z<1 && megaV.z>-1; u.flP.value[i].set(megaV.x*0.5+0.5,megaV.y*0.5+0.5,ok?f.I:0); u.flC.value[i].copy(f.c); }); u.flash.value=mega.flash; }
+// while the suit is in the gears: the gears throw sparks without a break, and the scrap that came off it is still glowing
+function megaTick(){ if(!mega.on){ if(goreClock>mega.hotT) return; } const R=mega.R; if(!R) return;
+  if(mega.on && R.gearY!==undefined){ const xm=(R.a+R.b)/2; for(let k=0;k<5;k++){ const z=rnd(-W+0.5,W-0.5); emit(xm+rnd(-0.3,0.3),R.gearY+rnd(0.2,1),z,rnd(-7,7),rnd(4,15),rnd(-3,3),rnd(0.025,0.05),rnd(0.4,1.1),2,pick([0xfff06a,0xffd23a,0xff8a1e,0xffffff])); } }
+  let k=0; for(const b of armorBits){ if(!b.hot || goreClock>b.hot) continue; if((stepN+k++)%3) continue; const p=b.body.translation(), v=b.body.linvel(); emit(p.x,p.y,p.z,v.x*0.3+rnd(-1,1),v.y*0.3+rnd(0,2),v.z*0.3+rnd(-1,1),rnd(0.03,0.06),rnd(0.3,0.7),2,pick([0xffb02e,0xff7a1a,0xffe08a])); }
+  if(mega.on && (!armor.length || dead && goreClock>mega.last+0.5)) megaEnd(); }
+function armorBitsTick(){ megaTick();
   // in the pit the machinery strips him: any plate on a limb that has just been struck, or that is between the gears, is torn off, outermost first,
   // about eighteen a second. Torn off, it is loose armor, and loose armor in the pit is broken up below.
   if(armor.length){ const tp=T.body.translation(); let R=null; for(const r of ravines) if(tp.x>r.a-1.5 && tp.x<r.b+1.5 && tp.y<r.y-1.5){ R=r; break; }
@@ -2787,7 +2940,10 @@ function armorBitsTick(){
       for(const e of armor){ const pt=e.part; let st=pt._pit; if(!seen.has(pt)){ seen.add(pt); const p=pt.body.translation(), v=pt.body.linvel(), o=pt._pv||(pt._pv=[v.x,v.y,v.z]);
           st=pt._pit=(Math.hypot(v.x-o[0],v.y-o[1],v.z-o[2])>2.5) || (R.gearY!==undefined && Math.abs(p.y-R.gearY)<2.6) || R.y-p.y>9; o[0]=v.x; o[1]=v.y; o[2]=v.z; }
         if(st && (!pick || tierOf(e)>tierOf(pick))) pick=e; }
-      if(pick && goreClock>pitChinkT){ pitChinkT=goreClock+0.055; chinkOff(pick,1); armorAt(1e12); armorHud(); } } }
+      if(pick && !mega.on && goreClock>mega.endT){ let top=0; for(const e of armor) top=Math.max(top,tierOf(e)); if(top>17) megaStart(R); }   /* over 85%: layer 18 and up */
+      if(pick && goreClock>pitChinkT){ if(mega.on){ pitChinkT=goreClock+0.075; mega.n++; mega.last=goreClock; const big=mega.n%5===0?1:0, hex=tierHex(tierOf(pick)), rb=chinkOff(pick,big?0:1); megaBurst(V(rb.translation()),hex,big);
+          const bit=armorBits[armorBits.length-1]; if(bit){ bit.hot=goreClock+3; bit.t=goreClock+8; } { const e2=armor.filter(e=>e.part._pit).sort((x,y)=>tierOf(y)-tierOf(x))[0]; if(e2){ chinkOff(e2,1); const b2=armorBits[armorBits.length-1]; if(b2){ b2.hot=goreClock+3; b2.t=goreClock+8; } } }   /* two plates at a time: a full suit is 120 plates, and the show should be over in a few seconds */ gsnd(big?'metalH':'metal',big?0.9:0.5,0.7+0.05*(mega.n%7)); if(big){ tone(0.25,500+60*mega.n,1600+60*mega.n,0.1,'triangle'); rumble(0.8,140); } }
+        else { pitChinkT=goreClock+0.055; chinkOff(pick,1); } armorAt(1e12); armorHud(); } } }
   for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i], p=b.body.translation(); let R=null; for(const r of ravines) if(p.x>r.a-0.5 && p.x<r.b+0.5 && p.y<r.y-1){ R=r; break; }
     const v=b.body.linvel(), hit=b.pv && Math.hypot(v.x-b.pv[0],v.y-b.pv[1],v.z-b.pv[2])>1.8; (b.pv||(b.pv=[0,0,0]))[0]=v.x; b.pv[1]=v.y; b.pv[2]=v.z;
     if(!R || (b.gen||0)>=3 || goreClock<(b.cd||0)) continue;
@@ -2799,8 +2955,8 @@ function armorBitsTick(){
     for(let k=0;k<n;k++){ const m=new THREE.Mesh(shardGeos[(Math.random()*shardGeos.length)|0],mat); m.scale.set(s2*rnd(0.8,1.25),s2*rnd(0.8,1.2),s2*rnd(0.8,1.25)); m.castShadow=false; scene.add(m);
       const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x+rnd(-0.3,0.3)*s2,p.y+rnd(-0.3,0.3)*s2,p.z+rnd(-0.3,0.3)*s2).setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0,6),rnd(0,6),rnd(0,6)))).setLinvel(v.x+rnd(-3,3),v.y+rnd(-1,3),v.z+rnd(-3,3)).setAngvel({x:rnd(-14,14),y:rnd(-14,14),z:rnd(-14,14)}));
       world.createCollider(RAPIER.ColliderDesc.ball(Math.max(0.06,Math.min(0.22,s2*0.28))).setDensity(1.5).setFriction(0.7).setRestitution(0.35).setCollisionGroups(G_LIMB),rb); links.push({body:rb,mesh:m});
-      armorBits.push({body:rb,mesh:m,gen:gen+1,size:s2,mat,cd:goreClock+0.16+0.1*gen,t:goreClock+16}); }   /* scrap lies in the pit for a quarter of a minute */
-    sparks(V(p),gen===0?16:7,0.7); if(goreClock>shatterSnd){ shatterSnd=goreClock+0.07; gsnd(gen===0?'metalH':'metal',0.35-0.07*gen,1.2+0.35*gen); } }
+      armorBits.push({body:rb,mesh:m,gen:gen+1,size:s2,mat,cd:goreClock+0.16+0.1*gen,t:goreClock+16,hot:b.hot}); }   /* scrap lies in the pit for a quarter of a minute */
+    sparks(V(p),gen===0?16:7,0.7); if(b.hot && goreClock<b.hot+2 && gen<2 && Math.random()<(gen?0.35:1)) megaBurst(V(p),0xffc27a,0); if(goreClock>shatterSnd){ shatterSnd=goreClock+0.07; gsnd(gen===0?'metalH':'metal',0.35-0.07*gen,1.2+0.35*gen); } }
   // scrap does not pile up for ever: past a couple of hundred pieces the oldest go
   while(armorBits.length>270){ const b=armorBits.shift(); removeBody(b.body,b.mesh); } }
 // a crushing blow (the slicer's press coming down): no plate stops it. Every plate is knocked off at once and for a moment nothing can save him
@@ -3180,7 +3336,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,get world(){return world},carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,get world(){return world}, get post(){return postMat},carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
