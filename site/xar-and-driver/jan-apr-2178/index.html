@@ -200,6 +200,9 @@ p.dc::first-letter{float:left;font-family:Archivo,Arial,sans-serif;font-weight:9
     else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(-1);}
   });
   function relayout(){buildViews();show();}
+  /* open at an article: .../#s=Comparison%20opener (the sim's race scenarios link here) */
+  function openAt(){var m=/[#&]s=([^&]+)/.exec(location.hash);if(!m)return;var want;try{want=decodeURIComponent(m[1]).toLowerCase();}catch(e){return;}for(var k=0;k<views.length;k++){if(views[k].name.toLowerCase().indexOf(want)===0){idx=k;show();return;}}}
+  window.addEventListener('hashchange',openAt);window.addEventListener('load',openAt);setTimeout(openAt,0);
   window.addEventListener('resize',relayout);
   function fsChange(){var on=!!(document.fullscreenElement||document.webkitFullscreenElement);if(on||!document.body.classList.contains('soft'))setFs(on);}
   document.addEventListener('fullscreenchange',fsChange);document.addEventListener('webkitfullscreenchange',fsChange);
