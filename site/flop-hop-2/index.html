@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0152'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0449'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -422,7 +422,7 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
         float lump=mix(texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.16+0.17).b,texture2D(fhN,mat2(0.96,-0.28,0.28,0.96)*p*0.123+0.53).b,smoothstep(0.38,0.62,m2));
         return 0.55*fine+0.38*lump+0.20*texture2D(fhN,mat2(0.8,0.6,-0.6,0.8)*p*0.071).b+0.25*texture2D(fhN,p*0.033).r; }`)
     .replace('#include <map_fragment>',`#include <map_fragment>
-      { vec2 p=fhPlane(fhWp); fhH0=fhStucco(p); vec4 big=texture2D(fhN,p*0.043+0.6);
+      if(fhLite<0.5){ vec2 p=fhPlane(fhWp); fhH0=fhStucco(p); vec4 big=texture2D(fhN,p*0.043+0.6);
         float streak=texture2D(fhN,vec2(p.x*0.9,p.y*0.035)+0.4).b;                                     // rain marks: long down the wall, narrow across it
         float tone=(0.93+0.14*big.g)*(0.94+0.09*smoothstep(0.45,0.85,fhH0))*(abs(fhWn.y)>0.6?1.:0.90+0.14*streak);
         diffuseColor.rgb*=tone; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.33))),0.10*big.r); }`)
@@ -1844,7 +1844,7 @@ function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/10
   updateCuts(); updatePools(1/60); updateCurls(replay?0:1/60); { const a=performance.now()*0.004; for(const [r,d] of pitSpin) r.rotation.z=a*d; }
   if(window.__look){ cam.position.set(...window.__look.p); cam.lookAt(...window.__look.t); } // test hook: hold the camera on one spot
   { const f=((!blobOK || P.edge<=0) && document.body.classList.contains('edgy'))?'brightness('+crtGain.toFixed(2)+')':''; if(f!==crtFilt){ crtFilt=f; renderer.domElement.style.filter=f; } }   // where the picture cannot be brightened in the shader, the browser does it
-  if(xr.on){ if((xr.fr=(xr.fr|0)+1)%2===0) renderer.shadowMap.needsUpdate=true;   /* shadows are redrawn on every other picture */ renderer.render(scene,cam); xr.eye=cam.position.y;   /* straight after drawing, the camera holds the headset's own position in the room: its height is the player's eye height */ return; }   // in a headset the picture goes to the headset's own buffer, which is already selected for this frame: selecting the screen here (as the flat game does) is what sent the first build's picture to the page and left the headset black
+  if(xr.on){ xrFlares(); renderer.render(scene,cam); xr.eye=cam.position.y;   /* straight after drawing, the camera holds the headset's own position in the room: its height is the player's eye height */ return; }   // in a headset the picture goes to the headset's own buffer, which is already selected for this frame: selecting the screen here (as the flat game does) is what sent the first build's picture to the page and left the headset black
   if(!blobOK || P.edge<=0){ renderer.setRenderTarget(null); renderer.render(scene,cam); return; }
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
@@ -3355,26 +3355,47 @@ function tickFps(now){
 //   X: back to checkpoint   Y or menu: pause          right stick: turn the model (left/right), size it (up/down)          right stick click: table height
 // The headset draws the scene straight, at its own frame rate, without the screen effects (no CRT layer: that is a flat picture over a flat screen, and here
 // there is no screen). A small board floating behind the model carries what the screen's corners carry: level, time, deaths, armor, and the big callouts.
-const xr={on:false,ar:false,S:9,yaw:0,h:1.2,hE:1.4,dist:1.0,drop:0.22,eyeT:0,rp:0,ang:0,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
+const xr={on:false,ar:false,S:7,yaw:0,h:1.2,hE:1.4,dist:1.0,drop:0.22,eyeT:0,rp:0,ang:0,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
 scene.add(xr.rig);
 const xrPanel=(()=>{ const c=document.createElement('canvas'); c.width=1024; c.height=256; const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.225),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false})); m.visible=false; m.renderOrder=30; xr.rig.add(m); return {c,tex,m,ctx:c.getContext('2d')}; })();
-function xrPanelDraw(){ const {c,ctx,tex}=xrPanel; ctx.clearRect(0,0,c.width,c.height); ctx.fillStyle='rgba(10,14,24,0.72)'; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(4,4,c.width-8,c.height-8,36); else ctx.rect(4,4,c.width-8,c.height-8); ctx.fill();
+function xrPanelDraw(){ const {c,ctx,tex}=xrPanel; { const key=[...document.querySelectorAll('#hud .chip')].map(e=>e.textContent).join('|')+$('armorN').textContent+paused+dead+!!replay+(performance.now()<xr.sayT?xr.say:'')+$('msg').style.display; if(key===xr.key) return; xr.key=key; } ctx.clearRect(0,0,c.width,c.height); ctx.fillStyle='rgba(10,14,24,0.72)'; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(4,4,c.width-8,c.height-8,36); else ctx.rect(4,4,c.width-8,c.height-8); ctx.fill();
   const chips=[...document.querySelectorAll('#hud .chip')].map(e=>e.textContent.trim()).filter(Boolean).join('   ·   '); const card=getComputedStyle($('msg')).display!=='none';
   ctx.textAlign='center'; ctx.fillStyle='#bfeee2'; ctx.font='600 '+(paused?36:44)+'px system-ui,sans-serif'; ctx.fillText(paused?'stick: turn / zoom  ·  A: checkpoint  ·  B: height':chips.slice(0,60),c.width/2,70);
   ctx.fillStyle=$('armorN').style.color||'#ffe08a'; ctx.font='800 58px system-ui,sans-serif'; ctx.fillText(($('armorN').textContent||'').slice(0,44),c.width/2,150);
   ctx.fillStyle='#ffd23a'; ctx.font='800 50px system-ui,sans-serif';
-  ctx.fillText(paused?'PAUSED  ·  trigger: resume':card?'Trigger: continue':dead?'Trigger: retry now':replay?'REPLAY  ·  trigger: skip':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
+  const line3=paused?'PAUSED  ·  trigger: resume':card?'Trigger: continue':dead?'Trigger: retry now':replay?'REPLAY  ·  trigger: skip':performance.now()<xr.sayT?xr.say.slice(0,40):''; ctx.fillText(line3,c.width/2,222); tex.needsUpdate=true; }
 // The model hangs at eye level, not table level: the floor he runs on sits a hand's width under the player's eyes and well out in front, so the track is seen
 // from the side, edge on, the way a side-scroller shows it, and not looked down on. Eye height is read from the headset, so it is right sitting or standing,
 // and it follows slowly if the player sits down or stands up.
-function xrFrame(dt){ const tp=T.body.translation(); { const ey=xr.eye||0; if(ey>0.4 && ey<2.3){ xr.hE+=(ey-xr.hE)*Math.min(1,dt*(xr.eyeT<1.5?6:0.5)); xr.eyeT+=dt; } }
+const xrBlob=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,2,32,32,31); g.addColorStop(0,'rgba(0,0,0,.62)'); g.addColorStop(0.6,'rgba(0,0,0,.3)'); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,0,64,64);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})); m.visible=false; m.renderOrder=2; scene.add(m); return m; })();
+// Lens flares in a headset. On a flat screen they are painted on the finished picture; here there is no picture to paint on, and each eye has its own lens.
+// So they are built in the air instead: a star and a long thin streak at the light itself, and a string of colored ghosts hung along the line from the
+// light through the middle of the player's view, which is where a lens puts them. They move as the head moves, the way real flares slide about.
+const xrStreakTex=(()=>{ const c=document.createElement('canvas'); c.width=256; c.height=32; const x=c.getContext('2d'); for(let y=0;y<32;y++){ const a=Math.pow(1-Math.abs(y-15.5)/15.5,3); const g=x.createLinearGradient(0,0,256,0); g.addColorStop(0,'rgba(120,170,255,0)'); g.addColorStop(0.5,'rgba(225,235,255,'+a.toFixed(3)+')'); g.addColorStop(1,'rgba(120,170,255,0)'); x.fillStyle=g; x.fillRect(0,y,256,1); } const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
+const xrFl=[0,1,2,3].map(()=>{ const g=new THREE.Group(), mk=(map)=>{ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,transparent:true})); sp.renderOrder=25; g.add(sp); return sp; };
+  const o={g,star:mk(megaTex),streak:mk(xrStreakTex),ghosts:[mk(megaRingTex),mk(megaRingTex),mk(megaTex),mk(megaRingTex)]}; g.visible=false; scene.add(g); return o; });
+const xrFv=new THREE.Vector3(), xrFc=new THREE.Vector3(), xrFd=new THREE.Vector3(), xrFcol=new THREE.Color();
+function xrFlares(){ megaUniforms(postMat.uniforms);   // works out the aura suit's flare and the flash of a new layer, as on the flat screen
+  const xc=renderer.xr.getCamera(); xc.getWorldPosition(xrFc); xc.getWorldDirection(xrFd); const S=xr.rig.scale.x;
+  const top=dead?0:armor.reduce((m,e)=>Math.max(m,tierOf(e)),0), aura=auraK>0.02?auraK*(0.78+0.22*Math.sin(megaClock*2.6)):0;
+  for(let i=0;i<4;i++){ const o=xrFl[i]; let I, P, C; if(i<3){ I=megaFl[i].I; P=megaFl[i].p; C=megaFl[i].c; } else { I=aura; P=megaV; C=xrFcol.set(tierHex(Math.max(top,15))).lerp(new THREE.Color(1,1,1),0.35); }
+    if(I<0.03){ o.g.visible=false; continue; } o.g.visible=true; const u=S*0.07;                       // sizes are in the room's terms (7 cm units), so a flare looks the same however the model is zoomed
+    o.star.position.copy(P); o.star.scale.setScalar(u*(1.2+2.2*Math.min(3,I))); o.star.material.color.copy(C); o.star.material.opacity=Math.min(1,I*0.8);
+    o.streak.position.copy(P); o.streak.scale.set(u*(6+9*Math.min(3,I)),u*0.5,1); o.streak.material.opacity=Math.min(0.9,I*0.6);
+    const dist=xrFv.copy(P).sub(xrFc).length(), cx=xrFc.x+xrFd.x*dist, cy=xrFc.y+xrFd.y*dist, cz=xrFc.z+xrFd.z*dist;   // the middle of the view, as far away as the light
+    o.ghosts.forEach((gh,k)=>{ const t=[0.55,1.0,1.45,1.9][k]; gh.position.set(P.x+(cx-P.x)*t,P.y+(cy-P.y)*t,P.z+(cz-P.z)*t); gh.scale.setScalar(u*[0.9,1.6,0.5,2.3][k]); gh.material.color.setHSL((0.08+k*0.23)%1,0.8,0.6); gh.material.opacity=Math.min(0.5,I*[0.22,0.16,0.3,0.12][k]); }); } }
+function xrFrame(dt){ const tp=T.body.translation();
+  { const gyy=gy(tp.x), hgt=Math.max(0,tp.y-gyy-1.3), sz=(1.5+0.6*armorBig)*(1+hgt*0.12); xrBlob.position.set(tp.x,gyy+0.04,tp.z); xrBlob.scale.set(sz,1,sz); xrBlob.material.opacity=inPit||dead?0:Math.max(0.15,1-hgt*0.12); } { const ey=xr.eye||0; if(ey>0.4 && ey<2.3){ xr.hE+=(ey-xr.hE)*Math.min(1,dt*(xr.eyeT<1.5?6:0.5)); xr.eyeT+=dt; } }
   // A replay gets its own seat. The model swings round to put the bunny right in front of the player, three times the size, level with the eyes, and turns
   // slowly so the whole thing can be seen; when the replay ends it eases back to where the player had it.
   const R=replay && replay.focus ? replay : null; xr.rp+=((R?1:0)-xr.rp)*Math.min(1,dt*4); if(R) xr.ang=R.ang;
   const fx=R?R.focus.x:tp.x, fy=R?R.focus.y:tp.y, fz=R?R.focus.z:0, k=xr.rp;
   xr.F.x+=(fx-xr.F.x)*Math.min(1,dt*(R?9:5)); xr.F.y+=(fy-xr.F.y)*Math.min(1,dt*(R?9:inPit?5:2.2)); xr.F.z+=(fz-xr.F.z)*Math.min(1,dt*(R?9:3));
-  const S=xr.S+(Math.min(xr.S,4.2)-xr.S)*k, dist=xr.dist+(0.7-xr.dist)*k, drop=xr.drop+(0.06-xr.drop)*k, yaw=xr.yaw+k*(Math.sin(xr.ang*2.4)*0.55+(R&&R.imp?0.5:0)), lift=1.0+(0.25-1.0)*k; xr.h=xr.hE-drop;
+  // Framing follows his size, as the flat game's camera does: bare, he is shown close (about 30 cm tall at arm's length); as the suit grows the model shrinks
+  // away so the whole suit and the track ahead stay in view; lose the suit and it eases back in.
+  const Sp=xr.S*Math.pow(armorBig,0.6), S=Sp+(Math.min(Sp,4.2*Math.pow(armorBig,0.5))-Sp)*k, dist=xr.dist+(0.7-xr.dist)*k, drop=xr.drop+(0.06-xr.drop)*k, yaw=xr.yaw+k*(Math.sin(xr.ang*2.4)*0.55+(R&&R.imp?0.5:0)), lift=(1.0+(0.25-1.0)*k)*Math.pow(armorBig,0.6); xr.h=xr.hE-drop;
   // the rig is the room: one metre of room is S metres of game. It is placed so the point (0, h, -dist) of the room, a spot in front of the player a little under eye level, lies on the bunny
   const cs=Math.cos(yaw), sn=Math.sin(yaw), ay=xr.h, az=-dist, rx=az*sn, rz=az*cs;
   if(window.__starM) window.__starM.size=0.18/S;   /* points, like sprites, are sized on the lens: at model scale they have to shrink with the model */
@@ -3405,14 +3426,14 @@ function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; const pa
 function xrRumble(strong,ms){ const ses=renderer.xr.getSession(); if(!ses) return; for(const src of ses.inputSources){ const h=src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if(h && h.pulse) try{ h.pulse(Math.min(1,strong),ms); }catch(_){} } }
 async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
     const ses=await navigator.xr.requestSession(mode,{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});
-    renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local-floor'); try{ renderer.xr.setFramebufferScaleFactor(0.85); renderer.xr.setFoveation(1); }catch(_){}   /* a little under full sharpness, and softer toward the edge of view where the lenses blur anyway */
+    renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local-floor'); try{ renderer.xr.setFramebufferScaleFactor(0.8); renderer.xr.setFoveation(1); }catch(_){}   /* a little under full sharpness, and softer toward the edge of view where the lenses blur anyway */
     await renderer.xr.setSession(ses);
     try{ if(ses.updateTargetFrameRate && ses.supportedFrameRates && [...ses.supportedFrameRates].includes(72)) await ses.updateTargetFrameRate(72); }catch(_){}   // 72 pictures a second held steadily is smoother than 90 that keeps falling to 45
-    kickL.visible=false; liteU.value=1; renderer.shadowMap.autoUpdate=false; xr.eyeT=0;
+    kickL.visible=false; liteU.value=1; sun.castShadow=false; xrBlob.visible=true; xr.eyeT=0;   // no cast shadows in a headset: they cost a second drawing of the whole scene. A soft dark patch under him does their main job, which is showing where he will land
     xr.on=true; xr.ar=mode==='immersive-ar'; xr.bg=scene.background; if(xr.ar){ scene.background=null; renderer.setClearColor(0x000000,0); }
     xr.near=cam.near; xr.far=cam.far; cam.near=0.04; cam.far=80; cam.updateProjectionMatrix();
     const tp=T.body.translation(); xr.F.set(tp.x,tp.y,0); xr.rig.add(cam); cam.position.set(0,0,0); cam.quaternion.identity(); xrPanel.m.visible=true; hideU.value=0; $('vhs').style.display='none'; document.body.classList.add('xr');
-    ses.addEventListener('end',()=>{ xr.on=false; kickL.visible=true; liteU.value=0; renderer.shadowMap.autoUpdate=true; renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
+    ses.addEventListener('end',()=>{ xr.on=false; kickL.visible=true; liteU.value=0; sun.castShadow=true; xrBlob.visible=false; for(const f of xrFl){ f.g.visible=false; } renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
     renderer.setAnimationLoop(t=>frame(t));
   }catch(e){ console.warn('headset',e); const el=$('xrNote'); if(el) el.textContent='Could not start: '+(e && e.message||e); } }
 if(navigator.xr){ const mk=(mode,label)=>navigator.xr.isSessionSupported(mode).then(ok=>{ if(!ok) return; const bar=$('xrBar'); bar.style.display='flex'; const b=document.createElement('button'); b.textContent=label; b.onclick=()=>xrStart(mode); bar.insertBefore(b,$('xrNote')); }).catch(()=>{});
