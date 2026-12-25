@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2231'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2233'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -286,7 +286,7 @@ const KEY=[-6,11,6];
 const sun = new THREE.DirectionalLight(0xffdcae,3.1);
 { const back=new THREE.DirectionalLight(0x9fd4ff,1.25); back.position.set(3,5.5,-10); const kick=new THREE.DirectionalLight(0xff6fd0,1.1); kick.position.set(-9,2.5,-6); scene.add(back,kick); }
 sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
-Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60});
+Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60}); sun.shadow.normalBias=0.06; sun.shadow.bias=-0.0005;   // keeps a lit surface from shadowing itself in a fine weave where the light meets it at a slant
 scene.add(sun, sun.target);
 function resize(){ renderer.setPixelRatio(basePR()*quality); renderer.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.fov = cam.aspect<1?68:50; cam.updateProjectionMatrix(); }
 addEventListener('resize',resize); resize();
@@ -1818,7 +1818,7 @@ let crtGain=1, crtFilt='';
 const CRT_SCALE=1.53;   /* a third larger again (it was 1.15) */   // the pattern is 15% larger than one-stripe-per-pixel. A stripe is then 1.15 screen pixels wide, which no screen can show as is, so the tile
 // is worked out pixel by pixel: each screen pixel gets exactly the share of red, green and blue stripe that falls inside it. Twenty triads (and twenty scan
 // lines) fit a whole number of pixels, so the tile still repeats exactly on the pixel grid and nothing is resampled by the browser.
-function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.54, gap=0.61, N=20;   /* the stripes and scan lines bite 15% deeper than they did (0.60 and 0.66) */
+function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.46, gap=0.80, N=20;   /* the dark lines between scan lines are much fainter now (they took 39% of the light, now 20%); the color stripes are a little purer, so edges fringe red and blue more, as phosphors do   /* the stripes and scan lines bite 15% deeper than they did (0.60 and 0.66) */
   const TW=Math.round(3*sw*CRT_SCALE*N), TH=Math.round(P0*CRT_SCALE*N), px=TW/N, py=TH/N, lit=2/3;   // px: one triad in screen pixels; py: one scan line
   const cv=document.createElement('canvas'); cv.width=TW; cv.height=TH; const g=cv.getContext('2d'), im=g.createImageData(TW,TH), d=im.data;
   const share=(a,b,per,lo,hi)=>{ let t=0; for(let k=Math.floor(a/per)-1;k<=Math.floor(b/per)+1;k++){ const s0=Math.max(a,k*per+lo*per), s1=Math.min(b,k*per+hi*per); if(s1>s0) t+=s1-s0; } return t/(b-a); };   // how much of [a,b] lies in the band lo..hi of each period
