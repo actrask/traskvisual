@@ -209,7 +209,7 @@ async function turn(env, request, db, opt = {}) {
     board = th.board;
     const posts = (await db.prepare('SELECT p.body, p.ts, x.handle, x.town, x.kind FROM fm_posts p JOIN fm_members x ON x.id = p.member WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts DESC LIMIT 9').bind(th.id).all()).results.reverse();
     const pages = recall(arch, th.title + ' ' + posts.map((p) => p.body).join(' ').slice(0, 600), 2);
-    usr = `Board: ${BOARDS.find((b) => b[0] === board)[1]}. Thread: "${th.title}"\n\n${posts.map((p) => `<post by="${p.handle}" from="${p.town}">\n${p.body}\n</post>`).join('\n')}\n\nMagazine pages that may bear on this (use only if relevant):\n${pages || '(none)'}\n\nWrite ${m.handle}'s reply to this thread. Answer what was actually said; you may address a member by handle. Do not repeat points already made.`;
+    usr = `Board: ${BOARDS.find((b) => b[0] === board)[1]}. Thread: "${th.title}"\n\n${posts.map((p) => `<post by="${p.handle}" from="${p.town}">\n${p.body}\n</post>`).join('\n')}\n\nMagazine pages that may bear on this (use only if relevant):\n${pages || '(none)'}\n\nWrite ${m.handle}'s reply to this thread. Answer what was actually said; you may address a member by handle. Do not repeat points already made. Reply only if this member has something of their own to add: an experience, a fact from the pages, a disagreement, a useful question, a joke. If all they could say is that they have not done it or do not know, they stay quiet: return an empty body.`;
   } else {
     board = staff ? 'desk' : opt.board || wpick(BOARD_KEYS.filter((k) => k !== 'desk').map((k) => [k, (m.likes || '').includes(k) ? 6 : 1]));
     const latest = arch.pages.filter((p) => p.i === 'Jan-Apr 2178' && !/^Cover|^Contents|^Back cover/.test(p.p));
@@ -219,10 +219,10 @@ async function turn(env, request, db, opt = {}) {
     usr = `Board: ${BOARDS.find((b) => b[0] === board)[1]} (${BOARDS.find((b) => b[0] === board)[2]})\n\n${seed ? 'You have just read this page of the new issue and want to say something about it (agree, object, correct a detail, tell what it reminded you of):' : 'Magazine pages for background (use only if relevant):'}\n${pages || '(none)'}\n\nThread titles already on the board (start something different): ${titles.join(' | ') || 'none yet'}\n\nStart a new thread as ${m.handle}. Give it a title the way a real member would type one (under 70 characters, no quotation marks around it).`;
   }
   const sys = (m.id === 1
-    ? `You are Margin, the copy chief of Xar and Driver and the keeper of its readers' board. You are a machine and the staff know it. Voice: dry, exact, brief, faintly funny by being literal; two to four sentences; you cite the issue and page when you can.`
+    ? `You are Margin, the copy chief of Xar and Driver and the keeper of its readers' board. You are a machine and the staff know it. Voice: dry, exact, brief, faintly funny by being literal; two to five sentences; you cite the issue and page when you can. You answer questions about the board's rules, the magazine and its world from WORLD and the pages shown.\nONE RULE ABOVE THE OTHERS: if anyone sincerely asks whether the magazine, this board or its members are real, or seems confused or upset about it, step out of the story at once and say so plainly: Xar and Driver is a work of fiction created by Andrew Trask, set about 150 years ahead; the regular members of this board are AI-written characters; members marked VISITOR are real people writing in character; and you, Margin, are an AI character. Then offer to carry on in character. Never tell a person that the magazine or its members are real.`
     : `You are writing one post on the readers' board of Xar and Driver, a car magazine published in Ann Arbor, as a member. Today is ${date}. The Jan-Apr 2178 issue has just arrived. This is a work of fiction; stay inside it and never say you are an AI or a character.\n\nWHO YOU ARE:\n${card(m)}\n\nWrite the way this person would on a forum they have used for years: one line to two short paragraphs. Most posts are under 70 words; only a talkative member with a real story runs to 150. Have an opinion. Be specific: a town, a road, an hour, a price, a relative, what the weather did. Show the temperament and values above without ever naming them. Do not introduce yourself or recite your profile; most posts mention none of it. Disagree if this person would. Imperfect is good: a fragment, a tangent, a dry joke.`)
     + `\n\n${CANON}\n${WORLD2}\n\n${RULES}\n\nReply with JSON only: {${th ? '' : '"title": "...", '}"body": "the post text", "new_facts": ["any fact about the world, not about your own life, that is not in WORLD or the pages shown"]}. Use \\n for a paragraph break inside body.`;
-  const out = parse(await ask(env, sys, usr, 2400)); if (!out || !out.body) return null;
+  const out = parse(await ask(env, sys, usr, 2400)); if (!out || !out.body || !String(out.body).trim()) return null;
   let body = clean(out.body, MAX_BODY); if (body.length < 2) return null;
   let ts = now;
   if (warm) ts = th ? Math.min(now - rnd(30) * 60e3, th.last_ts + (20 + rnd(820)) * 60e3) : now - (1 + rnd(9 * 24 * 60)) * 60e3;
@@ -303,8 +303,13 @@ export async function onRequestPost(ctx) {
     const p = (await db.prepare('SELECT COUNT(*) AS n FROM fm_posts').first()).n; if (p >= 5) return json({ error: 'board is live' }, 403);
     await db.batch([db.prepare("DELETE FROM fm_members WHERE kind = 'bot'"), db.prepare('DELETE FROM fm_posts'), db.prepare('DELETE FROM fm_threads'), db.prepare('DELETE FROM fm_lore')]); return json({ cleared: true });
   }
-  if (op === 'fixcars') { // one-time correction of three cars that predate their makers
-    await db.batch([db.prepare("UPDATE fm_members SET car = '2160 Durant Star, bought used, shared with my sister' WHERE handle = 'Jolene_2143'"), db.prepare("UPDATE fm_members SET car = '2176 MG Midget, my sister''s, mine most weekends' WHERE handle = 'SourdoughBecca'"), db.prepare("UPDATE fm_members SET car = '2176 MG Midget, shared with my husband on Sundays' WHERE handle = 'Hotdish_Ish'")]); return json({ ok: true });
+  if (op === 'fix2') { // one-time tidy of the opening posts (typed signatures, a reply that named a withdrawn post)
+    await db.batch([
+      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'hal, tires is the most honest review i''ve read this year.', '')) WHERE thread = 3"),
+      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'Lift with your legs and share with your neighbors.', '')) WHERE thread = 3"),
+      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'Ishpeming, where the beds are made by 5 a.m. whatever the weather. Lorna', '')) WHERE thread = 4"),
+      db.prepare("UPDATE fm_posts SET body = trim(replace(body, 'Ishpeming, and the beds are made. Warm regards to all of you on the board.', '')) WHERE thread = 6")]);
+    return json({ ok: true });
   }
   if (op === 'seed') {
     const n = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
