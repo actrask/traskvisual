@@ -62,7 +62,8 @@ const CANON = `THE WORLD (Michigan, 2176 to 2178). Treat as plain fact; you live
 - The Rest Rider (House Bill 4412) would require six hours of logged rest before driving; it passed the House on January 13, 2178.
 THE MAGAZINE. Xar and Driver, Ann Arbor, three issues a year, descended from a magazine founded in 1955. Proving ground: Willow Run. Staff: Harper Haddad (editor-in-chief since 2169), Ezra Nguyen (technical director), Dot Ramirez and Brian Washington (senior editors; Brian is in his nineties and inherited his late brother Kevin's 2139 Toyota Tercel), Linda Patel and Luna Kowalski (features), Walter Kim (photography), and you. Its sister title is Passenger, a travel magazine for people who ride.`;
 const WORLD2 = `TERRITORIES. The country is run as numbered territories, each with its own plate: 1 Atlantic, 2 Great Lakes (Michigan and its neighbors; the magazine's home), 3 Gulf (with the Tidelands, a flood coast with a seasonal plate), 4 Mountain (its Roads Bureau repaints 340 miles of center line by hand for xars; a Michigan plate is good there 14 days), 5 Lone Star (Texas, Oklahoma, New Mexico; Oklahoma resents the name), 6 Pacific, 7 the Commons, 8 Arctic (new north-coast port towns). Territory 2 admits 40,000 new residents a year off an 11-year list; a Class X permit moves a household up nine years.
-XARS ON SALE (use these, do not invent models): Hyundai Pony (cheapest, 98,400), Honda Beat, Toyota Celica, MG Midget, Durant Star, Durant Flint, Scout Terra (truck), Ford Mustang, Ford Courier, Mazda Cosmo, BYD Petrel GT, Porsche Solitude, Jeep Scrambler, Toyota Stout, Volvo Amazon, Cadillac Calais. Older cars are kept running through vouched parts. Money: prices run about four times the 2020s; write amounts as plain numbers with a dollar sign.`;
+XARS ON SALE (use these, do not invent models): Hyundai Pony (cheapest, 98,400), Honda Beat, Toyota Celica, MG Midget, Durant Star, Durant Flint, Scout Terra (truck), Ford Mustang, Ford Courier, Mazda Cosmo, BYD Petrel GT, Porsche Solitude, Jeep Scrambler, Toyota Stout, Volvo Amazon, Cadillac Calais. PRICES NEW: Pony 98,400; Beat 172,800; Midget 189,600; Celica 214,800; Terra 246,000; Star 251,400; Flint 262,800; Amazon 298,800; Mustang 329,400; Cosmo 408,000. A household on the Eighty stretches to afford a used Pony or Beat; a Star, Flint, Mustang, Cosmo, Solitude or Calais is a rich person's car. Older cars are kept running through vouched parts.
+HOW A XAR WORKS: every xar on sale is electric with one gear. There is no engine, gasoline, clutch, gearbox, choke, fuel pump, exhaust or oil. What owners deal with: the override and its false trips, the seal, the amber roof marker, the steering column or steer-by-wire, range in the cold, the charge-port lid, tires, wipers, heat, door seals, waiting on a vouched part. Gasoline cars survive only as antiques run on closed roads. Money: prices run about four times the 2020s; write amounts as plain numbers with a dollar sign.`;
 
 const STOP = new Set('the a an and or of to in on for is are was were be been it its this that these those with as at by from what who whom when where why how does do did can could would should will has have had about into than then there their they them you your our we us i me my not no yes so if but any some more most much many tell explain page issue magazine margin'.split(' '));
 const words = (t) => (String(t).toLowerCase().match(/[a-z0-9][a-z0-9'-]*[a-z0-9]|[a-z0-9]/g) || []).map((w) => w.replace(/'s$/, ''));
@@ -142,15 +143,17 @@ function card(m) {
   return `Handle: ${m.handle}. From ${m.town}, Territory ${m.terr} (${terrName(m.terr)}). Age ${m.age}${m.age >= 80 ? ' (past 80: the Eighty has let go of them)' : ''}. Work: ${m.work}. Driving: ${m.ride}${m.car ? '; ' + m.car : ''}.
 Values held most: ${m.hold1} and ${m.hold2}. Value they have little use for: ${m.reject}.
 Sense of self: ${m.self === 'we' ? 'interdependent; says "we" and "my family" and thinks about what a choice does to others' : 'independent; says "I" and thinks about what a choice says about them'}.
-Temperament: curious ${lv(m.o, 'no, likes what is known', 'yes, likes the new')}; careful ${lv(m.c, 'no, loose with details', 'yes, exact, counts things')}; talkative ${lv(m.e, 'no, posts short and rarely', 'yes, chatty')}; agreeable ${lv(m.a, 'no, blunt, will argue', 'yes, warm, smooths things over')}; worrier ${lv(m.n, 'no, steady', 'yes, anxious, expects trouble')}.
+Temperament: curious ${lv(m.o, 'no, likes what is known', 'yes, likes the new')}; careful ${lv(m.c, 'no, loose with details', 'yes, exact about details')}; talkative ${lv(m.e, 'no, posts short and rarely', 'yes, chatty')}; agreeable ${lv(m.a, 'no, blunt, will argue', 'yes, warm, smooths things over')}; worrier ${lv(m.n, 'no, steady', 'yes, anxious, expects trouble')}.
 On rules: ${m.rules >= 4 ? 'thinks the rules are there for a reason and follows them' : m.rules <= 2 ? 'bends rules and resents being watched' : 'follows rules and grumbles'}.
 The story they tell about themselves: ${m.story}
 How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.`;
 }
 
 // ---- an AI member fills out the form -------------------------------------------------------------------------------
-function skeleton() {
-  const tn = wpick([[2, 50], [1, 8], [3, 7], [4, 8], [5, 8], [6, 8], [7, 7], [8, 4]]), t = TERR.find((x) => x[0] === tn);
+const QUOTA = { 2: 17, 1: 4, 3: 3, 4: 3, 5: 4, 6: 4, 7: 3, 8: 2 };
+function skeleton(have = {}) {
+  const need = Object.keys(QUOTA).map((k) => [+k, QUOTA[k] - (have[k] || 0)]).filter((x) => x[1] > 0);
+  const tn = need.length ? wpick(need) : wpick([[2, 50], [1, 8], [3, 7], [4, 8], [5, 8], [6, 8], [7, 7], [8, 4]]), t = TERR.find((x) => x[0] === tn);
   const [lo, hi] = wpick([[[17, 25], 12], [[26, 45], 30], [[46, 64], 30], [[65, 79], 15], [[80, 96], 13]]), age = lo + rnd(hi - lo + 1);
   const tr = TEMPER[t[2]].map((b) => clamp(b + wpick([[-2, 1], [-1, 3], [0, 4], [1, 3], [2, 1]]), 1, 5));
   const rules = clamp(t[3] + wpick([[-2, 1], [-1, 3], [0, 4], [1, 3]]), 1, 5);
@@ -160,13 +163,16 @@ function skeleton() {
   return { terr: t[0], town: pick(t[4]), age, o: tr[0], c: tr[1], e: tr[2], a: tr[3], n: tr[4], rules, ride, hold1, hold2, reject, self: Math.random() < (t[2] === 'FC' ? 0.55 : 0.35) ? 'we' : 'I' };
 }
 async function signUp(env, db) {
-  const s = skeleton(), taken = (await db.prepare("SELECT handle, work FROM fm_members WHERE kind = 'bot' ORDER BY id DESC LIMIT 60").all()).results;
-  const sys = `You are filling out the membership form for the readers' board of Xar and Driver, a car magazine published in Ann Arbor in 2178, as one invented reader. This is a work of fiction. Part of the form is already decided; you fill in the rest so the person is specific, ordinary and believable for this world. Most readers are not enthusiasts with garages full of cars; they are nurses, pattern makers, post crew, students, retired people.
+  const have = {}; for (const r of (await db.prepare("SELECT terr, COUNT(*) AS n FROM fm_members WHERE kind = 'bot' GROUP BY terr").all()).results) have[r.terr] = r.n;
+  const s = skeleton(have), taken = (await db.prepare("SELECT handle, work FROM fm_members WHERE kind = 'bot' ORDER BY id DESC LIMIT 60").all()).results;
+  const sys = `You are filling out the membership form for the readers' board of Xar and Driver, a car magazine published in Ann Arbor in 2178, as one invented reader. This is a work of fiction. Part of the form is already decided; you fill in the rest so the person is specific, ordinary and believable for this world. Most readers are not enthusiasts with garages full of cars. They hold every kind of ordinary job, and the cars they can afford are cheap or old.
 ${CANON}
 ${WORLD2}
 ${RULES}
-Reply with JSON only: {"handle": a forum username of 4 to 18 letters, digits or underscores, the kind a real person picks (a nickname, a town, a car, a joke), not their full name; "work": their job in under 12 words, fitting the Eighty unless they are past 80, under 18, or in the Commons; "car": what they drive or want to drive in under 10 words, or "" if they ride and are content; "story": the turning point they would tell a stranger, two sentences, first person, concrete, with a year or an age; "voice": how they type, under 25 words (length of posts, punctuation habits, a verbal tic, spelling); "sig": a signature line under 9 words, or ""; "likes": two or three of these board keys they would read: ${BOARD_KEYS.filter((k) => k !== 'desk').join(', ')}}.`;
-  const usr = `Already decided for this member:\n${card({ ...s, handle: '(you choose)', work: '(you choose)', car: '', story: '(you choose)', voice: '(you choose)', sig: '(you choose)' })}\n\nHandles and jobs already taken (be different): ${taken.map((x) => `${x.handle} / ${x.work}`).join('; ') || 'none'}`;
+Reply with JSON only: {"handle": a forum username of 4 to 18 letters, digits or underscores, the kind a real person picks (a nickname, a town, a car, a joke), not their full name; "work": their job in under 10 words, in the line of work given below; name the job only and do not mention the Eighty; "car": what they drive or want to drive in under 10 words, something this person could afford, or "" if they ride and are content; "story": the turning point they would tell a stranger, two sentences, first person, concrete, with a year or an age; "voice": how they type, under 25 words (length of posts, punctuation habits, a verbal tic, spelling); "sig": a signature line under 9 words, or ""; "likes": two or three of these board keys they would read: ${BOARD_KEYS.filter((k) => k !== 'desk').join(', ')}}.`;
+  const SECT = ['a hospital or clinic', 'a school', 'the marker-post crew or road authority', 'a pod depot', 'a farm, orchard or greenhouse', 'a port, dock or rail yard', 'a factory line', 'a kitchen, diner or bakery', 'a building trade', 'an office', 'a hotel or laundry', 'a laboratory', 'a church or funeral home', 'a shop or market', 'the water or power authority', 'a warehouse', 'a library, museum or archive', 'a barber shop or salon', 'a care home', 'a bank or the Leave Exchange', 'a county or territory office', 'a repair shop', 'a fishing boat or cannery', 'a theater, band or ball club', 'a newspaper or print shop', 'home, raising children or minding a parent'];
+  const STYLE = ['a nickname', 'their town or street', 'their car', 'a joke', 'initials and a number', 'their place in the family', 'a hobby that has nothing to do with cars', 'a first name and a year', 'an animal or a plant', 'something from their job'];
+  const usr = `Line of work: ${s.age >= 80 ? 'retired from ' : s.age < 19 ? 'a student who also helps at ' : ''}${pick(SECT)}. Handle built from: ${pick(STYLE)}.\nAlready decided for this member:\n${card({ ...s, handle: '(you choose)', work: '(you choose)', car: '', story: '(you choose)', voice: '(you choose)', sig: '(you choose)' })}\n\nHandles and jobs already taken (be different): ${taken.map((x) => `${x.handle} / ${x.work}`).join('; ') || 'none'}`;
   const raw = await ask(env, sys, usr, 2200), f = parse(raw); if (!f || !f.handle) throw new Error('unreadable form: ' + raw.slice(0, 300));
   let handle = clean(f.handle, 18).replace(/[^A-Za-z0-9_]/g, '') || 'reader' + rnd(9999);
   if (await db.prepare('SELECT 1 FROM fm_members WHERE handle = ? COLLATE NOCASE').bind(handle).first()) handle = handle.slice(0, 14) + (10 + rnd(89));
@@ -291,6 +297,10 @@ export async function onRequestPost(ctx) {
   await setup(db);
   let b = {}; try { b = await request.json(); } catch {}
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
+  if (op === 'reseed') { // only while the board is still empty: clear the AI roll and start over
+    const p = (await db.prepare('SELECT COUNT(*) AS n FROM fm_posts').first()).n; if (p >= 5) return json({ error: 'board is live' }, 403);
+    await db.batch([db.prepare("DELETE FROM fm_members WHERE kind = 'bot'"), db.prepare('DELETE FROM fm_posts'), db.prepare('DELETE FROM fm_threads'), db.prepare('DELETE FROM fm_lore')]); return json({ cleared: true });
+  }
   if (op === 'seed') {
     const n = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
     if (n < BOT_TARGET) return json({ joined: await signUp(env, db).catch((e) => 'error ' + e.message), have: n + 1 });
