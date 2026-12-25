@@ -22,3 +22,7 @@ Studio site for Trask Visual, live at https://traskvisual.art
 `functions/api/margin.js` is the reader's question desk: Margin, the magazine's AI copy chief, in character. Each Xar and Driver issue page carries a small chat icon (added by `python3 margin.py index.html "<issue>"`, kept in the xar-and-driver repo under `magazine/tools/`) that sends the visible page's text and the question to `/api/margin`.
 It needs the Pages secret `ANTHROPIC_API_KEY` (Cloudflare dashboard > Workers & Pages > traskvisual > Settings > Variables and Secrets, Production, type Secret). Until that exists the icon stays hidden. Optional `MARGIN_MODEL` overrides the model.
 Spending guards, in D1 table `margin_asks`: 25 questions per visitor per day, 15,000 per month in total. Questions and answers are not stored; only a count. Change the limits at the top of the file.
+
+
+### Ask Margin's archive
+`site/xar-and-driver/margin-archive.json` holds the text of every page of every issue. The function pulls the best-matching pages for each question. Rebuild it whenever an issue page on the site changes: `python3 <xar-and-driver repo>/magazine/tools/margin_archive.py site/xar-and-driver`.
