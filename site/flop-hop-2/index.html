@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2233'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0023'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -533,6 +533,10 @@ function tickComets(dt){
 const links = []; // {body, mesh}
 // groups: world 1, attached bunny parts 2 (touch world and loose limbs), severed limbs 4 (touch world and bunny)
 const G_WORLD = (0x0001<<16)|0xffff, G_BUNNY = (0x0002<<16)|0x0005, G_LIMB = (0x0004<<16)|0x0003;
+// Anything that comes off him (a torn limb, the half of a part a blade took, a plate of armor, scrap) touches the world and nothing else. It used to touch him
+// too, and it starts life inside him: the moment a limb came away it was a solid object overlapping his body, and the physics threw the two apart as hard as
+// it could. That shove is what made him swell and leap whenever something broke off, and the longer legs, which sit deeper in the hips, made it much worse.
+const G_DEBRIS = (0x0008<<16)|0x0001;
 
 // ---------- levels: three courses built end to end on one walled track, separated by tall barriers ----------
 // Each section asks for one thing: slide, climb (grab), time a hazard, steer, ride (grab), dodge.
@@ -1825,7 +1829,7 @@ function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,win
   const col=[], row=[]; for(let x=0;x<TW;x++) col.push([0,1,2].map(c=>keep+(1-keep)*share(x,x+1,px,c/3,(c+1)/3))); for(let y=0;y<TH;y++) row.push(gap+(1-gap)*share(y,y+1,py,0,lit));
   for(let y=0;y<TH;y++) for(let x=0;x<TW;x++){ const i=(y*TW+x)*4; d[i]=255*row[y]*col[x][0]; d[i+1]=255*row[y]*col[x][1]; d[i+2]=255*row[y]*col[x][2]; d[i+3]=255; }
   g.putImageData(im,0,0);
-  el.style.backgroundImage='radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.63)),url('+cv.toDataURL()+')';
+  el.style.backgroundImage='radial-gradient(ellipse 106% 106% at center,transparent 52%,rgba(0,0,0,.63)),url('+cv.toDataURL()+')';
   el.style.backgroundSize='100% 100%,'+(TW/dpr)+'px '+(TH/dpr)+'px';
   crtGain=1/(((1+2*keep)/3)*(lit+(1-lit)*gap))*0.96; }   // the average light the tile lets through, undone
 crtBuild(); addEventListener('resize',crtBuild); try{ let mq=null; const watch=()=>{ mq=matchMedia('(resolution: '+(window.devicePixelRatio||1)+'dppx)'); mq.addEventListener('change',()=>{ crtBuild(); watch(); },{once:true}); }; watch(); }catch(_){}
@@ -1889,7 +1893,10 @@ const sGeo=new THREE.BufferGeometry();
     const r=0.6+0.16*Math.sin(3*t+1)+0.1*Math.sin(5*t+2.3)+0.07*Math.sin(9*t)+0.55*Math.pow(Math.max(0,Math.cos(t)),14)+0.3*Math.pow(Math.max(0,Math.cos(t-0.5)),24)+0.25*Math.pow(Math.max(0,Math.cos(t+0.7)),30);
     v.push(Math.cos(t)*r,0,Math.sin(t)*r); ix.push(0,(i+1)%N+1,i+1); }
   sGeo.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); sGeo.setIndex(ix); sGeo.computeVertexNormals(); }
-const sMesh=new THREE.InstancedMesh(sGeo,new THREE.MeshStandardMaterial({color:0x5a0009,roughness:0.06,metalness:0.15,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),SN);
+// Blood on the floor has to read as red first. It was a near-mirror, so under the low back light every splat reflected the sky and went white. It is now a
+// wet red: a soft sheen, a quarter of the highlight it had, and no rim.
+const wetRed=m=>{ m.defines={FH_NORIM:''}; m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directSpecular*=0.22; reflectedLight.indirectSpecular*=0.25;'); }; m.customProgramCacheKey=()=>'wetred'; return m; };
+const sMesh=new THREE.InstancedMesh(sGeo,wetRed(new THREE.MeshStandardMaterial({color:0x9a0612,roughness:0.42,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})),SN);
 sMesh.frustumCulled=false; sMesh.receiveShadow=true; scene.add(sMesh);
 for(let i=0;i<SN;i++) sMesh.setMatrixAt(i,zero);
 const sq=new THREE.Quaternion(), sq2=new THREE.Quaternion(), sv=new THREE.Vector3(), ss=new THREE.Vector3(), sn=new THREE.Vector3();
@@ -1897,7 +1904,7 @@ const sq=new THREE.Quaternion(), sq2=new THREE.Quaternion(), sv=new THREE.Vector
 const POOLN=40, pools=[], poolGeo=new THREE.BufferGeometry(); let poolNext=0;
 { const N=36, v=[0,0,0], ix=[]; for(let i=0;i<N;i++){ const t=i/N*Math.PI*2, r=1+0.13*Math.sin(3*t+0.7)+0.08*Math.sin(5*t+2)+0.05*Math.sin(8*t+4); v.push(Math.cos(t)*r,0,Math.sin(t)*r); ix.push(0,1+(i+1)%N,1+i); }
   poolGeo.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); poolGeo.setIndex(ix); poolGeo.computeVertexNormals(); }
-const poolMesh=new THREE.InstancedMesh(poolGeo,new THREE.MeshStandardMaterial({color:0x4d0408,roughness:0.05,metalness:0.2,envMap:metalEnv,envMapIntensity:0.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),POOLN);
+const poolMesh=new THREE.InstancedMesh(poolGeo,wetRed(new THREE.MeshStandardMaterial({color:0x7d0510,roughness:0.34,metalness:0,envMap:metalEnv,envMapIntensity:0.3,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),POOLN);
 poolMesh.frustumCulled=false; poolMesh.receiveShadow=true; for(let i=0;i<POOLN;i++) poolMesh.setMatrixAt(i,zero); scene.add(poolMesh);
 function poolAt(x,y,z,size){
   let p=pools.find(p=>Math.hypot(p.x-x,p.z-z)<p.want+0.14 && Math.abs(p.y-y)<0.3);   // a drop joins a puddle only if it lands in it or right at its edge
@@ -1991,7 +1998,7 @@ function detach(part,q=1){ // q: how violently it comes away. 1 is torn off; nea
   if(armorSave(part)) return false;
   { const gk=/^(arm|fore)/.test(part.name)?'arm'+part.name.slice(-1):null; if(gk&&grabs[gk]){ world.removeImpulseJoint(grabs[gk],true); grabs[gk]=null; } }
   world.removeImpulseJoint(jr.joint,true); jr.broken=true; jr.loose=false; jr.tDet=0; dollDirty=true; limbsLost++;
-  for(const c of chain(part)){ c.body.setGravityScale(1,true); c.col.setCollisionGroups(G_LIMB); B.colliders.delete(c.col.handle); }
+  for(const c of chain(part)){ c.body.setGravityScale(1,true); c.col.setCollisionGroups(G_DEBRIS); B.colliders.delete(c.col.handle); }
   const pq=Q(jr.parent.body.rotation());
   const anchor=socket(jr), dir=jr.la.clone().normalize().applyQuaternion(pq);
   blood(anchor,Math.max(5,45*q),1.5+3.5*q,dir);
@@ -2463,7 +2470,7 @@ function spikeCheck(){
     applyGrate(p,g);
     const gd=cc.defs.find(d=>d.grind); if(gd && gd.q!==q0){ const st=halfStats(p.mesh,gd.plane,cc.defs.filter(d=>!d.grind)); if(st[0].n){ if(!p.shape0) p.shape0=p.col.shape; // what is left sits lower: shrink the collider to it
         if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const sz=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(sz.x,sz.y,sz.z)/2; }
-        p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,st[0].r*0.8)))); p.col.setTranslationWrtParent({x:st[0].c.x,y:st[0].c.y,z:st[0].c.z}); } }
+        if(!p.m0) p.m0=p.body.mass(); p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,st[0].r*0.8)))); p.col.setMass(p.m0); /* what is left of the part keeps the part's weight: his controls are tuned to his whole weight, and a body that suddenly weighs a fifth as much is thrown about by the lightest touch */ p.col.setTranslationWrtParent({x:st[0].c.x,y:st[0].c.y,z:st[0].c.z}); } }
     p.body.applyImpulse({x:-v.x*0.05*m,y:0,z:-v.z*0.05*m},true); // the grater drags on whatever it is chewing
     // shavings of fur and meat fly back off the spikes, and a smear is left along the direction of travel
     const n=sp<1.5?(Math.random()<0.25?1:0):1+Math.floor(Math.min(3,sp*0.4));
@@ -2596,7 +2603,7 @@ function sliceBody(mesh,body,wp,rad,lite){
   clipSync(old); addCut(old,lp,stepN,geo);
   const lv=body.linvel(), av=body.angvel(), n=wp.normal;
   const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
-  const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), col=world.createCollider(RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_LIMB),rb);
+  const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), col=world.createCollider(RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_DEBRIS),rb);
   scene.add(m2); links.push({body:rb,mesh:m2});
   const piece={body:rb,mesh:m2,col,rad:r2,lastCut:{},born:goreClock}; slicePieces.push(piece);
   const cp=wp.projectPoint(new THREE.Vector3(t.x,t.y,t.z),new THREE.Vector3()), iq=Q(q).invert(), nb=lite?8:30;
@@ -2606,6 +2613,19 @@ function sliceBody(mesh,body,wp,rad,lite){
   if(!lite) gush.push({jr:null,part:{body:rb},local:loc.clone(),dirL:n.clone().applyQuaternion(iq),t:1.4,tt:0,big:false});
   return {piece,keep:st[0]};
 }
+// The saw goes through armor as it goes through him. Where the blade lands, every plate it crosses is sawn in two along the same line as the body under it:
+// one half of the plate stays on the half of him that is left, the other half leaves on the piece that comes away. Plates wholly to one side go with their
+// side. A sawn plate is the same plate drawn twice, each copy cut off at the blade's plane, and the plane rides with the piece it belongs to as it tumbles.
+function sawClip(obj,root,lp){ obj.traverse(o=>{ if(!o.isMesh || !o.material || o.userData.sawn) return; o.userData.sawn=1; const wpn=new THREE.Plane(); const cm=o.material.clone(); cm.clippingPlanes=[wpn]; cm.side=THREE.DoubleSide; o.material=cm;
+    o.onBeforeRender=()=>{ wpn.copy(lp).applyMatrix4(root.matrixWorld); }; }); }
+let sawId=0;
+function sawArmor(p,plane,piece){ const mine=armor.filter(a=>a.part===p); if(!mine.length) return; p.mesh.updateWorldMatrix(true,true);
+  const lp=plane.clone().applyMatrix4(cutInv.copy(p.mesh.matrixWorld).invert()), lpN=lp.clone().negate(), c=new THREE.Vector3(), bx=new THREE.Box3(); let cutN=0; const at=new THREE.Vector3();
+  for(const a of mine){ const twin=piece.children.find(ch=>ch.userData.sawTag===a.mesh.userData.sawTag); bx.setFromObject(a.mesh); bx.getCenter(c); const r=bx.getSize(at).length()*0.5, d=plane.distanceToPoint(c);
+    if(d>r*0.6){ if(twin) piece.remove(twin); }                                                   // wholly on the side that stays
+    else if(d<-r*0.6){ chinkOff(a,2); }                                                           // wholly on the side that leaves: it goes with the piece
+    else { sawClip(a.mesh,p.mesh,lp); if(twin) sawClip(twin,piece,lpN); cutN++; plane.projectPoint(c,at); sparks(at.clone(),26,1); } }
+  if(cutN){ gsnd('metalH',0.8,1.3); gsnd('metal',0.6,0.8,0.03); tone(0.3,2600,900,0.08,'sawtooth'); rumble(0.9,200); armorAt(1e12); armorHud(); } }
 function slicePart(p,wp){ // a part of the living bunny meets a blade
   if(pg()){ bonk(V(p.body.translation()),true); return false; }
   if(armorSave(p,2)) return false;
@@ -2613,9 +2633,11 @@ function slicePart(p,wp){ // a part of the living bunny meets a blade
   const keepAt=(jr&&!jr.broken)? jr.lb.clone().applyQuaternion(q).add(t) : t;      // the half still joined to the body stays
   const plane=wp.clone(); if(plane.distanceToPoint(keepAt)<0) plane.negate();
   const lite=goreClock-lastSliceT<0.3;
+  if(sawNow) for(const a of armor) if(a.part===p) a.mesh.userData.sawTag=++sawId;   // so each plate's copy on the piece that comes away can be found
   const res=sliceBody(p.mesh,p.body,plane,p.rad,lite); if(!res) return false;
+  if(sawNow) sawArmor(p,plane,res.piece.mesh);
   if(!p.shape0) p.shape0=p.col.shape;
-  p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setTranslationWrtParent({x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
+  if(!p.m0) p.m0=p.body.mass(); p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setMass(p.m0); /* what is left of the part keeps the part's weight: his controls are tuned to his whole weight, and a body that suddenly weighs a fifth as much is thrown about by the lightest touch */ p.col.setTranslationWrtParent({x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
   limbsLost++; dollDirty=true; p.dmg=Math.max(p.dmg,0.6); p.mesh.material.color.copy(p.base).lerp(BLOODC,0.5);
   if(jr && !jr.broken){ jr.cut=true; jr.loose=true; }
   // anything that was joined on beyond the cut goes with it
@@ -2628,7 +2650,7 @@ function clearCuts(){ // back to whole: called when the bunny is put back togeth
   for(const c of cuts){ for(const d of c.defs) if(d.cap){ c.mesh.remove(d.cap); d.cap.material.dispose(); } c.defs.length=0; for(const w of c.world) w.copy(FARP); }
   cuts.length=0;
   for(const s of slicePieces){ for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s.body) gush.splice(k,1); const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); s.mesh.traverse(o=>{ if(o.isMesh && o.material.dispose) o.material.dispose(); }); } slicePieces.length=0;
-  for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.lastCut=null; }
+  for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); if(p.m0) p.col.setMass(p.m0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.lastCut=null; }
   for(const j of B.joints) j.cut=false;
 }
 // --- blades. Each one answers a single question every step: is this point (with this radius) being cut right now, and along which plane? ---
@@ -2641,7 +2663,7 @@ function bladeTick(){
     for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
       const t=hit(p,p.rad); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
       bladePlane(b,t);
-      slicePart(p,bladeP); }
+      sawNow=b.id[0]==='p' && !pg(); try{ slicePart(p,bladeP); } finally { sawNow=false; } }
     if(pg()) continue;
     for(const s of [...slicePieces]){ if(slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; if(budget<=0) continue; budget--; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       bladePlane(b,t);
@@ -2995,7 +3017,7 @@ function chinkOff(a,quiet){ armor.splice(armor.indexOf(a),1); a.off=stepN; a.gho
   if(quiet===2){ a.part.mesh.remove(a.mesh); return; }
   const wp=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(); a.mesh.updateWorldMatrix(true,false); a.mesh.matrixWorld.decompose(wp,wq,ws); a.part.mesh.remove(a.mesh); scene.add(a.mesh); a.mesh.position.copy(wp); a.mesh.quaternion.copy(wq); a.mesh.scale.copy(ws);
   const tv=T.body.linvel(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(wp.x,wp.y,wp.z).setRotation(wq).setLinvel(tv.x*0.4+rnd(-3,3),rnd(4,8),rnd(-4,4)).setAngvel({x:rnd(-12,12),y:rnd(-12,12),z:rnd(-12,12)}));
-  world.createCollider(RAPIER.ColliderDesc.ball(0.14).setDensity(1.5).setFriction(0.6).setRestitution(0.45).setCollisionGroups(G_LIMB),rb); links.push({body:rb,mesh:a.mesh}); armorBits.push({body:rb,mesh:a.mesh,t:goreClock+5});
+  world.createCollider(RAPIER.ColliderDesc.ball(0.14).setDensity(1.5).setFriction(0.6).setRestitution(0.45).setCollisionGroups(G_DEBRIS),rb); links.push({body:rb,mesh:a.mesh}); armorBits.push({body:rb,mesh:a.mesh,t:goreClock+5});
   sparks(wp,quiet?10:90,1); if(!quiet) rumble(0.5,110); return rb;
 }
 // the upper layers put a spring in his step: from layer four up, each layer adds 7% to the jump's push. At layer ten he leaves the ground half again as fast
@@ -3080,7 +3102,7 @@ function armorBitsTick(){ megaTick();
     removeBody(b.body,b.mesh); armorBits.splice(i,1); const n=gen===0?3:2, s2=size*0.58;
     for(let k=0;k<n;k++){ const m=new THREE.Mesh(shardGeos[(Math.random()*shardGeos.length)|0],mat); m.scale.set(s2*rnd(0.8,1.25),s2*rnd(0.8,1.2),s2*rnd(0.8,1.25)); m.castShadow=false; scene.add(m);
       const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x+rnd(-0.3,0.3)*s2,p.y+rnd(-0.3,0.3)*s2,p.z+rnd(-0.3,0.3)*s2).setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0,6),rnd(0,6),rnd(0,6)))).setLinvel(v.x+rnd(-3,3),v.y+rnd(-1,3),v.z+rnd(-3,3)).setAngvel({x:rnd(-14,14),y:rnd(-14,14),z:rnd(-14,14)}));
-      world.createCollider(RAPIER.ColliderDesc.ball(Math.max(0.06,Math.min(0.22,s2*0.28))).setDensity(1.5).setFriction(0.7).setRestitution(0.35).setCollisionGroups(G_LIMB),rb); links.push({body:rb,mesh:m});
+      world.createCollider(RAPIER.ColliderDesc.ball(Math.max(0.06,Math.min(0.22,s2*0.28))).setDensity(1.5).setFriction(0.7).setRestitution(0.35).setCollisionGroups(G_DEBRIS),rb); links.push({body:rb,mesh:m});
       armorBits.push({body:rb,mesh:m,gen:gen+1,size:s2,mat,cd:goreClock+0.16+0.1*gen,t:goreClock+16,hot:b.hot}); }   /* scrap lies in the pit for a quarter of a minute */
     sparks(V(p),gen===0?16:7,0.7); if(b.hot && goreClock<b.hot+2 && gen<2 && Math.random()<(gen?0.35:1)) megaBurst(V(p),0xffc27a,0); if(goreClock>shatterSnd){ shatterSnd=goreClock+0.07; gsnd(gen===0?'metalH':'metal',0.35-0.07*gen,1.2+0.35*gen); } }
   // scrap does not pile up for ever: past a couple of hundred pieces the oldest go
@@ -3088,7 +3110,8 @@ function armorBitsTick(){ megaTick();
 // a crushing blow (the slicer's press coming down): no plate stops it. Every plate is knocked off at once and for a moment nothing can save him
 let crushT=0;
 function armorCrush(){ const n=armor.length; let i=0; while(armor.length) chinkOff(armor[armor.length-1],i++<10?1:2); armorAt(1e12); armorT=0; crushT=0.8; if(n){ gsnd('metalH',0.9,1.1); gsnd('metal',0.8,1.4,0.04); shake=Math.max(shake,0.5); } armorHud(); return n; }
-function armorSave(p,n=1){ if(dead || crushT>0) return false; if(armorT>0){ if(sparkBudget>0){ sparkBudget-=5; sparks(p.body.translation(),5,0.7); } return true; }   /* still being hit while a plate holds: it keeps throwing sparks */ if(!armor.length) return false;
+let sawNow=false;   // true while the big saw is cutting: no plate stops a saw
+function armorSave(p,n=1){ if(sawNow) return false; if(dead || crushT>0) return false; if(armorT>0){ if(sparkBudget>0){ sparkBudget-=5; sparks(p.body.translation(),5,0.7); } return true; }   /* still being hit while a plate holds: it keeps throwing sparks */ if(!armor.length) return false;
   // damage is local. A hit lands on one region (head and ears, an arm, a leg, or the body) and only the armor on that region answers it, outer layer first.
   // A region with no armor left is bare, however much he is wearing elsewhere.
   const up=q=>{ const j=jointOf(q); return j?j.parent:null; }, SLOT={torso:1,head:1,armL:1,armR:1,legL:1,legR:1}; let reg=p; while(reg && !SLOT[reg.name]) reg=up(reg); if(!reg) reg=T;
@@ -3468,7 +3491,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy},carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
