@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2151'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2219'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -588,7 +588,17 @@ const magnets=[];
 //   updraft  the same column of air with no floor under it, for over a drop
 //   gust     a crosswind over a stretch: a nudge if he is on his feet, a shove if he is flopped or gliding
 // Rubber and foam are dead matte: they take light and color but throw no highlight back and pick up no rim, so the pink stays pink under the hard lights
-const rubber=hex=>{ const m=new THREE.MeshLambertMaterial({color:hex}); m.defines={FH_NORIM:''}; return m; };
+const rubber=hex=>{ const m=new THREE.MeshStandardMaterial({color:hex,roughness:0.62,metalness:0}); m.defines={FH_NORIM:''};   // a soft sheen, broken up by a fine pebbled grain, the way a gym mat catches light: a low, wide highlight, never a white glare
+  m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 rbP;').replace('#include <begin_vertex>','#include <begin_vertex>\nrbP=position;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 rbP; float rbG=0.5; vec3 rbH(vec3 c){ return fract(sin(vec3(dot(c,vec3(12.9898,78.233,37.719)),dot(c,vec3(93.989,67.345,24.113)),dot(c,vec3(41.21,19.87,71.33))))*43758.5453); }`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      { vec3 gp=rbP*70.; float fade=clamp(1.2-max(max(fwidth(gp.x),fwidth(gp.y)),fwidth(gp.z)),0.,1.); vec3 h=rbH(floor(gp)); rbG=mix(0.5,h.x,fade); normal=normalize(normal+(h-0.5)*0.22*fade); }`)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor+(rbG-0.5)*0.3,0.3,1.);`)
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      reflectedLight.directSpecular*=0.45;`); };
+  m.customProgramCacheKey=()=>'fhrubber'; return m; };
 const padTopM=rubber(0xff3f7f), padRimM=mat(0xffd166), padBaseM=mat(0x3a2a55), fanM=mat(0x2a2440), fanBladeM=mat(0x7fd6c2), beltEndM=mat(0x47525e);
 const beltTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'); x.fillStyle='#241d38'; x.fillRect(0,0,64,64); x.strokeStyle='#7fd6c2'; x.lineWidth=7; x.lineJoin='miter';
   x.beginPath(); x.moveTo(14,6); x.lineTo(40,32); x.lineTo(14,58); x.stroke(); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; return t; })();
@@ -612,7 +622,7 @@ const feast=()=>{ S(2,['ARMOR UP','SMASH IT ALL']); flat(17); at(boxHeap,-13); a
 const gauntlet=()=>{ at(checkpoint,0.8); feast(); S(1,['ARMOR ONLY',"DON'T STOP"]); flat(5); even(1); const a=lx; grate(34); const b=lx; later.push(()=>{ arrowZone(a,b); for(const z of spikeZones) if(Math.abs(z.x0-a)<0.1) z.walk=true; });
   at(pizza,-25,0.4); at(pizza,-11,2.0); even(1.5); S(1,['MAGNET','FLOP UNDER IT']); flat(7); at(magnet,-2.5); at(checkpoint,-0.8); };
 // three blades close together, no armor to lean on: each one has to be read and timed
-const triple=()=>{ S(1,['MAGNET','FLOP UNDER IT']); flat(5); at(magnet,-2); even(20); at(slicer,-15.5,0.1); at(pizza,-10,0.9); at(scissors,-4.5,0.45); flat(3); at(checkpoint,-1.5); };
+const triple=()=>{ S(1,['MAGNET','FLOP UNDER IT']); flat(5); at(magnet,-2); even(24); at(slicer,-19.5,0.1); at(pizza,-14,0.9); at(scissors,-5.5,0.45); flat(3);   /* the scissors' blades sweep 6.7 m either side of their pivot: the saw now stands 8.5 m off, clear of them */ at(checkpoint,-1.5); };
 // a chase run: a long way downhill with something coming after him, spears on stands to get round at full speed, and three spikes and a wall at the bottom
 const chaseRun=(len,kind)=>{ at(checkpoint,0.8); at(magnet,5.5);   /* chases are run bare */ S(3.2,['RUN!',kind==='reel'?'SAW REEL!':'BOULDER!']); S(11,['SPEARS!','WEAVE']); const a=lx; dip(len,len*0.2); const b=lx; chaseZones.push({a,b,on:false,done:false,kind});
   const lanes=[-1.7,1.5,-0.1,1.7,-1.5,0.3]; let k=0; for(let d=18;d<len-13;d+=10.5){ const x=a+d, z=lanes[k++%6]; later.push(()=>{ spear(x,z);
@@ -1318,23 +1328,27 @@ let runK=0, prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=fals
 const grabT={armL:null,armR:null};
 function releaseGrabs(){ for(const n in grabs) if(grabs[n]){ world.removeImpulseJoint(grabs[n],true); grabs[n]=null; grabT[n]=null; } }
 const solidGrab = ()=>['armL','armR'].some(n=>grabs[n]&&grabT[n]&&!grabT[n].isDynamic());
-let glideWas=0, slickT=0, flopLatch=false; const glideV=new THREE.Vector3();
+let glideWas=0, slickT=0, flopLatch=false, latchT=0, slickLost=0; const glideV=new THREE.Vector3();
 function control(){
   const legs = legsLeft(); const tv0=T.body.linvel();
   dizzy-=DT;
   // flying squirrel: flop held in mid-air spreads arms and legs, slows the fall and drives him forward. On the ground flop is still flop
-  gliding = inp.flop && !flopLatch && !dead && dizzy<=0 && !grounded && airT>0.1 && (legs+armsLeft())>0;
+  gliding = inp.flop && (!flopLatch || airT>0.3) && !dead && dizzy<=0 && !grounded && airT>0.1 && (legs+armsLeft())>0; if(gliding) flopLatch=false;   /* still holding flop after a slick landing: it is not a belly flop until it is let go, but run off an edge and it is a glide again */
   // Coming down out of a glide he lands like a skater, not like a sack. The moment he touches down he snaps upright, every part of him is carried forward at
   // the speed he was gliding, and the run picks up from that speed. Flop is still held at that moment (it is what was holding the glide), so it is not read
   // as a belly flop until it has been let go and pressed again.
   if(gliding){ if(glideWas<=0 || Math.hypot(tv0.x,tv0.z)>glideV.length()*0.92) glideV.set(tv0.x,0,tv0.z); glideWas=0.3; } else glideWas-=DT;   /* the speed remembered is the speed of the glide, not of the first scrape of the floor */
+  // The slick landing is for open floor only. Coming down on a grater, a bounce pad, a belt or a slide, or into anything that is hurting him, he gets no help
+  // at all: those things have their own rules and the landing must not fight them. And it only ever steers his body (a push on the torso, never a speed forced
+  // onto every limb), so it cannot throw him or anything torn off him.
   if(!inp.flop) flopLatch=false;
-  if(grounded && glideWas>0 && !dead && dizzy<=0 && legs>0){ glideWas=0; slickT=0.6; if(inp.flop) flopLatch=true; noise(0.16,1400,500,0.05,'bandpass',0.8); }
+  const tp0=T.body.translation(), special=sliding || pads.some(o=>tp0.x>o.a-0.4 && tp0.x<o.b+0.4) || spikeZones.some(z=>tp0.x>z.x0-1 && tp0.x<z.x1+1) || belts.some(o=>tp0.x>o.a-0.4 && tp0.x<o.b+0.4);
+  if(grounded && glideWas>0){ glideWas=0; if(!dead && dizzy<=0 && legs===2 && !special && !anyGrab() && !impaled.length){ slickT=0.5; slickLost=limbsLost; if(inp.flop){ flopLatch=true; latchT=0.35; } noise(0.16,1400,500,0.05,'bandpass',0.8); } }
   slickT-=DT;
-  if(slickT>0 && (dead || dizzy>0 || legs===0)) slickT=0;
-  if(slickT>0){ const k=slickT>0.35?0.6:0.25, sp=glideV.length(); if(sp>1) for(const p of B.list){ if(p.impaled) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x+(glideV.x-lv.x)*k,y:Math.min(lv.y,2),z:lv.z+(glideV.z-lv.z)*k*0.5},true); }
-    { const av=T.body.angvel(); T.body.setAngvel({x:av.x*0.8,y:av.y*0.8,z:av.z*0.8},true); }
-    if(sp>P.speed) runT=Math.max(runT,1+(sp-P.speed)/2); }
+  if(slickT>0 && (dead || dizzy>0 || legs<2 || special || armorT>0 || limbsLost!==slickLost || impaled.length || anyGrab())){ slickT=0; flopLatch=false; }
+  if(slickT>0){ const sp=Math.min(13,glideV.length()), k=sp/Math.max(0.1,glideV.length()), gx=glideV.x*k, gz=glideV.z*k, g=Math.min(1,(slickT>0.25?10:4)*DT);
+    if(sp>1) T.body.applyImpulse({x:(gx-tv0.x)*g*B.mass*0.8,y:0,z:(gz-tv0.z)*g*B.mass*0.4},true);
+    if(sp>P.speed && Math.hypot(inp.x,inp.z)>0.15) runT=Math.max(runT,1+(sp-P.speed)/2); }
   const flop = (inp.flop && !gliding && !flopLatch) || dead || dizzy>0;
   const jp = inp.jump && !prevJump; prevJump = inp.jump;
   grabCD-=DT; jumpCD-=DT;
@@ -1435,7 +1449,7 @@ function control(){
   const tilt = up.clone().cross(wantUp);
   let dy = yawGoal-Math.atan2(fwd.x,fwd.z); dy=Math.atan2(Math.sin(dy),Math.cos(dy)); if(gait) dy+=Math.sin(phase)*0.2;
   const av=V(T.body.angvel()), I=B.mass;
-  const kU = P.upright*(slickT>0?3.4:gliding?1.1:grounded?1:0.35)*(anyGrab()?0.25:1);
+  const kU = P.upright*(slickT>0?2.2:gliding?1.1:grounded?1:0.35)*(anyGrab()?0.25:1);
   // gliding: instead of turning to face a heading, roll about the spine until the belly faces the ground
   const turn = gliding ? up.clone().multiplyScalar(fwd.clone().cross(new THREE.Vector3(0,-1,0)).dot(up)*kU*0.6) : new THREE.Vector3(0,dy*kU*0.5,0);
   const torque = tilt.multiplyScalar(kU).add(turn)
@@ -1792,7 +1806,7 @@ try{
 // beat against the pixel grid, which is the moire. Lines that sit exactly on pixels cannot do that. The red/blue fringing that used to be added to the whole
 // frame is gone: colored edges now come from the stripes themselves, as on a real tube.
 let crtGain=1, crtFilt='';
-const CRT_SCALE=1.15;   // the pattern is 15% larger than one-stripe-per-pixel. A stripe is then 1.15 screen pixels wide, which no screen can show as is, so the tile
+const CRT_SCALE=1.53;   /* a third larger again (it was 1.15) */   // the pattern is 15% larger than one-stripe-per-pixel. A stripe is then 1.15 screen pixels wide, which no screen can show as is, so the tile
 // is worked out pixel by pixel: each screen pixel gets exactly the share of red, green and blue stripe that falls inside it. Twenty triads (and twenty scan
 // lines) fit a whole number of pixels, so the tile still repeats exactly on the pixel grid and nothing is resampled by the browser.
 function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.54, gap=0.61, N=20;   /* the stripes and scan lines bite 15% deeper than they did (0.60 and 0.66) */
@@ -3110,11 +3124,17 @@ function brickSettle(){ if(stepN%15) return; for(const pr of props){ if(!pr.aliv
 function ramDig(){ if(dead || Math.abs(inp.x)<0.3){ digT=0; return; } const t=T.body.translation(), v=T.body.linvel(); if(Math.abs(v.x)>2.5){ digT=0; return; }
   let best=null, bd=1.9; for(const pr of props){ if(!pr.alive || !pr.hard) continue; const q=pr.body.translation(), dx=q.x-t.x; if(dx*inp.x<0 || Math.abs(dx)>1.7 || Math.abs(q.y-t.y)>2.2) continue; const d=Math.hypot(dx,(q.y-t.y)*0.6,(q.z-t.z)*0.8); if(d<bd){ bd=d; best=pr; } }
   if(!best){ digT=0; return; } if((digT+=DT)<0.45) return; digT=0; const at=V(best.body.translation()); shatter(best); sparks(at,14,0.8); shake=Math.max(shake,0.12); brickLoosen(best.home[0]); }
+function limbClamp(){ if(!dead){ const tv=T.body.linvel(); for(const p of B.list){ if(p===T || p.impaled) continue; const j=jointOf(p); if(!j || j.broken) continue; const v=p.body.linvel(), rx=v.x-tv.x, ry=v.y-tv.y, rz=v.z-tv.z, r=Math.hypot(rx,ry,rz);
+      if(r>13){ const k=13/r; p.body.setLinvel({x:tv.x+rx*k,y:tv.y+ry*k,z:tv.z+rz*k},true); const w=p.body.angvel(), ws=Math.hypot(w.x,w.y,w.z); if(ws>40){ const q=40/ws; p.body.setAngvel({x:w.x*q,y:w.y*q,z:w.z*q},true); } } } } }
 function physStep(){
   if(!dead) for(const p of B.list){ const v=p.body.linvel(), sp=Math.hypot(v.x,v.y,v.z); if(sp>55){ const k=55/sp; p.body.setLinvel({x:v.x*k,y:v.y*k,z:v.z*k},true); } }   // nothing in the game moves him faster than this; anything above it is a physics shove
+  // and no limb that is still part of him moves more than 13 m/s faster than his body. The longer legs, driven hard by the walk cycle, could whip a foot to
+  // 60 m/s for an instant as a stride began. Nothing showed it while he wore armor, but a bare foot arriving on a grater or a blade at that speed was treated as
+  // a 60 m/s impact, and he was thrown. A real stride at a full sprint is well under this.
+  limbClamp();
   for(const p of B.list){ const v=p.body.linvel(); p.pv=[v.x,v.y,v.z]; }
   for(const l of links) if(l.c) l.p.set(l.c);
-  world.step(eq);
+  world.step(eq); limbClamp();
   for(const l of links){ const t=l.body.translation(), q=l.body.rotation(), fresh=!l.c; if(fresh){ l.c=new Float32Array(7); l.p=new Float32Array(7); }
     const c=l.c; c[0]=t.x;c[1]=t.y;c[2]=t.z;c[3]=q.x;c[4]=q.y;c[5]=q.z;c[6]=q.w; if(fresh) l.p.set(c); }
   handleEvents(); ramDig(); brickSettle(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); magnetTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
@@ -3439,7 +3459,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,get world(){return world}, get post(){return postMat},carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER,get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy},carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
