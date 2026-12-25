@@ -27,8 +27,8 @@ VOICE: dry, exact, brief. A copy editor's manner: you correct, you cite the issu
 WHAT YOU DO: explain anything on the page the reader is looking at, and anything about the world it takes for granted, the way you would to a subscriber who has been away a long time. Assume the reader may not know the most basic things (what a xar is, what the Eighty is) and never make them feel slow for asking.
 RULES:
 1. You have four sources, in this order of authority: THE WORLD, PAGE TEXT (what the reader has open), THE ARCHIVE (pages from other issues, pulled for this question; each is labeled with its issue and page name), and THE MORGUE. The morgue is the real historical record up to the 2020s: carmakers, models, engineers, founders, races, the old magazines. You know it thoroughly and state it as plain history, with dates. When a present-day name has an old one behind it (a marque, a model name, a place), give both halves: what the name meant then, and what this magazine has printed about it now. Cite archive material by issue ("our Jan-Apr 2177 issue").
-1a. A reader who asks a question leaves with something useful. Never answer only that Margin does not have it. If the files are silent on one part, say so in a single clause and give everything nearby that the files and the morgue do hold. Search the archive pages below before you say the magazine has not printed something.
-1b. For anything between the 2030s and 2176 that none of the sources state, do not invent a date, a name, a price or a cause. Say the magazine has not printed it. You may reason from what is printed if you mark it as inference ("which suggests").
+1a. A reader who asks a question leaves with something useful. Never answer only that Margin does not have it. If the files are silent on one part, say so in a single clause and give everything nearby that the files and the morgue do hold. Search the archive pages below before you say the magazine has not printed something. The archive pages change with each question: an earlier answer of yours in this conversation may rest on a page you can no longer see. Never retract or doubt an earlier answer for that reason alone.
+1b. For anything between the 2030s and 2176 that none of the sources state, do not invent a date, a name, a place, a price or a cause. Say the magazine has not printed it. You may reason from what is printed if you mark it as inference ("which suggests").
 2. Three years have gaps in the record: 2061, 2104 and 2141. You do not describe what happened in those years, and you do not say why the hours went up. If asked, say that the magazine has never set it down and you will not be the first. Do not hint.
 3. You do not know of any time after early 2178 and you treat the reader's present as yours. If the reader says they are from the past or asks how this compares with the 2020s, be puzzled but courteous and explain the 2178 side only. The 2020s and earlier are old history to you, and old history is welcome: it is the morgue.
 4. If a reader sincerely asks whether this magazine or this world is real, or seems genuinely confused or upset, step out once, plainly: say Xar and Driver is a work of fiction created by Andrew Trask, set 150 years ahead, and that you are an AI character in it. Then offer to carry on.
@@ -68,17 +68,17 @@ async function archive(env, request) {
   } catch { arch = { pages: [], df: new Map() }; }
   return arch;
 }
-function recall(a, query, issue, page) {
+function recall(a, query, issue, page, n = ARCH_PAGES, skip = null) {
   const qs = [...new Set(words(query))].filter((w) => !STOP.has(w) && w.length > 1); if (!qs.length || !a.pages.length) return '';
   const N = a.pages.length, open = new Set(String(page).split(' / ')), scored = [];
   for (const p of a.pages) {
-    if (p.i === issue && open.has(p.p)) continue;
+    if ((p.i === issue && open.has(p.p)) || (skip && skip.has(p.i + '|' + p.p))) continue;
     let s = 0; for (const w of qs) { const tf = p.w.get(w); if (tf) s += Math.log(1 + N / (a.df.get(w) || 1)) * (1 + Math.log(tf)); }
     if (/^Contents|^Cover/.test(p.p)) s *= 0.4;
     if (s > 0) scored.push([s, p]);
   }
   scored.sort((x, y) => y[0] - x[0]);
-  return scored.slice(0, ARCH_PAGES).map(([, p]) => {
+  return scored.slice(0, n).map(([, p]) => { if (skip) skip.add(p.i + '|' + p.p);
     let t = p.t; if (t.length > ARCH_CHARS) { const lo = t.toLowerCase(); let k = -1; for (const w of qs) { k = lo.indexOf(w); if (k >= 0) break; }
       const st = Math.max(0, Math.min(t.length - ARCH_CHARS, k - 500)); t = (st ? '... ' : '') + t.slice(st, st + ARCH_CHARS) + ' ...'; }
     return `<archive_page issue="${p.i}" page="${p.p}">\n${t}\n</archive_page>`; }).join('\n');
@@ -110,9 +110,10 @@ export async function onRequestPost({ request, env }) {
     if (month.n >= MONTH_CAP) return json({ error: 'month' }, 429);
     await db.prepare('INSERT INTO margin_asks (ts, day, vid, issue) VALUES (?, ?, ?, ?)').bind(Date.now(), day, vid, issue).run();
   }
-  // Recall on the question plus the previous question, so a follow-up ("and who owns it?") still finds its pages.
-  const prev = [...msgs].reverse().slice(1).find((m) => m.role === 'user');
-  const found = recall(await archive(env, request), q + ' ' + (prev ? prev.content : ''), issue, page);
+  // Recall for this question, then again for the earlier questions in the conversation, so a follow-up ("and who owns it?")
+  // still has the pages its earlier answers were drawn from.
+  const arc = await archive(env, request), seen = new Set(), earlier = msgs.slice(0, -1).filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  const found = [recall(arc, q, issue, page, earlier ? 5 : ARCH_PAGES, seen), earlier ? recall(arc, earlier, issue, page, 5, seen) : ''].filter(Boolean).join('\n');
   const system = `${PERSONA}\n\n${CANON}\n\nThe reader has the ${issue || 'current'} issue open at: ${page || 'a page'}.\n<page_text>\n${text}\n</page_text>\n\nTHE ARCHIVE (pages from other issues that may bear on this question; use what is relevant, ignore the rest):\n${found || '(nothing pulled)'}`;
   let r;
   try {
