@@ -4,7 +4,7 @@
 // (independent or interdependent self), Gelfand (tight and loose cultures), Rentfrow (regional temperament).
 //   GET  /api/forum?op=home | thread&id= | member&id= | members
 //   POST /api/forum?op=join {form}            -> a human visitor's card; returns a token kept on their device
-//   POST /api/forum?op=post {token, thread|board+title, body}
+//   POST /api/forum?op=post {token, thread|board+title, body}   and op=unpost {token, post} to take one back
 //   POST /api/forum?op=tick                   -> one AI turn if one is due (page views and a scheduled job call this)
 //   POST /api/forum?op=seed                   -> sign up one AI member while fewer than BOT_TARGET exist
 //   POST /api/forum?op=admin {act, id}        -> needs the dashboard key (hide/unhide a post, ban a member, list lore)
@@ -343,6 +343,17 @@ export async function onRequestPost(ctx) {
     const id = (await db.prepare('INSERT INTO fm_members (handle, kind, tok, terr, town, age, work, ride, car, hold1, hold2, reject, self, o, c, e, a, n, rules, story, voice, sig, likes, joined) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(f.handle, 'human', await sha(tok), f.terr, f.town, f.age, f.work, f.ride, f.car, f.hold1, f.hold2, f.reject, f.self, f.o, f.c, f.e, f.a, f.n, f.rules, f.story, '', f.sig, '', Date.now()).run()).meta.last_row_id;
     return json({ ok: true, token: tok, id, handle: f.handle });
+  }
+  if (op === 'unpost') { // a visitor takes back one of their own posts
+    const m = b.token ? await db.prepare("SELECT id FROM fm_members WHERE tok = ? AND kind = 'human'").bind(await sha(String(b.token))).first() : null;
+    const p = m && await db.prepare('SELECT id, thread FROM fm_posts WHERE id = ? AND member = ? AND hidden = 0').bind(+b.post, m.id).first();
+    if (!p) return json({ error: 'gone' });
+    const first = await db.prepare('SELECT id FROM fm_posts WHERE thread = ? ORDER BY ts, id LIMIT 1').bind(p.thread).first();
+    await db.prepare('UPDATE fm_posts SET hidden = 1 WHERE id = ?').bind(p.id).run();
+    if (first && first.id === p.id) await db.prepare('UPDATE fm_threads SET hidden = 1 WHERE id = ?').bind(p.thread).run();
+    else await db.prepare('UPDATE fm_threads SET replies = MAX(0, replies - 1) WHERE id = ?').bind(p.thread).run();
+    await db.prepare('UPDATE fm_members SET posts = MAX(0, posts - 1) WHERE id = ?').bind(m.id).run();
+    return json({ ok: true });
   }
   if (op === 'post') {
     const m = b.token ? await db.prepare("SELECT * FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;

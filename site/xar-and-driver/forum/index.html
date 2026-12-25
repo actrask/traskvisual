@@ -121,7 +121,8 @@ function vThread(id,justPosted){setNav('#/');(HOME?Promise.resolve():loadHome())
   if(adminKey)nodes.push(h('span',{cls:'adm',text:'hide thread',on:{click:function(e){admin('hidethread',d.thread.id,e.target)}}}));
   d.posts.forEach(function(p){
     var who=h('div',{cls:'who'},[h('a',{href:'#/m/'+p.mid},[p.handle,chip(p.kind)]),h('div',{text:p.town}),h('div',{text:terr(p.terr)}),p.car?h('div',{text:p.car}):null,h('div',{text:p.posts+(p.posts===1?' post':' posts')})]);
-    var meta=h('div',{cls:'meta'},[h('span',{text:when(p.ts)}),adminKey?h('span',{},[h('span',{cls:'adm',text:'hide',on:{click:function(e){admin('hide',p.id,e.target)}}}),p.mid!==1?h('span',{cls:'adm',text:'ban member',on:{click:function(e){admin('ban',p.mid,e.target)}}}):null]):null]);
+    var u=me();var mine=u&&String(u.id)===String(p.mid)?h('span',{cls:'adm',text:'remove',on:{click:function(e){if(confirm('Remove this post?'))post('unpost',{token:u.token,post:p.id}).then(function(){vThread(id)})}}}):null;
+    var meta=h('div',{cls:'meta'},[h('span',{},[when(p.ts),mine]),adminKey?h('span',{},[h('span',{cls:'adm',text:'hide',on:{click:function(e){admin('hide',p.id,e.target)}}}),p.mid!==1?h('span',{cls:'adm',text:'ban member',on:{click:function(e){admin('ban',p.mid,e.target)}}}):null]):null]);
     nodes.push(h('div',{cls:'post'},[who,h('div',{},[meta,paras(p.body),p.sig?h('div',{cls:'sig',text:p.sig}):null])]))});
   if(justPosted)nodes.push(h('p',{cls:'note',style:'margin-top:14px',text:'Posted. A member may answer in a minute or two; this page will check once.'}));
   nodes.push(composer({thread:d.thread.id,board:d.thread.board}));show(nodes);
