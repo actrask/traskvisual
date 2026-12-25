@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2122'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2128'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -352,12 +352,13 @@ const WOOD=`// blond boards (think white oak or maple under a gloss lacquer): on
     float rings=0.5+0.5*sin(6.2831853*(V*10.+warp*2.2+id*4.));                                // growth lines, a few to a board
     float pores=tfbm(vec2(U*2.,V*40.),vec2(8.,160.));                                         // fine streaks, long in the direction of the grain
     float fig=tfbm(vec2(U*1.5+id*9.,V*6.),vec2(6.,24.));                                      // ribbon figure: a slow shimmer across the board
-    vec3 c=mix(vec3(0.74,0.58,0.37),vec3(0.90,0.77,0.54),rings*0.4+fig*0.6); c=mix(c,vec3(0.60,0.44,0.26),smoothstep(0.55,0.88,pores)*0.45); c*=0.86+0.26*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
+    vec3 c=mix(vec3(0.60,0.43,0.24),vec3(0.80,0.63,0.39),rings*0.45+fig*0.55); c=mix(c,vec3(0.42,0.28,0.14),smoothstep(0.5,0.85,pores)*0.6); c*=0.74+0.46*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
     float seam=min(min(fv,1.-fv)*0.2,min(fu,1.-fu)*2.), sm=1.-smoothstep(0.0025,0.0065,seam);
     // the finish is not one even gloss. Each board took the lacquer a little differently; the open pores along the grain stay matte; and the floor has been walked
     // on, so there are duller, scuffed patches and fine scratches across it. All of that is in the roughness map, and it is what the light picks out as it moves.
     float boardR=th(vec2(pi+3.,mod(pj,2.)+11.),vec2(20.,13.)); float wear=smoothstep(0.42,0.7,tfbm(uv*3.+9.,vec2(3.))); float scuff=smoothstep(0.6,0.75,tfbm(vec2(uv.x*6.+uv.y*40.,uv.y*6.-uv.x*40.)*1.5,vec2(69.,69.)));
     float pr=smoothstep(0.45,0.8,pores);
+    float edge=(1.-smoothstep(0.006,0.016,seam))*(1.-sm); c*=1.-0.45*edge;                       // each board's eased edge sits in a thin shadow, so the boards read as boards
     col=mix(c,vec3(0.93,0.88,0.76),sm);                                                        // the joints are filled with a cream grout
     h=1.-0.35*sm+0.10*rings-0.22*pr-0.05*scuff;                                                // grain you can feel: the pores are cut in, the growth lines stand a little proud
     r=mix(clamp(0.10+0.22*boardR+0.38*pr+0.30*wear+0.22*scuff-0.08*fig,0.06,0.95),0.85,sm); }`;
@@ -412,6 +413,29 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
         vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
         normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2)); }`); };
   m.customProgramCacheKey=()=>'fhstucco'; return m; }
+// The floor. Real wood never reads as plastic because its surface is not even: the open grain is rough and dull, the hard wood between is smooth and takes a
+// shine, and the same grain is also relief, pores cut into the surface. So one grain pattern drives three things at once here: it is the roughness map
+// (where the light smears and where it glints), it is the normal map (the pores are dents, worked out from the same pattern), and it darkens the color in
+// the pores. The pattern is worked out at every point from where it is on the floor, so it is sharp however close the camera comes, and it runs along each
+// board and breaks at each joint. Under it lie the painted maps for the boards themselves (tone, figure, joints, wear). The finish is oil, not lacquer: no
+// glassy coat over the top, because an even coat is exactly what makes a floor look like vinyl.
+function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(1.3,1.3),roughness:1,metalness:0,envMap:metalEnv,envMapIntensity:0.9,side:THREE.DoubleSide}); m.defines={FH_NORIM:''};
+  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU;
+    sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+      uniform sampler2D fhN; varying vec3 fhWp; float fhG0=0.5, fhGk=0.;
+      float fhGrain(vec3 w){ float b=floor(w.z/0.45), o=fract(sin(b*12.9898)*43758.5453)*9.; vec2 q=vec2(w.x*0.22+o,w.z*2.3);          // long along the board, fine across it, shifted board by board
+        return 0.50*texture2D(fhN,q).a+0.30*texture2D(fhN,vec2(q.x*0.5+0.3,q.y*0.37)).b+0.28*texture2D(fhN,vec2(q.x*2.1,q.y*2.7)+0.5).a; }`)
+    .replace('#include <map_fragment>',`#include <map_fragment>
+      fhG0=fhGrain(fhWp); fhGk=smoothstep(0.42,0.70,fhG0); diffuseColor.rgb*=mix(1.10,0.66,fhGk);                                        // open grain is darker`)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor*0.55+0.17+0.62*fhGk,0.15,0.96);                                                             // and much duller than the wood between it`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      { vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float px1=max(length(sx),length(sy)), fade=clamp(0.016/max(px1,1e-4),0.,1.);
+        vec2 dH=-vec2(smoothstep(0.42,0.70,fhGrain(fhWp+sx))-fhGk,smoothstep(0.42,0.70,fhGrain(fhWp+sy))-fhGk)*0.0035*fade;             // and it is a dent: the same pattern, read as depth
+        vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
+        normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2)); }`); };
+  m.customProgramCacheKey=()=>'fhwood'; return m; }
 // Worn metal. Every piece of machinery gets the marks of use: smears of grime that dull it, long fine scratches along it, and a flag in the picture that tells
 // the shading pass to put a heavier, tighter shadow in its corners than it does elsewhere.
 function worn(m,o={}){ if(!TX.noise || m._worn) return m; m._worn=1; const G=(o.grime??0.5).toFixed(2), S=(o.scratch??0.5).toFixed(2), K=(o.scale??1).toFixed(2), dome=o.dome?1:0;
@@ -430,7 +454,7 @@ function worn(m,o={}){ if(!TX.noise || m._worn) return m; m._worn=1; const G=(o.
   m.customProgramCacheKey=()=>'fhworn'+G+S+K+dome; return m; }
 // the materials. Physical, with a clear coat: wood under lacquer and stone under polish both have a hard glossy skin over a softer base, and that is what a coat is
 const FIN={
-  wood: TX.wood? new THREE.MeshPhysicalMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(1.1,1.1),roughness:1,metalness:0,clearcoat:0.22,clearcoatRoughness:0.12,ior:1.7,envMap:metalEnv,envMapIntensity:1.5,side:THREE.DoubleSide,defines:{FH_NORIM:''}})   /* a thin coat only: under a thick one every board shines the same and the roughness map cannot be seen */ : new THREE.MeshStandardMaterial({color:0x5a1f12,roughness:0.35,side:THREE.DoubleSide}),
+  wood: TX.wood? woodMat() : new THREE.MeshStandardMaterial({color:0xb08a55,roughness:0.5,side:THREE.DoubleSide}),
   marble: TX.noise? marbleMat() : new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.3,side:THREE.DoubleSide}),
   brass: new THREE.MeshStandardMaterial({color:0xc79a4a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.3,side:THREE.DoubleSide}),
   bronze: new THREE.MeshStandardMaterial({color:0x4a3a2a,metalness:1,roughness:0.38,envMap:metalEnv,envMapIntensity:1.1}) };
