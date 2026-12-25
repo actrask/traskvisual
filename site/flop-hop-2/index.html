@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2139'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2151'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -402,19 +402,19 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
       vec2 fhPlane(vec3 w){ vec3 an=abs(fhWn); return an.y>0.6? w.xz : (an.x>an.z? w.zy+vec2(0.,w.x*0.6) : w.xy); }
       // No single reading of the noise is ever shown on its own, because any one reading repeats. Each size of lump is read two or three times, turned to
       // different angles and at sizes that share no common multiple, and a slow, wide mask decides which reading shows where. The repeats never line up.
-      float fhStucco(vec2 p){ float m=texture2D(fhN,p*0.021+0.3).g, m2=texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.017+0.7).r;
+      float fhStucco(vec2 p){ p*=0.55;   /* everything nearly twice the size again: grain about seven centimetres, lumps half a metre */ float m=texture2D(fhN,p*0.021+0.3).g, m2=texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.017+0.7).r;
         float fine=mix(texture2D(fhN,p*0.55).a,texture2D(fhN,mat2(0.8,-0.6,0.6,0.8)*p*0.41+0.31).a,smoothstep(0.38,0.62,m))*0.62+texture2D(fhN,mat2(0.28,0.96,-0.96,0.28)*p*0.47+0.7).a*0.38;
         float lump=mix(texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.16+0.17).b,texture2D(fhN,mat2(0.96,-0.28,0.28,0.96)*p*0.123+0.53).b,smoothstep(0.38,0.62,m2));
         return 0.55*fine+0.38*lump+0.20*texture2D(fhN,mat2(0.8,0.6,-0.6,0.8)*p*0.071).b+0.25*texture2D(fhN,p*0.033).r; }`)
     .replace('#include <map_fragment>',`#include <map_fragment>
       { vec2 p=fhPlane(fhWp); fhH0=fhStucco(p); vec4 big=texture2D(fhN,p*0.043+0.6);
         float streak=texture2D(fhN,vec2(p.x*0.9,p.y*0.035)+0.4).b;                                     // rain marks: long down the wall, narrow across it
-        float tone=(0.93+0.14*big.g)*(0.80+0.30*smoothstep(0.45,0.85,fhH0))*(abs(fhWn.y)>0.6?1.:0.90+0.14*streak);
+        float tone=(0.93+0.14*big.g)*(0.86+0.20*smoothstep(0.45,0.85,fhH0))*(abs(fhWn.y)>0.6?1.:0.90+0.14*streak);
         diffuseColor.rgb*=tone; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.33))),0.10*big.r); }`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       { vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float hx=fhStucco(fhPlane(fhWp+sx)), hy=fhStucco(fhPlane(fhWp+sy));
-        float px1=max(length(sx),length(sy)), fade=clamp(0.07/max(px1,1e-4)-0.4,0.,1.);                    // far off the grain is finer than a pixel: the relief eases out instead of sparkling
-        vec2 dH=vec2(hx-fhH0,hy-fhH0)*0.13*fade;                                                      // the relief stands about five centimetres at most
+        float px1=max(length(sx),length(sy)), fade=clamp(0.13/max(px1,1e-4)-0.4,0.,1.);                    // far off the grain is finer than a pixel: the relief eases out instead of sparkling
+        vec2 dH=vec2(hx-fhH0,hy-fhH0)*0.075*fade;                                                      // a soft, shallow relief                                                      // the relief stands about five centimetres at most
         vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
         normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2)); }`); };
   m.customProgramCacheKey=()=>'fhstucco'; return m; }
@@ -587,7 +587,9 @@ const magnets=[];
 //   fan      a fan in the floor: an updraft that holds him up if he spreads out (flop in the air), and barely slows him if he doesn't
 //   updraft  the same column of air with no floor under it, for over a drop
 //   gust     a crosswind over a stretch: a nudge if he is on his feet, a shove if he is flopped or gliding
-const padTopM=mat(0xff5d8f), padRimM=mat(0xffd166), padBaseM=mat(0x3a2a55), fanM=mat(0x2a2440), fanBladeM=mat(0x7fd6c2), beltEndM=mat(0x47525e);
+// Rubber and foam are dead matte: they take light and color but throw no highlight back and pick up no rim, so the pink stays pink under the hard lights
+const rubber=hex=>{ const m=new THREE.MeshLambertMaterial({color:hex}); m.defines={FH_NORIM:''}; return m; };
+const padTopM=rubber(0xff3f7f), padRimM=mat(0xffd166), padBaseM=mat(0x3a2a55), fanM=mat(0x2a2440), fanBladeM=mat(0x7fd6c2), beltEndM=mat(0x47525e);
 const beltTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'); x.fillStyle='#241d38'; x.fillRect(0,0,64,64); x.strokeStyle='#7fd6c2'; x.lineWidth=7; x.lineJoin='miter';
   x.beginPath(); x.moveTo(14,6); x.lineTo(40,32); x.lineTo(14,58); x.stroke(); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; return t; })();
 const fanRotors=[];
@@ -619,14 +621,16 @@ const chaseRun=(len,kind)=>{ at(checkpoint,0.8); at(magnet,5.5);   /* chases are
 
 // Level 1: Bounce House. One idea: the bounce pad. Shown where nothing can go wrong, then over a gap you can walk out of, then with something
 // real underneath, then twisted (flop on it to go further; land pad to pad), then one big one over the shaft.
-begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); flat(15); S(-9,['SMASH BOXES','= ARMOR']); at(crateWall,-4);
+// The first third of every level is run bare: no boxes, no armor box, nothing carried over from the level before. That is where the game is at its most
+// dangerous and its messiest. The armor starts at the gauntlet, a third of the way in, and from there it is his to build and to lose.
+begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); flat(15);
 S(1,['BOUNCE','THE GAP']); flat(5); bpad(12); pit(2.6,5.5); flat(4); at(checkpoint,-2);
-S(1.5,['CHEESE GRATER','BOUNCE IT']); flat(5); bpad(12); grate(6.2); even(1); flat(8); at(crateWall,-3); at(checkpoint,-0.5);
+S(1.5,['CHEESE GRATER','BOUNCE IT']); flat(5); bpad(12); grate(6.2); even(1); flat(8); at(checkpoint,-0.5);
 S(1,['BOUNCE UP','OR CLIMB']); flat(5); bpad(13.5); even(2.5); ledge(3.6); flat(5); at(checkpoint,-3);
-gauntlet();
-arrowRun(11); flat(2); S(1,['THE SLICER','TIME IT']); flat(11); at(slicer,-4.5,0); at(checkpoint,-1);
 S(1,['FLOP ON A PAD','SUPER BOUNCE']); flat(6); bpad(12); grate(10.5); even(1.5); flat(6); at(checkpoint,-4);
 S(1,['KEEP','BOUNCING']); flat(4); bpad(12); grate(6.3); bpad(12); grate(6.3); bpad(12); grate(6.3); even(2); flat(6); at(checkpoint,-4);
+gauntlet();
+arrowRun(11); flat(2); S(1,['THE SLICER','TIME IT']); flat(11); at(slicer,-4.5,0); at(checkpoint,-1);
 S(1,['PIZZA CUTTER','PICK A SIDE']); flat(11); at(pizza,-4.5,0);
 chaseRun(52,'rock'); flat(4);
 triple();
@@ -637,11 +641,11 @@ S(1,['THE BIG ONE']); dip(14,3.6); bpad(20,3,7); even(1); chasm(9); even(6); at(
 // Level 2: Speedway. One idea: speed. The longer he runs the faster he goes, and here speed is what gets him across. Shown with a long jump over a hole
 // he can walk out of, then over a grater, then the ram wall (hit it fast and he bursts through, hit it slow and it is solid), then a run where the trick
 // is not to lose speed, then one flat-out sprint through a wall and over the shaft.
-begin(); flat(6); S(2,['KEEP RUNNING','GO FASTER']); S(6.5,['SMASH BOXES','= ARMOR']); flat(7); at(crateWall,-2);
+begin(); flat(6); S(2,['KEEP RUNNING','GO FASTER']); flat(7);
 S(1,['LONG JUMP','NEEDS SPEED']); dip(26,3.5); even(1); to(0,-2.6); even(7); stairsUp(8); flat(5); at(checkpoint,-2);
-gauntlet();
 S(1,['SPEED JUMP','OVER GRATER']); dip(30,4.5); even(1); grate(7.5); even(1.5); flat(5); at(checkpoint,-3);
-S(1,['RAM WALL','HIT IT FAST']); dip(28,4.2); at(ramWall,-1.5); flat(7); at(checkpoint,-3);
+S(1,['RAM WALL','HIT IT FAST']); dip(28,4.2); at(ramWall,-1.5); flat(7); at(checkpoint,-3); flat(5);
+gauntlet();
 S(1,['KEEP YOUR','SPEED']); { const a=lx; dip(40,6); later.push(()=>{ spear(a+14,-1.6); spear(a+23,1.5); }); } at(scissors,-11,0.3); at(ramWall,-1.5); flat(7); at(checkpoint,-3);
 chaseRun(56,'reel'); flat(4);
 triple();
@@ -650,13 +654,14 @@ S(1,['FULL SPEED','THEN JUMP']); at(checkpoint,0.8); dip(38,6.5); at(ramWall,-17
 
 // Level 3: Windy Gap. One idea: wind, and flop is how you catch it. Jump, hold flop, float. Shown over a hole with stairs out, then over graters,
 // then up a cliff, then turned round: a crosswind, where spreading out is the last thing you want. Then the long float over the shaft.
-begin(); flat(8); at(crateWall,-3.5); S(-6.5,['SMASH BOXES','= ARMOR']); S(2,['JUMP, THEN','HOLD FLOP']); flat(5); to(0,-2.6); fan(7); stairsUp(13); flat(5); at(checkpoint,-2);
+begin(); flat(8); S(2,['JUMP, THEN','HOLD FLOP']); flat(5); to(0,-2.6); fan(7); stairsUp(13); flat(5); at(checkpoint,-2);
 S(1,['FLOAT OVER','THE GRATERS']); flat(5); even(1.2); fan(4); grate(5); fan(4); grate(5); even(2); flat(6); at(checkpoint,-4);
 S(1,['FLOAT UP','OR CLIMB']); flat(5); even(1.2); fan(5.5,10); ledge(5); flat(6); at(checkpoint,-4);
-gauntlet();
 S(1,['THE SLICER','TIME IT']); flat(11); at(slicer,-4.5,0.3); at(checkpoint,-1);
 S(1,['SCISSORS','FLOP UNDER']); flat(11); at(scissors,-4.5,0); at(checkpoint,-1);
 S(1,['CROSSWIND',"DON'T FLOP"]); flat(4); gustOn(-1); { const a=lx; flat(19); later.push(()=>{ spikes(a+4,a+8,-W,-0.7); spikes(a+12,a+16,-W,-0.7); }); } gustOff(); flat(4); at(checkpoint,-2.5);
+flat(4); even(1.2); fan(4); grate(5); even(2); flat(4);   // one more float over a grater, bare, before the armor starts
+gauntlet();
 gustOn(1); { const a=lx; arrowRun(13); later.push(()=>{ spikes(a+2,a+11,1.0,W); }); } gustOff(); flat(3);
 S(1.5,['BLADES!','FLOP TO DUCK']); flat(3); even(13); at(rotor,-6.5,0.7); flat(3); at(checkpoint,-1.5);
 gustOn(-1); chaseRun(54,'reel'); gustOff(); flat(4);
@@ -761,7 +766,7 @@ function ramWall(x){ tallX.push(x); for(let r=0;r<3;r++) for(let k=0;k<6;k++) ra
 function crateWall(x){ for(let d=0;d<5;d++) for(let r=0;r<2;r++) for(const k of [-0.5,0.5]){ const xx=x-2.6+d*1.3; crateSpots.push([xx, gy(xx)+0.5+r*1.0, k*1.02, 0.48]); } }
 function pile(x){ for(const [dx,z] of [[-1,0],[0,-1],[0,1],[1,0]]) crateSpots.push([x+dx*0.95, gy(x)+0.45, z*0.95, 0.43]); barrel(x,0); }
 function barrel(x,z){ barrelSpots.push([x,gy(x)+0.47,z]); }
-const padM=new THREE.MeshStandardMaterial({color:0xffb3d1,roughness:0.9}), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
+const padM=rubber(0xff7fb0), jellyM=new THREE.MeshStandardMaterial({color:0xb58cff,roughness:0.2,transparent:true,opacity:0.92});
 // spinning bar: saw blades in the regular version, padded bumpers in the family version
 const steelM=mat(0x47525e), boltM=mat(0xc9d2da); worn(steelM,{grime:0.5,scratch:0.5,scale:3});
 // one saw blade outline: hooked teeth with the steep face leading, an arbor hole and three uneven lightening holes (so the spin is easy to see)
@@ -3395,7 +3400,7 @@ function showWin(){
   if(newBest && rec.runs>1){ [0,0.08,0.16,0.26].forEach((d,i)=>setTimeout(()=>tone(0.25,523*Math.pow(1.26,i),523*Math.pow(1.26,i),0.15,'triangle'),d*1000)); }
   lbAfterWin(level,ms);
   $('msg').style.display='grid';
-  $('again').onclick=()=>{ $('msg').style.display='none'; keepArmor=true; setLevel((level+1)%levels.length); };   // what he is wearing at the finish, he starts the next level in
+  $('again').onclick=()=>{ $('msg').style.display='none'; setLevel((level+1)%levels.length); };   // what he is wearing at the finish, he starts the next level in
   $('rerun').onclick=()=>{ $('msg').style.display='none'; setLevel(level); };
 }
 // ===== reasons to go again =====
@@ -3428,7 +3433,7 @@ let hookLevel=-1, barT=0; const bar=document.createElement('div'); bar.style.css
 function hookFrame(dt,tp){ if(hookLevel!==level || hookPg!==pg()){ hookLevel=level; hookPg=pg(); cpStreak=0; cpClean=true; carrotSync(); }
   for(const c of carrots){ if(c.lv!==level || Math.abs(c.x-tp.x)>45) continue; c.g.rotation.y+=dt*2.2; c.g.position.y=c.y+Math.sin(simT*2.4+c.i)*0.18; c.halo.rotation.x=Math.PI/2+Math.sin(simT*1.7)*0.4; c.halo.scale.setScalar(1+0.15*Math.sin(simT*5));
     if(!c.got && !dead && Math.hypot(tp.x-c.x,tp.y-c.y)<c.r){ const rec=recGet(level); rec.carrots=rec.carrots||[]; rec.carrots[c.i]=true; recPut(level,rec); carrotSync(); const n=rec.carrots.filter(Boolean).length;
-      hype('GOLDEN CARROT  '+n+'/3'); giveArmor(2); for(let k=0;k<40;k++) emit(c.x,c.y,0,rnd(-4,4),rnd(2,9),rnd(-4,4),rnd(0.05,0.09),rnd(0.8,1.5),1,pick([0xffd166,0xffb020,0xffffff])); [0,0.07,0.14,0.24].forEach((d,i)=>setTimeout(()=>tone(0.2,784*Math.pow(1.19,i),784*Math.pow(1.19,i),0.15,'triangle'),d*1000)); rumble(0.4,160); } }
+      hype('GOLDEN CARROT  '+n+'/3'); { const L=levels[level]; if(c.x>L.x0+(L.goal.x-L.x0)/3) giveArmor(2); }   /* a carrot found in the bare first third is a carrot, but no armor */ for(let k=0;k<40;k++) emit(c.x,c.y,0,rnd(-4,4),rnd(2,9),rnd(-4,4),rnd(0.05,0.09),rnd(0.8,1.5),1,pick([0xffd166,0xffb020,0xffffff])); [0,0.07,0.14,0.24].forEach((d,i)=>setTimeout(()=>tone(0.2,784*Math.pow(1.19,i),784*Math.pow(1.19,i),0.15,'triangle'),d*1000)); rumble(0.4,160); } }
   if((barT+=dt)>0.25){ barT=0; const L=levels[level]; bar.style.width=(Math.max(0,Math.min(1,(tp.x-L.x0)/(L.goal.x-L.x0)))*100).toFixed(1)+'%'; } }
 let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
