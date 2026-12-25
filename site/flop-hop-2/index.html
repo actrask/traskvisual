@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0115'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0122'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -270,6 +270,10 @@ const cam = new THREE.PerspectiveCamera(50,1,0.1,200);
 // and faces up and back, it picks up the back light's color. That is what draws a bright line round the bunny and the props against the dark.
 // Metal has no fresnel here. By the book a metal brightens toward white where it is seen at a glancing angle; on small, busy metal parts that turns every
 // edge into a bright outline. So a metal's reflection keeps one strength and one color at every angle, and only what it reflects changes.
+// A sprite (a glow, a halo, a flare) takes its size from how big its object is in the world and then draws that size on the lens. In a headset the world is shown at
+// model scale, a fourteenth of its size, but the sprites were still drawn full size: every halo fourteen times too big, washing the picture out and cutting
+// into the floor. They now take their size from the world as the eye sees it, which is the same thing on a flat screen and the right thing in a headset.
+THREE.ShaderLib.sprite.vertexShader=THREE.ShaderLib.sprite.vertexShader.replace(/modelMatrix\[ 0 \]/g,'modelViewMatrix[ 0 ]').replace(/modelMatrix\[ 1 \]/g,'modelViewMatrix[ 1 ]');
 THREE.ShaderChunk.lights_physical_fragment+=`
   material.specularF90=mix(material.specularF90,max(max(material.specularColor.r,material.specularColor.g),material.specularColor.b),metalnessFactor);
 `;
@@ -297,7 +301,7 @@ addEventListener('resize',resize); resize();
 { const g=new THREE.BufferGeometry(), n=500, a=new Float32Array(n*3);
   for(let i=0;i<n;i++){a[i*3]=Math.random()*160-50;a[i*3+1]=Math.random()*50+4;a[i*3+2]=-30-Math.random()*30;}
   g.setAttribute('position',new THREE.BufferAttribute(a,3));
-  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x9fc7d6,size:0.18,fog:false}))); }
+  scene.add(new THREE.Points(g,window.__starM=new THREE.PointsMaterial({color:0x9fc7d6,size:0.18,fog:false}))); }
 
 const mat = c => new THREE.MeshStandardMaterial({color:c,roughness:0.65});
 const M = {pink:mat(0xf59ac4), pinkIn:mat(0xffd3e6), white:mat(0xfff7fb), black:mat(0x1a1020),
@@ -3361,23 +3365,36 @@ function xrPanelDraw(){ const {c,ctx,tex}=xrPanel; ctx.clearRect(0,0,c.width,c.h
   ctx.textAlign='center'; ctx.fillStyle='#bfeee2'; ctx.font='600 44px system-ui,sans-serif'; ctx.fillText(chips.slice(0,60),c.width/2,70);
   ctx.fillStyle=$('armorN').style.color||'#ffe08a'; ctx.font='800 58px system-ui,sans-serif'; ctx.fillText(($('armorN').textContent||'').slice(0,44),c.width/2,150);
   ctx.fillStyle='#ffd23a'; ctx.font='800 50px system-ui,sans-serif';
-  ctx.fillText(paused?'PAUSED  ·  Y to go on':card?'A: continue':dead?'A: retry now':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
+  ctx.fillText(paused?'PAUSED  ·  click the stick':card?'A: continue':dead?'A: retry now':performance.now()<xr.sayT?xr.say.slice(0,40):'',c.width/2,222); tex.needsUpdate=true; }
 function xrFrame(dt){ const tp=T.body.translation(); xr.F.x+=(tp.x-xr.F.x)*Math.min(1,dt*5); xr.F.y+=(tp.y-xr.F.y)*Math.min(1,dt*(inPit?5:2.2)); xr.F.z+=(0-xr.F.z)*Math.min(1,dt*3);
   // the rig is the room: one metre of room is S metres of game. It is placed so the point (0, h, -dist) of the room, a spot in front of the player at table height, lies on the bunny
   const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), ax=0, ay=xr.h, az=-xr.dist, rx=ax*cs+az*sn, rz=-ax*sn+az*cs;
+  if(window.__starM) window.__starM.size=0.18/xr.S;   /* points, like sprites, are sized on the lens: at model scale they have to shrink with the model */
   xr.rig.scale.setScalar(xr.S); xr.rig.rotation.y=xr.yaw; xr.rig.position.set(xr.F.x-xr.S*rx,xr.F.y+1.0-xr.S*ay,xr.F.z-xr.S*rz);
   xrPanel.m.position.set(0,xr.h+0.42,-xr.dist-0.45); xr.panelT-=dt; if(xr.panelT<=0){ xr.panelT=0.2; xrPanelDraw(); } }
-function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; let L=null, R=null; for(const src of ses.inputSources){ if(!src.gamepad) continue; if(src.handedness==='left') L=src.gamepad; else if(src.handedness==='right') R=src.gamepad; }
-  const b=(g,i)=>!!(g && g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value>0.4)), ax=(g,i)=>g&&g.axes.length>i?g.axes[i]:0, hit=(k,v)=>{ const was=xr.prev[k]; xr.prev[k]=v; return v && !was; };
-  const mv=L||R; let x=ax(mv,2), z=ax(mv,3); const m=Math.hypot(x,z), DEAD=0.18; if(m<DEAD) x=z=0; else { const k=Math.min(1,(m-DEAD)/(1-DEAD))/m; x*=k; z*=k; }
+// One controller is enough, and either hand will do: each controller on its own carries the whole game.
+//   stick: move      A or X (lower button): jump, continue, retry      trigger: flop / glide      grip: grab + climb
+//   B or Y (upper button): tap = back to checkpoint; hold it and push the stick = turn the model (left/right) and size it (up/down); hold it and click the stick = table height
+//   stick click, or the menu button: pause
+// With two controllers both work the same way at once.
+function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; const pads=[]; for(const src of ses.inputSources) if(src.gamepad) pads.push([src.handedness||'h',src.gamepad]);
+  const b=(g,i)=>!!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value>0.4)), hit=(k,v)=>{ const was=xr.prev[k]; xr.prev[k]=v; return v && !was; }, now=performance.now();
+  let x=0, z=0, jump=false, flop=false, grab=false, A=false, pause=false, cp=false;
+  for(const [h,g] of pads){ let sx=g.axes.length>3?g.axes[2]:(g.axes[0]||0), sz=g.axes.length>3?g.axes[3]:(g.axes[1]||0); const m=Math.hypot(sx,sz), DEAD=0.18; if(m<DEAD) sx=sz=0; else { const k=Math.min(1,(m-DEAD)/(1-DEAD))/m; sx*=k; sz*=k; }
+    const up=b(g,5), st=xr.prev['t'+h]||(xr.prev['t'+h]={t:0,used:false});
+    if(hit('u'+h,up)){ st.t=now; st.used=false; }
+    if(up){ if(Math.abs(sx)>0.25){ xr.yaw-=sx*0.02; st.used=true; } if(Math.abs(sz)>0.25){ xr.S=Math.max(6,Math.min(40,xr.S*(1+sz*0.012))); st.used=true; }
+      if(hit('c'+h,b(g,3))){ xr.h=xr.h<0.8?0.85:xr.h<1.0?1.1:xr.h<1.2?1.3:0.65; st.used=true; } }
+    else { if(xr.prev['w'+h] && !st.used && now-st.t<450) cp=true;                                   // the upper button let go quickly, with nothing adjusted: a tap
+      if(Math.hypot(sx,sz)>Math.hypot(x,z)){ x=sx; z=sz; } if(hit('c'+h,b(g,3))) pause=true; }
+    xr.prev['w'+h]=up;
+    if(b(g,4)) jump=true; if(hit('a'+h,b(g,4))) A=true; if(b(g,0)) flop=true; if(b(g,1)) grab=true; if(hit('m'+h,b(g,12))) pause=true; }
   { const cs=Math.cos(xr.yaw), sn=Math.sin(xr.yaw), x2=x*cs+z*sn, z2=-x*sn+z*cs; x=x2; z=z2; }                      // "away from me" on the stick stays away from the player however the model is turned
-  gp.on=true; gp.used=true; gp.x=x; gp.z=z; gp.jump=b(R,4); gp.flop=b(R,0)||b(R,5)||b(L,0); gp.grab=b(R,1)||b(L,1);
-  if(L && R){ const rx=ax(R,2), ry=ax(R,3); if(Math.abs(rx)>0.3) xr.yaw-=rx*0.02; if(Math.abs(ry)>0.3) xr.S=Math.max(6,Math.min(40,xr.S*(1+ry*0.012))); }
-  if(hit('rs',b(R,3))) xr.h=xr.h<0.8?0.85:xr.h<1.0?1.1:xr.h<1.2?1.3:0.65;
-  const card=getComputedStyle($('msg')).display!=='none', A=hit('a',b(R,4)), B=hit('b',b(R,5));
-  if(hit('y',b(L,5)) || hit('menu',b(L,12))) setPaused(!paused);
-  else if(A||B){ if(replay) skipReplay(); else if(paused){ if(A) setPaused(false); } else if(card && A){ const btn=$('msgIn').querySelector('button'); if(btn) btn.click(); } }
-  if(hit('x',b(L,4)) && !paused && !replay && !card) respawn(true); }
+  gp.on=true; gp.used=true; gp.x=x; gp.z=z; gp.jump=jump; gp.flop=flop; gp.grab=grab;
+  const card=getComputedStyle($('msg')).display!=='none';
+  if(pause) setPaused(!paused);
+  else if(A){ if(replay) skipReplay(); else if(paused) setPaused(false); else if(card){ const btn=$('msgIn').querySelector('button'); if(btn) btn.click(); } }
+  if(cp && !paused && !replay && !card) respawn(true); }
 function xrRumble(strong,ms){ const ses=renderer.xr.getSession(); if(!ses) return; for(const src of ses.inputSources){ const h=src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if(h && h.pulse) try{ h.pulse(Math.min(1,strong),ms); }catch(_){} } }
 async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
     const ses=await navigator.xr.requestSession(mode,{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});
@@ -3386,7 +3403,7 @@ async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
     xr.on=true; xr.ar=mode==='immersive-ar'; xr.bg=scene.background; if(xr.ar){ scene.background=null; renderer.setClearColor(0x000000,0); }
     xr.near=cam.near; xr.far=cam.far; cam.near=0.04; cam.far=80; cam.updateProjectionMatrix();
     const tp=T.body.translation(); xr.F.set(tp.x,tp.y,0); xr.rig.add(cam); cam.position.set(0,0,0); cam.quaternion.identity(); xrPanel.m.visible=true; hideU.value=0; $('vhs').style.display='none'; document.body.classList.add('xr');
-    ses.addEventListener('end',()=>{ xr.on=false; renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
+    ses.addEventListener('end',()=>{ xr.on=false; renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
     renderer.setAnimationLoop(t=>frame(t));
   }catch(e){ console.warn('headset',e); const el=$('xrNote'); if(el) el.textContent='Could not start: '+(e && e.message||e); } }
 if(navigator.xr){ const mk=(mode,label)=>navigator.xr.isSessionSupported(mode).then(ok=>{ if(!ok) return; const bar=$('xrBar'); bar.style.display='flex'; const b=document.createElement('button'); b.textContent=label; b.onclick=()=>xrStart(mode); bar.insertBefore(b,$('xrNote')); }).catch(()=>{});
