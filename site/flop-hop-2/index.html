@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-1533'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-1547'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -463,7 +463,12 @@ function worn(m,o={}){ if(!TX.noise || m._worn) return m; m._worn=1; const G=(o.
     sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D fhN; varying vec3 fhLp; float fhGr=0., fhSc=0.;')
     .replace('#include <color_fragment>',`#include <color_fragment>
-      { vec3 q=fhLp*${K}; vec4 n1=texture2D(fhN,q.xy*0.23+q.z*0.37), n2=texture2D(fhN,q.zy*0.61+q.x*0.21+0.5), n3=texture2D(fhN,q.xz*1.7+q.y*0.83+0.25);
+      { vec3 q=fhLp*${K};
+        // The wear is read from one small tile of noise, and a tile laid in rows shows its rows. So the place each point reads from is first pushed about by a
+        // much broader, slower pattern (as if the tile were printed on rubber and stretched unevenly), and each of the three readings is taken at its own angle
+        // and size. No two stretches of a long plate then get the same stains.
+        { vec2 wq=(texture2D(fhN,vec2(q.x*0.031+q.y*0.017,q.z*0.029+q.x*0.007)).rg-0.5)*5.2+(texture2D(fhN,vec2(q.z*0.083-q.x*0.021,q.x*0.077+q.y*0.03)+0.37).gr-0.5)*1.7; q.x+=wq.x; q.z+=wq.y; q.y+=wq.x*0.5; }
+        vec4 n1=texture2D(fhN,vec2(q.x*0.19+q.z*0.13,q.z*0.21-q.x*0.11+q.y*0.23)), n2=texture2D(fhN,vec2(q.z*0.53+q.x*0.31+q.y*0.2,q.x*0.47-q.z*0.29)+0.5), n3=texture2D(fhN,vec2(q.x*1.31-q.z*0.83+q.y*0.83,q.z*1.47+q.x*0.71)+0.25);
         fhGr=smoothstep(0.40,0.72,n1.r*0.45+n2.g*0.35+n3.b*0.2);                              // patches of grime
         fhSc=smoothstep(0.58,0.68,texture2D(fhN,vec2(q.x*0.3+q.z*0.13,q.y*7.+q.z*5.)).a)+0.6*smoothstep(0.6,0.7,texture2D(fhN,vec2(q.x*6.+q.y*4.,q.z*0.35+q.x*0.1)).a);   // hairline scratches
         diffuseColor.rgb*=(1.-${G}*0.62*fhGr)*(1.-${S}*0.18*fhSc)*mix(vec3(1.),vec3(1.0,0.90,0.76),${G}*0.5*fhGr*n3.r);   // grime darkens and browns it
@@ -1057,6 +1062,7 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 // the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
 // lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
 const scoopM=worn(new THREE.MeshStandardMaterial({color:0xdfe5ec,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.55,scratch:0.7,scale:30,dome:true});
+const graterM=worn(new THREE.MeshStandardMaterial({color:0xb4bec9,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2}),{grime:0.9,scratch:0.7,scale:0.8});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
@@ -1073,7 +1079,7 @@ function spikes(x0,x1,z0,z1){ // a cheese grater set into the floor: a steel pla
     const jelly=new THREE.InstancedMesh(new THREE.SphereGeometry(0.27,12,6,0,Math.PI*2,0,Math.PI/2),jellyM,jx*jz); let k2=0;
     for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),q,s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
     scene.add(jelly); soft.push(jelly); }
-  for(const [mt,list,h] of [[plateM,sharp,0.045],[M.side,soft,0.04]]){ const plate=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,h,z1-z0),mt); plate.position.set(xm,gy(xm)+h/2,(z0+z1)/2); plate.quaternion.copy(q); plate.receiveShadow=true; scene.add(plate); list.push(plate); }
+  for(const [mt,list,h] of [[graterM,sharp,0.045],[M.side,soft,0.04]]){ const plate=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,h,z1-z0),mt); plate.position.set(xm,gy(xm)+h/2,(z0+z1)/2); plate.quaternion.copy(q); plate.receiveShadow=true; scene.add(plate); list.push(plate); }
   for(const z of [z0+0.03,z1-0.03]){ const rim=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,0.07,0.06),steelM); rim.position.set(xm,gy(xm)+0.035,z); rim.quaternion.copy(q); scene.add(rim); sharp.push(rim); }
 }
 function spikesAt(x,len,z0,z1){ spikes(x,x+len,z0,z1); }
