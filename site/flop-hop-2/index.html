@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0523'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-1205'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -547,6 +547,7 @@ const G_DEBRIS = (0x0008<<16)|0x0001;
 // ---------- levels: three courses built end to end on one walled track, separated by tall barriers ----------
 // Each section asks for one thing: slide, climb (grab), time a hazard, steer, ride (grab), dodge.
 const LM = new THREE.Matrix4();
+const frontSide=[];                  // what stands on the camera's edge of the track: hidden in the headset
 const W = 5.3;                     // half-width of the track (walls at ±W). Widened by a third twice: 3, then 4, now 5.3
 const checkpoints = [];            // {x, pos, lv}
 const levels = [];                 // {x0, goal:Vector3, carrot}
@@ -728,7 +729,7 @@ const slideCols = new Set();
 { const c=new THREE.Color(), BOT=Math.min(-75,...segs.map(s=>Math.min(s.ay,s.by)))-30;
   // each level keeps its pastel, now as the tint of its marble: mint, lilac, peach. g: walls, r: risers, deep: the tall drops, a shade darker
   const PAL=[{g:0x9fe6d4,r:0x74cdb8,deep:0x5fb9a6},{g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
-  const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
+  const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},stoneF:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
   // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
   const quad=(a,b,cc,d,kind,hex,flat)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); o.uv.push(v[0]/9,v[2]/9);   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
   for(const {ax,ay,bx,by,kind,lv} of segs){ const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
@@ -739,14 +740,16 @@ const slideCols = new Set();
     else quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true);                                  // everything he walks on: blond boards
     if(!riser){ // the walls are built of slabs, 4 m wide and 5 m deep
       const nx=Math.max(1,Math.ceil(dx/4)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
-        for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stone',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
+        for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stoneF',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
       quad([ax,ay+0.03,W+0.002],[ax,ay-0.13,W+0.002],[bx,by-0.13,W+0.002],[bx,by+0.03,W+0.002],'brass'); }      // a brass nosing along the edge of the floor
   }
-  for(const [k,mt] of [['wood',FIN.wood],['stone',FIN.marble],['brass',FIN.brass]]){ const o=B3[k]; if(!o.pos.length) continue; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));
-    if(o.col) g.setAttribute('color',new THREE.Float32BufferAttribute(o.col,3)); g.computeVertexNormals(); const m=new THREE.Mesh(g,mt); m.receiveShadow=true; m.castShadow=true; scene.add(m); }
-  const posts=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045,0.045,0.8,6),M.pole,2*Math.ceil((X1-X0)/1.6)+2); let n=0;
-  for(let x=X0+0.2;x<X1;x+=1.6) for(const z of [-W,W]){ LM.makeTranslation(x,gy(x)+0.38,z); posts.setMatrixAt(n++,LM); }
-  posts.count=n; posts.castShadow=true; scene.add(posts);
+  for(const [k,mt] of [['wood',FIN.wood],['stone',FIN.marble],['stoneF',FIN.marble],['brass',FIN.brass]]){ const o=B3[k]; if(!o.pos.length) continue; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));
+    if(o.col) g.setAttribute('color',new THREE.Float32BufferAttribute(o.col,3)); g.computeVertexNormals(); const m=new THREE.Mesh(g,mt); m.receiveShadow=true; m.castShadow=true; scene.add(m); if(k==='stoneF') frontSide.push(m); }
+  // the posts down each side are two sets, so the headset can leave out the set on the player's side (and the wall under it): there the player
+  // sits just outside the near edge of the track, and anything standing on that edge would be in the way
+  for(const z of [-W,W]){ const posts=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045,0.045,0.8,6),M.pole,Math.ceil((X1-X0)/1.6)+2); let n=0;
+    for(let x=X0+0.2;x<X1;x+=1.6){ LM.makeTranslation(x,gy(x)+0.38,z); posts.setMatrixAt(n++,LM); }
+    posts.count=n; posts.castShadow=true; scene.add(posts); if(z>0) frontSide.push(posts); }
 }
 function sign(x,lines,dy=0,alt=false){
   if(!alt){ // take the nearest spot that is clear of tall posts and of every sign already up, so two signs never share a place
@@ -1765,10 +1768,10 @@ try{
     const bm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,PN); bm.instanceMatrix=pMesh.instanceMatrix; bm.geometry.setAttribute('aBlood',aBlood); bm.frustumCulled=false;
     blobScene=new THREE.Scene(); blobScene.add(bm);
     postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
-      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},
+      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},dofF:{value:10},dofK:{value:0},
         flP:{value:[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]},flC:{value:[new THREE.Color(),new THREE.Color(),new THREE.Color()]},flash:{value:0}},
       vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-      fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
+      fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash,dofF,dofK; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
         float lz(float d){ return camN*camF/(camF-d*(camF-camN)); }
         // Shading in the corners. For each point, pairs of points either side of it are looked at. On a flat surface the point lies exactly on the line between
         // its two neighbours; in a corner, a crease, or where something stands on something else, it lies behind that line, and by how much is how shut in it
@@ -1793,7 +1796,14 @@ try{
             vec3 tint=0.5+0.5*cos(6.2831853*(t*0.21+vec3(0.,0.33,0.67)));
             o+=tint*I*0.055*(smoothstep(sz,sz*0.82,g)*0.55+smoothstep(sz*0.12,0.,abs(g-sz*0.9))*0.8); }  // ghosts: a soft disc with a brighter rim
           return o; }
-        void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; float f=texture2D(tBlob,vUv).r;
+        // The lens. In a replay the aperture opens up: what the camera is focused on (the bunny) is sharp, and everything nearer or farther goes soft, more so
+        // the farther it is from him. Each point is given a blur size from its distance, and the picture is averaged over a disc of that size. Points that are
+        // themselves in focus are kept out of their soft neighbours' averages, so the bunny's outline stays clean against the blurred wall behind him.
+        float cocAt(float z){ return clamp(abs(z-dofF)/max(z,0.5)*dofK*30.,0.,dofK*9.); }
+        vec3 lens(vec2 uv,vec3 c0){ float r=cocAt(lz(texture2D(tDepth,uv).r)); if(r<0.6) return c0; vec3 acc=c0; float wt=1.;
+          for(int i=1;i<=14;i++){ float fi=float(i), a=fi*2.39996, rd=sqrt(fi/14.)*r; vec2 q=uv+vec2(cos(a),sin(a))*rd*px; float rs=cocAt(lz(texture2D(tDepth,q).r)), w=clamp(rs/r,0.04,1.); acc+=texture2D(tScene,q).rgb*w; wt+=w; }
+          return acc/wt; }
+        void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; if(dofK>0.01) c=lens(vUv,c); float f=texture2D(tBlob,vUv).r;
           if(aoK>0.){ float metal, ao=occl(vUv,metal); c*=1.-aoK*mix(0.62,1.,metal)*ao; }
           c+=min(flare(vUv,flP[0],flC[0])+flare(vUv,flP[1],flC[1])+flare(vUv,flP[2],flC[2]),vec3(3.)); c=mix(c,vec3(1.4,1.3,1.15),clamp(flash,0.,0.85));
           c*=gain;   // the phosphor mask on top of the picture takes light away; this puts it back
@@ -1849,7 +1859,7 @@ function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/10
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
     renderer.setRenderTarget(rtBlob); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(blobScene,cam);
-    { const u=postMat.uniforms; u.gain.value=crtGain; u.camN.value=cam.near; u.camF.value=cam.far; u.projY.value=0.5/Math.tan(cam.fov*Math.PI/360); u.asp.value=cam.aspect; flareFrame(u); } renderer.setRenderTarget(null); renderer.render(postScene,postCam);
+    { const u=postMat.uniforms; u.gain.value=crtGain; u.camN.value=cam.near; u.camF.value=cam.far; u.projY.value=0.5/Math.tan(cam.fov*Math.PI/360); u.asp.value=cam.aspect; { const on=replay&&replay.focus?1:0; draw.dof=(draw.dof||0)+(on-(draw.dof||0))*0.08; u.dofK.value=draw.dof<0.02?0:draw.dof; if(on) u.dofF.value=cam.position.distanceTo(replay.focus); } flareFrame(u); } renderer.setRenderTarget(null); renderer.render(postScene,postCam);
   }catch(e){ blobOK=false; hideU.value=0; renderer.setRenderTarget(null); renderer.render(scene,cam); }
 }
 // fire and haze from explosions: flat unlit color, added onto the picture (no highlights, overlaps build toward white), with a soft glow where the fire is thickest
@@ -1872,7 +1882,7 @@ function endParticles(){ pMesh.instanceMatrix.needsUpdate=true; xMesh.instanceMa
   const W=glowAcc[3]; for(const sp of glows){ if(W<0.5){ sp.visible=false; continue; } const k=sp.userData.k;
     sp.visible=true; sp.position.set(glowAcc[0]/W,glowAcc[1]/W,glowAcc[2]/W); const s=(2.4+Math.min(3,glowAcc[4]*0.05))*k; sp.scale.set(s,s,1); sp.material.opacity=Math.min(k<1?0.5:0.3,W*(k<1?0.02:0.011)); }
   glowAcc.fill(0); }
-function emit(x,y,z,vx,vy,vz,size,life,kind,color){
+function emit(x,y,z,vx,vy,vz,size,life,kind,color){ if(window.__noblood && kind!==2) return;
   if(kind===0){ if(Math.random()<0.15) return; size*=0.9; } // blood: 15% fewer drops, each 10% smaller
   const i=pNext; pNext=(pNext+1)%PN;
   px[i]=x;py[i]=y;pz[i]=z;pvx[i]=vx;pvy[i]=vy;pvz[i]=vz;psz[i]=size;plife[i]=pmax[i]=life;pkind[i]=kind;
@@ -1880,7 +1890,7 @@ function emit(x,y,z,vx,vy,vz,size,life,kind,color){
   pMesh.setColorAt(i,c3); pMesh.instanceColor.needsUpdate=true;
   aBlood.setX(i,kind===0?1:0); aBlood.needsUpdate=true;
 }
-function blood(pos,n,speed,dir){
+function blood(pos,n,speed,dir){ if(window.__noblood) return;
   if(pg()){ // family mode: a few stars
     for(let k=0;k<Math.min(8,Math.ceil(n*0.3));k++){ const d=new THREE.Vector3(rnd(-1,1),rnd(0.3,1),rnd(-1,1)).normalize().multiplyScalar(rnd(1.5,3.5));
       emit(pos.x,pos.y,pos.z,d.x,d.y+1.5,d.z,rnd(0.04,0.07),rnd(0.6,1.1),1,pick([0xffe45c,0xfff3a6,0xffffff,0xffc93c])); }
@@ -2202,7 +2212,7 @@ function chaos(pts){
   chaosLog.push([goreClock,pts]); while(chaosLog.length&&chaosLog[0][0]<goreClock-1.2) chaosLog.shift();
   if(chaosLog.reduce((a,c)=>a+c[1],0)>=4 && !pending && !replay && replayCD<=0 && !inPit && grindT>0.8){ /* no replay in the shaft: it is already shown slowly, in full */ pending={step:stepN,word:pick(pg()?BIGPG:BIG)}; hype(pending.word); }
 }
-function startReplay(){
+function startReplay(){ if(window.__norp){ pending=null; return; }
   const from=pending.step-45, frames=rec.filter(f=>f.step>=from && f.step<=stepN).sort((a,b)=>a.step-b.step);
   const word=pending.word; pending=null; replayCD=10;
   if(frames.length<20) return;
@@ -2212,7 +2222,7 @@ function startReplay(){
   for(const f of frames){ f.map=new Map(); for(let i=0;i<f.n;i++) f.map.set(f.meshes[i],i*7); }
   replay={frames,t:0,all,ghosts,spl,ang:rnd(-0.5,0.5),start:performance.now(),focus:null,skip:false,imp:impaleStep>=from};
   $('rpW').textContent=word; $('rpW').style.fontSize=`min(126px,${Math.min(18,150/word.length).toFixed(1)}vw)`; $('rp').style.display='block'; // long words shrink to fit the screen
-  cam.fov=38; cam.updateProjectionMatrix(); tone(.5,300,90,.3,'sawtooth');
+  cam.fov=30; cam.updateProjectionMatrix(); tone(.5,300,90,.3,'sawtooth');
 }
 function replayFrame(dt){
   const r=replay; r.t+=dt*60*0.25;
@@ -2236,7 +2246,7 @@ function replayFrame(dt){
   const c=T.mesh.position; if(!r.focus) r.focus=c.clone(); else r.focus.lerp(c,1-Math.exp(-dt*5));
   r.ang+=dt*0.12;
   if(r.imp) cam.position.set(r.focus.x-6.5+Math.sin(r.ang)*1.2, r.focus.y+2.3, r.focus.z+6.5); // impaled: stay on the open side, up the track, so the wall is behind him and not in the way
-  else cam.position.set(r.focus.x+Math.sin(r.ang)*5, r.focus.y+2.6, r.focus.z+10.5);
+  else { const push=Math.exp(-r.t/55); cam.position.set(r.focus.x+Math.sin(r.ang)*(3.6+1.2*push), r.focus.y+1.7+0.6*push, r.focus.z+8.2+2.2*push); }   /* a long lens that starts back and creeps in on him as the replay runs */
   cam.lookAt(r.focus.x,r.focus.y+0.2,r.focus.z);
   sun.position.set(r.focus.x+KEY[0],r.focus.y+KEY[1],r.focus.z+KEY[2]); sun.target.position.copy(r.focus);
   if(r.skip || r.t>=r.frames.length+12) endReplay();
@@ -2549,25 +2559,74 @@ function impaleTick(){
 // To keep a cut from stalling the game, every bunny material carries two clipping planes from the start (parked far away until
 // used), so a cut only moves numbers around: no shader has to be rebuilt at the moment of impact.
 renderer.localClippingEnabled=true;
+// Every material that can be cut knows, at each point it draws, how far that point is from the cut. Skin uses it to soak: the last few centimetres before
+// a cut are dark and wet with blood. Metal uses it to show what a blade does to plate: a bright lip of bare metal along the cut, a band of blued, heat-stained
+// metal behind it, and for a second and a half after the cut the edge glows, white-hot at first, then orange, then dull red as it cools.
+THREE.ShaderChunk.clipping_planes_pars_fragment+=`
+float fhCutD=1e3;
+#ifdef FH_HOT
+uniform float fhHeat;
+#endif
+`;
+THREE.ShaderChunk.clipping_planes_fragment+=`
+#if NUM_CLIPPING_PLANES > 0
+#if defined(FH_HOT) || defined(FH_SOAK)
+{ float fu=1./length(viewMatrix[0].xyz); for(int i=0;i<NUM_CLIPPING_PLANES;i++){ vec4 fpl=clippingPlanes[i]; fhCutD=min(fhCutD,(fpl.w-dot(vClipPosition,fpl.xyz))*fu); } }
+#endif
+#endif
+`;
+THREE.ShaderChunk.color_fragment+=`
+#ifdef FH_SOAK
+{ float fk=1.-smoothstep(0.004,0.075,fhCutD); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.26,0.008,0.016),fk*0.93); }
+#endif
+`;
+THREE.ShaderChunk.roughnessmap_fragment+=`
+#ifdef FH_SOAK
+roughnessFactor=mix(roughnessFactor,0.2,1.-smoothstep(0.004,0.075,fhCutD));
+#endif
+`;
+THREE.ShaderChunk.emissivemap_fragment+=`
+#ifdef FH_HOT
+{ float fe=1.-smoothstep(0.0,0.014+0.06*fhHeat,fhCutD), flip=1.-smoothstep(0.0,0.012,fhCutD), fblue=smoothstep(0.010,0.028,fhCutD)*(1.-smoothstep(0.03,0.08,fhCutD));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.93,0.94,0.96),flip*0.85); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.5,0.46,0.78),fblue*0.6);
+  totalEmissiveRadiance+=mix(vec3(1.,0.16,0.01),vec3(1.,0.58,0.13),fhHeat)*fe*fhHeat*(0.35+fhHeat)*1.5; }
+#endif
+`;
 const NCLIP=3; // how many cuts one part can carry (every bunny material has this many clipping planes from the start)
 const cuts=[], slicePieces=[], cutOf=new WeakMap(); let viewStep=Infinity, lastSliceT=-9;
 const FARP=new THREE.Plane(new THREE.Vector3(0,1,0),1e6), cutInv=new THREE.Matrix4(), cutV=new THREE.Vector3();
 function ownMat(src){ const m=src.clone(); if(src.userData.plush) plushify(m); else { m.onBeforeCompile=src.onBeforeCompile; m.customProgramCacheKey=src.customProgramCacheKey; } return m; }
-function clipSync(c){ c.mesh.traverse(o=>{ if(!o.isMesh || o.userData.cap || o.material.clippingPlanes===c.world) return; if(o!==c.mesh || !c.keepMain) o.material=ownMat(o.material); o.material.clippingPlanes=c.world; o.material.clipShadows=true; }); }
+function clipSync(c){ c.mesh.traverse(o=>{ if(!o.isMesh || o.userData.cap || o.material.clippingPlanes===c.world) return;
+    if(o.userData.sawn && o.material.defines && o.material.defines.FH_HOT){ o.material.clippingPlanes=c.world; o.material.clipShadows=true; o.onBeforeRender=function(){}; o.material.needsUpdate=true; return; }   /* a plate the saw has already cut keeps its own finish and its hot edge; from here on it is cut wherever the part under it is cut */ if(o!==c.mesh || !c.keepMain) o.material=ownMat(o.material); o.material.clippingPlanes=c.world; o.material.clipShadows=true; (o.material.defines||(o.material.defines={})).FH_SOAK=1; o.material.needsUpdate=true; }); }
 function clipReady(mesh,keepMain,skin,bone){ const c={mesh,keepMain,defs:[],world:Array.from({length:NCLIP},()=>FARP.clone()),skin,bone}; clipSync(c); cutOf.set(mesh,c); return c; }
 const boneOf=n=>/torso/.test(n)?0.34:/head/.test(n)?0.28:/ear|tail/.test(n)?0:/foot|hand/.test(n)?0.16:0.2;   // the spine is the thick one; ears and tail have none
 for(const p of B.list) clipReady(p.mesh,true,p.base.getHex(),boneOf(p.name));
+setTimeout(()=>{ for(const p of B.list) capTexture(p.base.getHex(),boneOf(p.name)); },1500);   // painted ahead of time, so the first cut does not have to wait for them
 // the face of a cut, painted once per skin color and bone size: red flesh, a thin ring of skin, a white bone with a spot of marrow
 const capTex={};
+// The face of a cut is drawn as what a cut through a limb looks like: skin, a pale layer of fat under it, then muscle in bundles with dark seams between
+// them, a few vessels, and the bone with its hard rim and red marrow. A second picture of the same thing says how high each part stands, so the light
+// picks out every bundle, and the whole face is wet.
 function capTexture(skin,bone){ const k=skin+'|'+bone; if(capTex[k]) return capTex[k];
-  const cv=document.createElement('canvas'); cv.width=cv.height=128; const c=cv.getContext('2d');
-  c.fillStyle='#'+skin.toString(16).padStart(6,'0'); c.fillRect(0,0,128,128);
-  const g=c.createRadialGradient(64,64,4,64,64,58); g.addColorStop(0,'#a3141f'); g.addColorStop(0.7,'#8a0f19'); g.addColorStop(1,'#5e0910'); c.fillStyle=g; c.beginPath(); c.arc(64,64,57.5,0,7); c.fill();
-  c.strokeStyle='rgba(255,170,170,0.16)'; c.lineWidth=1.4; for(let i=0;i<9;i++){ const a=i*0.7+0.3, r=20+((i*37)%30); c.beginPath(); c.arc(64+Math.cos(a)*6,64+Math.sin(a)*6,r,a,a+0.9); c.stroke(); } // faint grain in the flesh
-  if(bone>0){ const r=bone*64; c.fillStyle='#d9cfc0'; c.beginPath(); c.arc(64,64,r+1.6,0,7); c.fill(); c.fillStyle='#fbf7ee'; c.beginPath(); c.arc(64,64,r,0,7); c.fill(); c.fillStyle='#c98a8f'; c.beginPath(); c.arc(64,64,r*0.36,0,7); c.fill(); }
-  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return capTex[k]=t; }
+  const N=256, H=N/2, cv=document.createElement('canvas'), bv=document.createElement('canvas'); cv.width=cv.height=bv.width=bv.height=N; const c=cv.getContext('2d'), b=bv.getContext('2d');
+  let sd=(skin^(bone*977|0))>>>0||7; const rr=()=>{ sd=(sd*1664525+1013904223)>>>0; return sd/4294967296; };
+  const disc=(x,y,r,fill,hgt)=>{ c.fillStyle=fill; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); if(hgt!=null){ b.fillStyle='rgb('+hgt+','+hgt+','+hgt+')'; b.beginPath(); b.arc(x,y,r,0,7); b.fill(); } };
+  c.fillStyle='#'+skin.toString(16).padStart(6,'0'); c.fillRect(0,0,N,N); b.fillStyle='#8c8c8c'; b.fillRect(0,0,N,N);
+  disc(H,H,H*0.975,'#5a0a10',70);                                   // the dark line where skin meets what is under it
+  disc(H,H,H*0.955,'#f1cfa6',150); disc(H,H,H*0.925,'#e8b98f',140);    // fat
+  disc(H,H,H*0.895,'#4d070d',60);                                    // the seams between the bundles show through as this
+  const br=bone*H, cells=[]; for(let t=0;t<900 && cells.length<120;t++){ const a=rr()*6.283, d=Math.sqrt(rr())*H*0.87, r=H*(0.05+rr()*0.07), x=H+Math.cos(a)*d, y=H+Math.sin(a)*d;
+    if(d+r>H*0.89 || d-r<br*1.12) continue; if(cells.some(q=>Math.hypot(q[0]-x,q[1]-y)<(q[2]+r)*0.9)) continue; cells.push([x,y,r]); }
+  for(const [x,y,r] of cells){ const g=c.createRadialGradient(x-r*0.25,y-r*0.25,r*0.1,x,y,r); const v=rr(); g.addColorStop(0,v<0.5?'#c22232':'#b01a28'); g.addColorStop(0.75,v<0.5?'#98121f':'#8a0f1a'); g.addColorStop(1,'#62090f');
+    c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); const g2=b.createRadialGradient(x,y,0,x,y,r); g2.addColorStop(0,'#d2d2d2'); g2.addColorStop(0.7,'#b4b4b4'); g2.addColorStop(1,'#4a4a4a'); b.fillStyle=g2; b.beginPath(); b.arc(x,y,r,0,7); b.fill(); }
+  c.strokeStyle='rgba(255,214,200,0.30)'; c.lineWidth=1.2; for(let i=0;i<7;i++){ const a=rr()*6.283, r0=br*1.2+rr()*H*0.2, r1=H*(0.6+rr()*0.22); c.beginPath(); c.moveTo(H+Math.cos(a)*r0,H+Math.sin(a)*r0); c.quadraticCurveTo(H+Math.cos(a+0.3)*(r0+r1)/2,H+Math.sin(a+0.3)*(r0+r1)/2,H+Math.cos(a+0.15)*r1,H+Math.sin(a+0.15)*r1); c.stroke(); }   // thin sheets of white between the muscles
+  for(let i=0;i<4;i++){ const a=rr()*6.283, d=H*(0.35+rr()*0.4), x=H+Math.cos(a)*d, y=H+Math.sin(a)*d; if(d<br*1.3) continue; disc(x,y,H*0.034,'#e9b7b0',170); disc(x,y,H*0.02,'#2c0307',40); }   // vessels: a pale wall, a dark middle
+  if(bone>0){ disc(H,H,br*1.1,'#3c0509',70); disc(H,H,br*1.04,'#d6c9b2',225); disc(H,H,br*0.96,'#f6efdf',240); disc(H,H,br*0.62,'#d9b7a7',170); disc(H,H,br*0.55,'#7d1c26',95);
+    for(let i=0;i<26;i++){ const a=rr()*6.283, d=Math.sqrt(rr())*br*0.5; disc(H+Math.cos(a)*d,H+Math.sin(a)*d,br*(0.03+rr()*0.05),rr()<0.5?'#a83543':'#5c0f18',rr()<0.5?120:70); } }   // marrow, spongy
+  { const g=c.createRadialGradient(H,H,H*0.5,H,H,H*0.9); g.addColorStop(0,'rgba(40,0,4,0)'); g.addColorStop(1,'rgba(40,0,4,0.28)'); c.fillStyle=g; c.beginPath(); c.arc(H,H,H*0.895,0,7); c.fill(); }
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; t.userData.bump=new THREE.CanvasTexture(bv); return capTex[k]=t; }
 const capMats=[];
-function capMat(tex,others){ const m=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}); m.clippingPlanes=others; return m; }
+function capMat(tex,others){ const m=new THREE.MeshStandardMaterial({map:tex,bumpMap:tex.userData.bump,bumpScale:1.1,roughness:0.3,metalness:0,side:THREE.DoubleSide,envMap:metalEnv||null,envMapIntensity:0.16}); m.defines.FH_NORIM=1; m.clippingPlanes=others; return m; }
 capMats.push(capMat(capTexture(0xf7a8c4,0.2),[FARP,FARP]));   // one made up front so its shader is ready before the first cut
 { const warm=new THREE.Mesh(new THREE.PlaneGeometry(0.001,0.001),capMats[0]); warm.frustumCulled=false; warm.position.y=-400; scene.add(warm); }
 // where a plane crosses the model: the outline of the opening, as a fan of triangles with the texture's circle stretched to fit it
@@ -2581,10 +2640,10 @@ function capGeometry(mesh,lp){ const pos=mesh.geometry.attributes.position, idx=
   if(ring.length<5) return null;
   const vp=[], uv=[];
   for(let i=0;i<ring.length;i++){ const A=ring[i], Bn=ring[(i+1)%ring.length]; vp.push(c.x,c.y,c.z, A.p.x,A.p.y,A.p.z, Bn.p.x,Bn.p.y,Bn.p.z); uv.push(0.5,0.5, 0.5+0.5*Math.cos(A.a),0.5+0.5*Math.sin(A.a), 0.5+0.5*Math.cos(Bn.a),0.5+0.5*Math.sin(Bn.a)); }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(vp,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); return g; }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(vp,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); { const nn=new Float32Array(vp.length); for(let i=0;i<nn.length;i+=3){ nn[i]=lp.normal.x; nn[i+1]=lp.normal.y; nn[i+2]=lp.normal.z; } g.setAttribute('normal',new THREE.BufferAttribute(nn,3)); } return g; }
 function addCut(c,plane,born,geo){ const i=c.defs.length; if(i>=NCLIP) return; if(!i) cuts.push(c); const d={plane,born,cap:null}; c.defs.push(d);
   if(geo){ d.cap=new THREE.Mesh(geo,capMat(capTexture(c.skin,c.bone),c.world.filter((_,m)=>m!==i))); d.cap.userData.cap=true; c.mesh.add(d.cap); } }
-function updateCuts(){ // planes are stored in each mesh's own space and carried into the world every frame; in a replay a cut only shows once its moment has come
+function updateCuts(){ sawTick(); // planes are stored in each mesh's own space and carried into the world every frame; in a replay a cut only shows once its moment has come
   for(const c of cuts){ c.mesh.updateWorldMatrix(true,false);
     for(let i=0;i<NCLIP;i++){ const d=c.defs[i], on=d && d.born<=viewStep; if(on) c.world[i].copy(d.plane).applyMatrix4(c.mesh.matrixWorld); else c.world[i].copy(FARP); if(d && d.cap) d.cap.visible=on; } } }
 function halfStats(mesh,lp,defs){ // where the model's points fall on each side of the cut: share, middle and reach of each half.
@@ -2623,20 +2682,38 @@ function sliceBody(mesh,body,wp,rad,lite){
 // The saw goes through armor as it goes through him. Where the blade lands, every plate it crosses is sawn in two along the same line as the body under it:
 // one half of the plate stays on the half of him that is left, the other half leaves on the piece that comes away. Plates wholly to one side go with their
 // side. A sawn plate is the same plate drawn twice, each copy cut off at the blade's plane, and the plane rides with the piece it belongs to as it tumbles.
-function sawClip(obj,root,lp){ obj.traverse(o=>{ if(!o.isMesh || !o.material || o.userData.sawn) return; o.userData.sawn=1; const wpn=new THREE.Plane(); const cm=o.material.clone(); cm.clippingPlanes=[wpn]; cm.side=THREE.DoubleSide; o.material=cm;
-    o.onBeforeRender=()=>{ wpn.copy(lp).applyMatrix4(root.matrixWorld); }; }); }
+const sawEvs=[]; let sawEvN=0;
+// the cut face of a plate: where the blade's plane crosses the shell, a band as wide as the plate is thick, in bare bright metal
+function rimGeometry(mesh,lp,th){ const pos=mesh.geometry.attributes.position, idx=mesh.geometry.index, n=idx?idx.count:pos.count; if(n>9000) return null; const P=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()], seg=[], c=new THREE.Vector3(); let m=0;
+  for(let i=0;i<n;i+=3){ const d=[0,0,0]; for(let k=0;k<3;k++){ P[k].fromBufferAttribute(pos,idx?idx.getX(i+k):i+k); d[k]=lp.distanceToPoint(P[k]); } const e=[];
+    for(let k=0;k<3;k++){ const a=k, b=(k+1)%3; if((d[a]<0)!==(d[b]<0)) e.push(P[a].clone().lerp(P[b],d[a]/(d[a]-d[b]))); } if(e.length===2){ seg.push(e); c.add(e[0]).add(e[1]); m+=2; } }
+  if(seg.length<3) return null; c.divideScalar(m); const vp=[], q=new THREE.Vector3(), inn=p=>{ q.copy(c).sub(p); const L=q.length(); return p.clone().addScaledVector(q,L>1e-6?Math.min(1,th/L):0); };
+  for(const [a,b] of seg){ const ai=inn(a), bi=inn(b); vp.push(a.x,a.y,a.z,b.x,b.y,b.z,bi.x,bi.y,bi.z, a.x,a.y,a.z,bi.x,bi.y,bi.z,ai.x,ai.y,ai.z); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(vp,3)); const nn=new Float32Array(vp.length); for(let i=0;i<nn.length;i+=3){ nn[i]=lp.normal.x; nn[i+1]=lp.normal.y; nn[i+2]=lp.normal.z; } g.setAttribute('normal',new THREE.BufferAttribute(nn,3)); return g; }
+function sawEvent(){ const ev={id:++sawEvN,step:stepN,heat:{value:1},caps:[],capM:new THREE.MeshStandardMaterial({color:0xe9edf2,metalness:1,roughness:0.24,envMap:metalEnv||null,envMapIntensity:1.3,side:THREE.DoubleSide,emissive:0xffffff})}; sawEvs.push(ev); if(sawEvs.length>6){ const o=sawEvs.shift(); o.capM.dispose(); } return ev; }
+function sawTick(){ const now=viewStep===Infinity?stepN:viewStep; for(const ev of sawEvs){ const age=(now-ev.step)*DT, h=age<0?0:Math.exp(-age/0.8); ev.on=age>=0; ev.heat.value=h; ev.capM.emissive.setRGB(1,0.16+0.42*h,0.01+0.12*h*h).multiplyScalar(h*(0.35+h)*1.25); ev.capM.color.setRGB(0.86-0.7*h,0.88-0.74*h,0.9-0.78*h); for(const cp of ev.caps) cp.visible=ev.on; } }
+// before a plate is copied for its other half, each of its pieces gets its cut face (the copy then carries the same faces)
+const sawM4=new THREE.Matrix4();
+function sawCaps(obj,wp,ev){ obj.updateWorldMatrix(true,true); obj.traverse(o=>{ if(!o.isMesh || !o.geometry || o.userData.cap || o.userData.sawn || !o.visible) return; const lp=wp.clone().applyMatrix4(sawM4.copy(o.matrixWorld).invert()), sc=Math.cbrt(Math.abs(o.matrixWorld.determinant()))||1;
+    const g=rimGeometry(o,lp,0.034/sc); if(!g) return; const cp=new THREE.Mesh(g,ev.capM); cp.userData.cap=true; cp.userData.sawEv=ev.id; o.add(cp); }); }
+function sawClip(obj,root,lp,ev){ const list=[]; obj.traverse(o=>{ if(o.isMesh && o.material) list.push(o); });
+  for(const o of list){ if(o.userData.cap){ if(o.userData.sawEv===ev.id && !ev.caps.includes(o)) ev.caps.push(o); continue; } if(o.userData.sawn) continue; o.userData.sawn=1; const wpn=new THREE.Plane(), src=o.material, cm=src.clone(); cm.clippingPlanes=[wpn]; cm.side=THREE.DoubleSide;
+    cm.defines=Object.assign({},src.defines||{},cm.defines||{},{FH_HOT:1}); const obc=src.onBeforeCompile, key=src.customProgramCacheKey;   /* the copy keeps the plate's own finish (worn metal, crystal, aura): a plain copy would lose it and come out as bare paint */
+    cm.onBeforeCompile=function(sh,r){ obc.call(this,sh,r); sh.uniforms.fhHeat=ev.heat; }; cm.customProgramCacheKey=()=>'saw|'+key.call(src); o.material=cm;
+    o.onBeforeRender=()=>{ if(ev.on===false) wpn.copy(FARP); else wpn.copy(lp).applyMatrix4(root.matrixWorld); }; } }
 let sawId=0;
 // One pass of the saw cuts the whole suit, not just the plates on the parts the blade happens to touch. Every plate the blade's plane passes through, on
 // any part of him, becomes two: the half on the body's side stays where it was, the other half drops away as its own piece of scrap.
-function sawAll(wp){ if(!armor.length) return; let made=0, cutN=0; const c=new THREE.Vector3(), sz=new THREE.Vector3(), bx=new THREE.Box3(), at=new THREE.Vector3(), wpv=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(), tv=T.body.linvel();
+function sawAll(wp){ if(!armor.length) return; const ev=sawEvent(); let made=0, cutN=0; const c=new THREE.Vector3(), sz=new THREE.Vector3(), bx=new THREE.Box3(), at=new THREE.Vector3(), wpv=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(), tv=T.body.linvel();
   for(const p of B.list){ const t=p.body.translation(), q=p.body.rotation(); p.mesh.position.set(t.x,t.y,t.z); p.mesh.quaternion.set(q.x,q.y,q.z,q.w); p.mesh.updateWorldMatrix(true,true); }   // the drawn parts are brought up to where the bodies are this instant
   for(const a of [...armor]){ const p=a.part; a.mesh.userData.sawTag=++sawId; bx.setFromObject(a.mesh); if(bx.isEmpty()) continue; bx.getCenter(c); const r=bx.getSize(sz).length()*0.5; if(Math.abs(wp.distanceToPoint(c))>r*0.5) continue;
     const jr=jointOf(p), q=Q(p.body.rotation()), t=V(p.body.translation()), keepAt=(jr&&!jr.broken)? jr.lb.clone().applyQuaternion(q).add(t) : t, pl=wp.clone(); if(pl.distanceToPoint(keepAt)<0) pl.negate();
+    if(a.mesh.visible && cutN<26) sawCaps(a.mesh,wp,ev);
     if(a.mesh.visible && made<40){ made++; const h=a.mesh.clone(true); a.mesh.matrixWorld.decompose(wpv,wq,ws); scene.add(h); h.position.copy(wpv); h.quaternion.copy(wq); h.scale.copy(ws); h.updateWorldMatrix(true,true); h.traverse(o=>{ o.userData.sawn=0; });
-      sawClip(h,h,pl.clone().negate().applyMatrix4(cutInv.copy(h.matrixWorld).invert()));
+      sawClip(h,h,pl.clone().negate().applyMatrix4(cutInv.copy(h.matrixWorld).invert()),ev);
       const n=pl.normal, rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(wpv.x,wpv.y,wpv.z).setRotation(wq).setLinvel(tv.x*0.4-n.x*rnd(1.5,3.5),rnd(1.5,4.5),tv.z*0.4-n.z*rnd(1.5,3.5)+rnd(-1.5,1.5)).setAngvel({x:rnd(-7,7),y:rnd(-7,7),z:rnd(-7,7)}));
       world.createCollider(RAPIER.ColliderDesc.ball(0.14).setDensity(1.5).setFriction(0.6).setRestitution(0.4).setCollisionGroups(G_DEBRIS),rb); links.push({body:rb,mesh:h}); armorBits.push({body:rb,mesh:h,t:goreClock+8}); }
-    sawClip(a.mesh,p.mesh,pl.clone().applyMatrix4(cutInv.copy(p.mesh.matrixWorld).invert())); a.sawn=1; cutN++; if(cutN<=10){ wp.projectPoint(c,at); sparks(at.clone(),22,1); } }
+    sawClip(a.mesh,p.mesh,pl.clone().applyMatrix4(cutInv.copy(p.mesh.matrixWorld).invert()),ev); a.sawn=1; cutN++; if(cutN<=14){ wp.projectPoint(c,at); sparks(at.clone(),34,1.15); } }
   if(cutN){ gsnd('metalH',0.9,1.3); gsnd('metal',0.6,0.8,0.03); tone(0.35,2600,800,0.09,'sawtooth'); rumble(0.9,220); shake=Math.max(shake,0.4); } }
 function slicePart(p,wp){ // a part of the living bunny meets a blade
   if(pg()){ bonk(V(p.body.translation()),true); return false; }
@@ -3355,7 +3432,7 @@ function tickFps(now){
 //   X: back to checkpoint   Y or menu: pause          right stick: turn the model (left/right), size it (up/down)          right stick click: table height
 // The headset draws the scene straight, at its own frame rate, without the screen effects (no CRT layer: that is a flat picture over a flat screen, and here
 // there is no screen). A small board floating behind the model carries what the screen's corners carry: level, time, deaths, armor, and the big callouts.
-const xr={on:false,ar:false,ax:0,az:0,ayaw:0,recenter:true,span:1.2,pl:[new THREE.Plane(),new THREE.Plane()],S:4.6,yaw:0,h:1.2,hE:1.4,dist:1.7,drop:0.0,hw:new THREE.Vector3(),hd:new THREE.Vector3(0,0,-1),eyeT:0,rp:0,ang:0,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
+const xr={on:false,ar:false,ax:0,az:0,ayaw:0,recenter:true,span:1.2,pl:[new THREE.Plane(),new THREE.Plane()],S:4.6,yaw:0,h:1.2,hE:1.4,dist:1.42,drop:0.0,hw:new THREE.Vector3(),hd:new THREE.Vector3(0,0,-1),eyeT:0,rp:0,ang:0,F:new THREE.Vector3(),bg:null,prev:{},rig:new THREE.Group(),say:'',sayT:0,panelT:0,near:0.1,far:200};
 scene.add(xr.rig);
 const xrPanel=(()=>{ const c=document.createElement('canvas'); c.width=1024; c.height=256; const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.225),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false})); m.visible=false; m.renderOrder=30; xr.rig.add(m); return {c,tex,m,ctx:c.getContext('2d')}; })();
@@ -3431,7 +3508,7 @@ function pollXR(){ const ses=renderer.xr.getSession(); if(!ses) return; const pa
     const tr=b(g,0)||b(g,1); if(tr) jump=true; if(hit('a'+h,tr)) A=true; if(b(g,4)) flop=true; if(b(g,5)) grab=true;
     if(hit('l'+h,b(g,4))) lo=true; if(hit('u'+h,b(g,5))) hi=true; if(hit('c'+h,b(g,3)) || hit('m'+h,b(g,12))) pause=true; }
   const card=getComputedStyle($('msg')).display!=='none';
-  if(paused){ if(Math.abs(x)>0.25) xr.yaw-=x*0.02; if(Math.abs(z)>0.25) xr.S=Math.max(4,Math.min(40,xr.S*(1+z*0.012)));
+  if(paused){ if(Math.abs(x)>0.25) xr.yaw-=x*0.02; if(Math.abs(z)>0.25) xr.S=Math.max(2.5,Math.min(40,xr.S*(1+z*0.012)));
     if(hi) xr.drop=xr.drop<0.1?0.18:xr.drop<0.3?0.4:0.0;                                  /* how far under the eyes he stands: level (a true side view), 18 cm, 40 cm (looking down on him) */
     gp.on=true; gp.used=true; gp.x=gp.z=0; gp.jump=gp.flop=gp.grab=false;
     if(pause || A){ setPaused(false); xr.recenter=true; xr.eyeT=0.6; } else if(lo){ setPaused(false); if(!replay && !card) respawn(true); } return; }
@@ -3445,11 +3522,11 @@ async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
     renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local-floor'); try{ renderer.xr.setFramebufferScaleFactor(0.8); renderer.xr.setFoveation(1); }catch(_){}   /* a little under full sharpness, and softer toward the edge of view where the lenses blur anyway */
     await renderer.xr.setSession(ses);
     try{ if(ses.updateTargetFrameRate && ses.supportedFrameRates && [...ses.supportedFrameRates].includes(72)) await ses.updateTargetFrameRate(72); }catch(_){}   // 72 pictures a second held steadily is smoother than 90 that keeps falling to 45
-    kickL.visible=false; liteU.value=1; sun.castShadow=false; xrBlob.visible=true; xr.eyeT=0;   // no cast shadows in a headset: they cost a second drawing of the whole scene. A soft dark patch under him does their main job, which is showing where he will land
+    kickL.visible=false; liteU.value=1; sun.castShadow=false; xrBlob.visible=true; xr.eyeT=0; for(const o of frontSide) o.visible=false;   // no cast shadows in a headset: they cost a second drawing of the whole scene. A soft dark patch under him does their main job, which is showing where he will land
     xr.on=true; xr.ar=mode==='immersive-ar'; xr.bg=scene.background; if(xr.ar){ scene.background=null; renderer.setClearColor(0x000000,0); }
     xr.near=cam.near; xr.far=cam.far; cam.near=0.04; cam.far=5.5; cam.updateProjectionMatrix(); xr.recenter=true; xr.key=''; xr.fog=scene.fog; if(!xr.ar) scene.fog=new THREE.Fog(0x0b1420,3.2,5.4);   /* in VR the track melts into the night a few metres to either side, so there is no edge to see */
     const tp=T.body.translation(); xr.F.set(tp.x,tp.y,0); xr.rig.add(cam); cam.position.set(0,0,0); cam.quaternion.identity(); xrPanel.m.visible=true; hideU.value=0; $('vhs').style.display='none'; document.body.classList.add('xr');
-    ses.addEventListener('end',()=>{ xr.on=false; scene.fog=xr.fog||null; xrUnpark(); kickL.visible=true; liteU.value=0; sun.castShadow=true; xrBlob.visible=false; for(const f of xrFl){ f.g.visible=false; } renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
+    ses.addEventListener('end',()=>{ xr.on=false; for(const o of frontSide) o.visible=true; scene.fog=xr.fog||null; xrUnpark(); kickL.visible=true; liteU.value=0; sun.castShadow=true; xrBlob.visible=false; for(const f of xrFl){ f.g.visible=false; } renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
     renderer.setAnimationLoop(t=>frame(t));
   }catch(e){ console.warn('headset',e); const el=$('xrNote'); if(el) el.textContent='Could not start: '+(e && e.message||e); } }
 if(navigator.xr){ const mk=(mode,label)=>navigator.xr.isSessionSupported(mode).then(ok=>{ if(!ok) return; const bar=$('xrBar'); bar.style.display='flex'; const b=document.createElement('button'); b.textContent=label; b.onclick=()=>xrStart(mode); bar.insertBefore(b,$('xrNote')); }).catch(()=>{});
@@ -3627,7 +3704,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER,get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name], t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
