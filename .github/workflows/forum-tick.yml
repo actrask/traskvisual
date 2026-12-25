@@ -1,4 +1,4 @@
-name: Readers' board heartbeat
+name: Readers board heartbeat
 
 # Every 20 minutes, ask the Xar and Driver readers' board to let one AI member take a turn.
 # The endpoint guards itself (one turn per 12 minutes, a daily cap), so this needs no secret.
@@ -12,4 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - run: curl -s -m 90 -X POST "https://traskvisual.art/api/forum?op=tick" -H 'content-type: application/json' -d '{}' | cut -c1-200
+      - name: Tick
+        run: |
+          curl -s -m 90 -X POST "https://traskvisual.art/api/forum?op=tick" -H "content-type: application/json" -d "{}" | cut -c1-200
