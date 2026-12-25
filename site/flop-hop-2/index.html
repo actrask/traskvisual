@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-0023'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-0025'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -494,7 +494,7 @@ const FIN={
   brass: new THREE.MeshStandardMaterial({color:0xc79a4a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.3,side:THREE.DoubleSide}),
   bronze: new THREE.MeshStandardMaterial({color:0x4a3a2a,metalness:1,roughness:0.38,envMap:metalEnv,envMapIntensity:1.1}) };
 worn(M.metal,{grime:0.35,scratch:0.6});
-const rollerM=chipPaint(0xff6b8f), toothM=worn(new THREE.MeshStandardMaterial({color:0x8f98a3,metalness:1,roughness:0.44,envMap:metalEnv,envMapIntensity:0.85}),{grime:0.8,scratch:0.6,scale:14}), bossM=worn(new THREE.MeshStandardMaterial({color:0x4a4f57,metalness:1,roughness:0.45,envMap:metalEnv,envMapIntensity:1.0}),{grime:0.6,scratch:0.3,scale:10}); worn(FIN.brass,{grime:0.3,scratch:0.5,scale:2}); worn(FIN.bronze,{grime:0.45,scratch:0.4,scale:1.5});
+const rollerM=worn(new THREE.MeshStandardMaterial({color:0xd8a531,metalness:1,roughness:0.34,envMap:metalEnv,envMapIntensity:1.15}),{grime:0.6,scratch:0.75,scale:2}),   /* the drums are gold: worn, scratched round and round, dull with grime in patches */ toothM=worn(new THREE.MeshStandardMaterial({color:0x8f98a3,metalness:1,roughness:0.44,envMap:metalEnv,envMapIntensity:0.85}),{grime:0.8,scratch:0.6,scale:14}), bossM=worn(new THREE.MeshStandardMaterial({color:0x4a4f57,metalness:1,roughness:0.45,envMap:metalEnv,envMapIntensity:1.0}),{grime:0.6,scratch:0.3,scale:10}); worn(FIN.brass,{grime:0.3,scratch:0.5,scale:2}); worn(FIN.bronze,{grime:0.45,scratch:0.4,scale:1.5});
 if(metalEnv){ M.pole=FIN.brass; M.side=FIN.bronze; }   // every post and rail is brass; the frames of the machines are dark bronze
 if(!metalEnv){ M.metal.metalness=0.6; M.metal.roughness=0.3; }
 // fresnel rim: surfaces turning away from the camera glow a paler shade of their own color, like light caught in fuzz
