@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2133'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2139'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -457,13 +457,35 @@ function worn(m,o={}){ if(!TX.noise || m._worn) return m; m._worn=1; const G=(o.
       roughnessFactor=clamp(roughnessFactor+${G}*0.5*fhGr+${S}*0.28*fhSc,0.04,1.);`)
     .replace('#include <dithering_fragment>','#include <dithering_fragment>\n gl_FragColor.a=0.5;   /* the flag: this pixel is metal */'); };
   m.customProgramCacheKey=()=>'fhworn'+G+S+K+dome; return m; }
+// Painted iron that has been through it: enamel over a casting, chipped and scraped back to bare metal in patches. Where the paint holds it is paint (not
+// metal, fairly dull, scuffed); where it has gone it is iron (metal, darker, with a rim of rust-brown where the edge of the paint is lifting).
+function chipPaint(hex,iron=0x6a6f76){ const m=new THREE.MeshStandardMaterial({color:hex,roughness:0.5,metalness:0,envMap:metalEnv,envMapIntensity:1.0}); if(!TX.noise) return m; const ic=new THREE.Color(iron);
+  m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU; sh.uniforms.fhIron={value:ic};
+    sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D fhN; uniform vec3 fhIron; varying vec3 fhLp; float fhChip=0., fhDirt=0.;')
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      { vec3 q=fhLp; float ang=atan(q.y,q.x); vec2 u=vec2(ang*0.5,q.z+length(q.xy)*0.9);                                 // wrapped round the drum
+        vec4 n1=texture2D(fhN,u*0.31+0.2), n2=texture2D(fhN,u*1.13+0.6), n3=texture2D(fhN,u*3.7);
+        float scrape=texture2D(fhN,vec2(u.x*0.21,u.y*5.)+0.4).a;                                        // scrapes run round it, the way it turns
+        float c0=n1.r*0.45+n2.g*0.3+n3.a*0.25+0.22*smoothstep(0.55,0.75,scrape)+0.25*smoothstep(0.50,0.58,length(q.xy));   // and the raised parts lose their paint first
+        fhChip=smoothstep(0.56,0.60,c0); float lip=smoothstep(0.52,0.56,c0)*(1.-fhChip);
+        fhDirt=smoothstep(0.35,0.7,n2.b*0.6+n1.g*0.4);
+        vec3 paint=diffuseColor.rgb*(1.-0.45*fhDirt)*(0.9+0.2*n3.b), bare=fhIron*(0.55+0.6*n3.a)*(1.-0.3*fhDirt);
+        diffuseColor.rgb=mix(mix(paint,vec3(0.32,0.15,0.07),lip*0.8),bare,fhChip); }`)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=mix(clamp(0.42+0.35*fhDirt,0.,1.),clamp(0.30+0.4*fhDirt,0.,1.),fhChip);`)
+    .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+      metalnessFactor=fhChip;`)
+    .replace('#include <dithering_fragment>','#include <dithering_fragment>\n gl_FragColor.a=0.5;'); };
+  m.customProgramCacheKey=()=>'fhchip'; return m; }
 // the materials. Physical, with a clear coat: wood under lacquer and stone under polish both have a hard glossy skin over a softer base, and that is what a coat is
 const FIN={
   wood: TX.wood? woodMat() : new THREE.MeshStandardMaterial({color:0xb08a55,roughness:0.5,side:THREE.DoubleSide}),
   marble: TX.noise? marbleMat() : new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.3,side:THREE.DoubleSide}),
   brass: new THREE.MeshStandardMaterial({color:0xc79a4a,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.3,side:THREE.DoubleSide}),
   bronze: new THREE.MeshStandardMaterial({color:0x4a3a2a,metalness:1,roughness:0.38,envMap:metalEnv,envMapIntensity:1.1}) };
-worn(M.metal,{grime:0.35,scratch:0.6}); worn(FIN.brass,{grime:0.3,scratch:0.5,scale:2}); worn(FIN.bronze,{grime:0.45,scratch:0.4,scale:1.5});
+worn(M.metal,{grime:0.35,scratch:0.6});
+const rollerM=chipPaint(0xff6b8f), toothM=worn(new THREE.MeshStandardMaterial({color:0xcfd6de,metalness:1,roughness:0.24,envMap:metalEnv,envMapIntensity:1.3}),{grime:0.7,scratch:0.8,scale:14}), bossM=worn(new THREE.MeshStandardMaterial({color:0x4a4f57,metalness:1,roughness:0.45,envMap:metalEnv,envMapIntensity:1.0}),{grime:0.6,scratch:0.3,scale:10}); worn(FIN.brass,{grime:0.3,scratch:0.5,scale:2}); worn(FIN.bronze,{grime:0.45,scratch:0.4,scale:1.5});
 if(metalEnv){ M.pole=FIN.brass; M.side=FIN.bronze; }   // every post and rail is brass; the frames of the machines are dark bronze
 if(!metalEnv){ M.metal.metalness=0.6; M.metal.roughness=0.3; }
 // fresnel rim: surfaces turning away from the camera glow a paler shade of their own color, like light caught in fuzz
@@ -2271,10 +2293,27 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
       for(let z=-W+0.5;z<W;z+=0.8) for(const yy of [-0.4,0.4]){ const st=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.2,6),M.metal); st.rotation.z=sg*Math.PI/2; st.position.set(-sg*(half/2+0.15),yy,z); g.add(st); }
       const body=kin(xm+sg*half*1.5,y,0,g,[RAPIER.ColliderDesc.cuboid(half/2,0.65,W-0.06)]); sharp.push(g); R.pistons.push({body,sg,y,ph:ti*1.1,gap:len,prev:len}); } });
   // 5. rollers: three staggered rows, solid and turning, spiked
-  R.rollers=[]; const cone=new THREE.ConeGeometry(0.07,0.3,6), rq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
+  // Each roller is a piece of heavy plant: a cast drum, turned with a raised collar under every ring of teeth and a shallow groove between, a bolted flange
+  // at each end, and an axle running into the walls. The teeth are forged steel cones, each seated in a hex boss, and they wind round the drum in a slow screw
+  // so no two rings bite at the same moment. The drum was painted pink once. The paint has been chewed off wherever anything touches it, in chips and
+  // scrapes down to dull grey iron, and what paint is left is scuffed and grimy.
+  R.rollers=[]; const rq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2), RL=2*W-0.1, NI=15, NA=12, zAt=i=>-W+0.45+i*(2*W-0.9)/(NI-1);
+  const holeG=new THREE.CircleGeometry(0.085,14), nutG=new THREE.CylinderGeometry(0.13,0.13,0.05,6), keyG=new THREE.BoxGeometry(0.07,0.035,0.05);
+  const cone=new THREE.ConeGeometry(0.075,0.34,10), boss=new THREE.CylinderGeometry(0.105,0.12,0.07,6), bolt=new THREE.CylinderGeometry(0.035,0.035,0.05,6);
+  // the end you see from the front of the pit is a turned end plate: a proud hub, a sunk web with lightening holes, a raised rim with a ring of bolts
+  const E=RL/2, prof=[[0.001,-E],[0.20,-E],[0.22,-E+0.02],[0.22,-E+0.07],[0.45,-E+0.07],[0.47,-E+0.03],[0.60,-E+0.03],[0.61,-E+0.05],[0.61,-E+0.13],[0.5,-E+0.16]];
+  for(let i=0;i<NI;i++){ const z=zAt(i); prof.push([0.47,z-0.24],[0.50,z-0.13],[0.535,z-0.11],[0.535,z+0.11],[0.50,z+0.13],[0.47,z+0.24]); }
+  prof.push([0.5,E-0.16],[0.61,E-0.13],[0.61,E-0.05],[0.60,E-0.03],[0.47,E-0.03],[0.45,E-0.07],[0.22,E-0.07],[0.22,E-0.02],[0.20,E],[0.001,E]);
+  const drumG=new THREE.LatheGeometry(prof.map(([r,y])=>new THREE.Vector2(r,y)),28); drumG.rotateX(Math.PI/2);
   [23.2,25.3].forEach((d,ri)=>{ const y=R.y-d; let k=0; for(let x=R.a+(ri%2?1.45:0.75);x<R.b-0.4;x+=1.45,k++){ const r=new THREE.Group();
-      const drum=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,2*W-0.1,16),M.bar); drum.rotation.x=Math.PI/2; r.add(drum);
-      const sp=new THREE.InstancedMesh(cone,M.metal,12*9); let n=0; for(let a=0;a<12;a++) for(let i=0;i<9;i++){ const an=a/12*Math.PI*2+(i%2)*0.26; LM.compose(new THREE.Vector3(Math.cos(an)*0.62,Math.sin(an)*0.62,-W+0.4+i*(2*W-0.8)/8),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),an-Math.PI/2),new THREE.Vector3(1,1,1)); sp.setMatrixAt(n++,LM); } r.add(sp);
+      const drum=new THREE.Mesh(drumG,rollerM); drum.castShadow=true; r.add(drum);
+      const sp=new THREE.InstancedMesh(cone,toothM,NA*NI), bs=new THREE.InstancedMesh(boss,bossM,NA*NI), q1=new THREE.Quaternion(), one=new THREE.Vector3(1,1,1), zq=new THREE.Vector3(0,0,1); let n=0;
+      for(let a=0;a<NA;a++) for(let i=0;i<NI;i++){ const an=a/NA*Math.PI*2+i*0.19, c=Math.cos(an), sn=Math.sin(an), z=zAt(i); q1.setFromAxisAngle(zq,an-Math.PI/2);
+        LM.compose(new THREE.Vector3(c*0.72,sn*0.72,z),q1,one); sp.setMatrixAt(n,LM); LM.compose(new THREE.Vector3(c*0.555,sn*0.555,z),q1,one); bs.setMatrixAt(n,LM); n++; }
+      const bl=new THREE.InstancedMesh(bolt,bossM,20); n=0; for(const sg of [-1,1]) for(let a=0;a<10;a++){ const an=a/10*Math.PI*2; LM.compose(new THREE.Vector3(Math.cos(an)*0.535,Math.sin(an)*0.535,sg*(E-0.02)),rq,one); bl.setMatrixAt(n++,LM); }
+      const hl=new THREE.InstancedMesh(holeG,M.black,10); n=0; for(const sg of [-1,1]) for(let a=0;a<5;a++){ const an=a/5*Math.PI*2+0.3; LM.compose(new THREE.Vector3(Math.cos(an)*0.335,Math.sin(an)*0.335,sg*(E-0.066)),sg>0?q1.identity():q1.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI),one); hl.setMatrixAt(n++,LM); }
+      for(const sg of [-1,1]){ const nut=new THREE.Mesh(nutG,bossM); nut.rotation.x=Math.PI/2; nut.position.z=sg*(E+0.005); r.add(nut); const key=new THREE.Mesh(keyG,toothM); key.position.set(0.09,0,sg*(E+0.012)); r.add(key); }   /* the key in the shaft is off-centre: it is what shows the drum is turning */
+      r.add(sp,bs,bl,hl);
       const body=kin(x,y,0,r,[RAPIER.ColliderDesc.cylinder(W-0.05,0.56).setRotation(rq).setFriction(1.4)]); sharp.push(r); R.rollers.push({body,x,y,dir:(k+ri)%2?1:-1,a:0}); } });
   R.yRoll=R.y-23.2; R.yOut=R.y-27.4; R.floor=R.y-RAV;
   // nothing lies on the floor to begin with. What comes out of the machinery lands there as loose bits and heaps up where it falls
