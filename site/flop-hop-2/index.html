@@ -232,7 +232,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261224-2128'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261224-2133'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -390,8 +390,8 @@ const FH_V=['#include <common>','#include <common>\nvarying vec3 fhWp; varying v
   #endif
   fhWp=(mm*vec4(transformed,1.)).xyz; fhWn=normalize(mat3(mm)*objectNormal); }`];
 // Painted exterior stucco, in each level's pastel. Like the stone before it, it is not a picture laid on the walls: every point works out its own surface from
-// where it is in the world, so there is no tile and no join. Stucco is all relief and no shine: a sandy grain a centimetre across, trowel lumps the size of a
-// hand, and slow swells where the coat went on thicker. The relief is real to the light (the surface normal is bent by it), so a low light rakes across it
+// where it is in the world, so there is no tile and no join. Stucco is all relief and no shine: a coarse grain three or four centimetres across, trowel lumps the size of a
+// dinner plate, and slow swells where the coat went on thicker. The relief is real to the light (the surface normal is bent by it), so a low light rakes across it
 // and every lump throws its own small shadow. The paint is dead matte, a little chalkier on the high spots, darker in the pits where dirt sits, with faint
 // streaks down the walls where rain has run.
 function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92,metalness:0,side:THREE.DoubleSide}); m.defines={FH_NORIM:''};
@@ -400,7 +400,12 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
       uniform sampler2D fhN; varying vec3 fhWp; varying vec3 fhWn; float fhH0=0.5;
       vec2 fhPlane(vec3 w){ vec3 an=abs(fhWn); return an.y>0.6? w.xz : (an.x>an.z? w.zy+vec2(0.,w.x*0.6) : w.xy); }
-      float fhStucco(vec2 p){ return 0.50*texture2D(fhN,p*1.7).a+0.22*texture2D(fhN,mat2(0.8,-0.6,0.6,0.8)*p*0.93+0.31).a+0.34*texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.41+0.17).b+0.25*texture2D(fhN,p*0.097).r; }`)
+      // No single reading of the noise is ever shown on its own, because any one reading repeats. Each size of lump is read two or three times, turned to
+      // different angles and at sizes that share no common multiple, and a slow, wide mask decides which reading shows where. The repeats never line up.
+      float fhStucco(vec2 p){ float m=texture2D(fhN,p*0.021+0.3).g, m2=texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.017+0.7).r;
+        float fine=mix(texture2D(fhN,p*0.55).a,texture2D(fhN,mat2(0.8,-0.6,0.6,0.8)*p*0.41+0.31).a,smoothstep(0.38,0.62,m))*0.62+texture2D(fhN,mat2(0.28,0.96,-0.96,0.28)*p*0.47+0.7).a*0.38;
+        float lump=mix(texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.16+0.17).b,texture2D(fhN,mat2(0.96,-0.28,0.28,0.96)*p*0.123+0.53).b,smoothstep(0.38,0.62,m2));
+        return 0.55*fine+0.38*lump+0.20*texture2D(fhN,mat2(0.8,0.6,-0.6,0.8)*p*0.071).b+0.25*texture2D(fhN,p*0.033).r; }`)
     .replace('#include <map_fragment>',`#include <map_fragment>
       { vec2 p=fhPlane(fhWp); fhH0=fhStucco(p); vec4 big=texture2D(fhN,p*0.043+0.6);
         float streak=texture2D(fhN,vec2(p.x*0.9,p.y*0.035)+0.4).b;                                     // rain marks: long down the wall, narrow across it
@@ -408,8 +413,8 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
         diffuseColor.rgb*=tone; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.33))),0.10*big.r); }`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       { vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float hx=fhStucco(fhPlane(fhWp+sx)), hy=fhStucco(fhPlane(fhWp+sy));
-        float px1=max(length(sx),length(sy)), fade=clamp(0.05/max(px1,1e-4),0.,1.);                    // far off the grain is finer than a pixel: the relief eases out instead of sparkling
-        vec2 dH=vec2(hx-fhH0,hy-fhH0)*0.055*fade;                                                      // the relief stands about five centimetres at most
+        float px1=max(length(sx),length(sy)), fade=clamp(0.07/max(px1,1e-4)-0.4,0.,1.);                    // far off the grain is finer than a pixel: the relief eases out instead of sparkling
+        vec2 dH=vec2(hx-fhH0,hy-fhH0)*0.13*fade;                                                      // the relief stands about five centimetres at most
         vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
         normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2)); }`); };
   m.customProgramCacheKey=()=>'fhstucco'; return m; }
