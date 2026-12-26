@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0331'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0401'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -284,6 +284,8 @@ THREE.ShaderChunk.lights_physical_fragment+=`
 // upper outline and never on the side facing you. On metal it is a little weaker and tighter, a thread of light along the edge, not a glow over the face.
 // The brightest part of it is bright enough to bloom (see the picture's last pass). A faint pink kick from low on the other side is kept under it.
 THREE.ShaderChunk.lights_fragment_end+=`
+  /* the look: less flat light, more shine. What a surface scatters evenly is turned down, what it mirrors back is turned up, so a shape is read from its highlights and its dark side stays dark */
+  reflectedLight.directDiffuse*=0.58; reflectedLight.indirectDiffuse*=0.55; reflectedLight.directSpecular*=1.3;
 #ifndef FH_NORIM
   { float fhNV=clamp(dot(geometryViewDir,geometryNormal),0.,1.), fhFr=pow(1.-fhNV,2.6), fhMet=0.;
   #ifdef STANDARD
@@ -291,16 +293,16 @@ THREE.ShaderChunk.lights_fragment_end+=`
   #endif
     vec3 fhWn2=inverseTransformDirection(geometryNormal,viewMatrix);                                  /* the direction the surface faces, in the world */
     float fhMoon=smoothstep(-0.2,0.6,dot(fhWn2,vec3(0.10,0.93,-0.35)));                               /* how much it faces the moon: up, and a little back. (Anything the camera can see faces the camera at least a little, so asking for much 'back' leaves nothing lit) */
-    vec3 fhRim=vec3(0.36,0.66,1.45)*fhMoon*mix(pow(1.-fhNV,2.1)*3.0,pow(1.-fhNV,3.4)*2.6,fhMet);
+    vec3 fhRim=vec3(0.36,0.66,1.45)*fhMoon*mix(pow(1.-fhNV,1.7)*4.6,pow(1.-fhNV,2.8)*3.8,fhMet);
     reflectedLight.directDiffuse+=fhRim*(1.-fhMet)+vec3(1.1,0.35,0.85)*fhFr*(1.-fhMet)*clamp(dot(fhWn2,vec3(-0.85,0.1,-0.5))*1.4+0.1,0.,1.)*0.3;
     reflectedLight.directSpecular+=fhRim*fhMet; }
 #endif
 `;
 
-scene.add(new THREE.HemisphereLight(0xa9c8ff,0x1c1226,0.38));
-const KEY=[-6,11,6];
-const sun = new THREE.DirectionalLight(0xffdcae,3.1);
-const backL=new THREE.DirectionalLight(0x8fbcff,1.6), kickL=new THREE.DirectionalLight(0xff6fd0,1.1); backL.position.set(1.4,10,-9.5);   /* the moon as a real light: cool blue, from high behind, so metal picks up its highlight too */ kickL.position.set(-9,2.5,-6); scene.add(backL,kickL);
+scene.add(new THREE.HemisphereLight(0x8fb0ff,0x140d1e,0.11));
+const KEY=[-8,8.5,5.5];   // a low warm key: long shadows off every post
+const sun = new THREE.DirectionalLight(0xffcf98,3.7);
+const backL=new THREE.DirectionalLight(0x8fbcff,1.5), kickL=new THREE.DirectionalLight(0xff6fd0,1.1); backL.position.set(1.4,10,-9.5);   /* the moon as a real light: cool blue, from high behind, so metal picks up its highlight too */ kickL.position.set(-9,2.5,-6); scene.add(backL,kickL);
 sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60}); sun.shadow.normalBias=0.06; sun.shadow.bias=-0.0005;   // keeps a lit surface from shadowing itself in a fine weave where the light meets it at a slant
 scene.add(sun, sun.target);
@@ -308,7 +310,7 @@ scene.add(sun, sun.target);
 const moon=(()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d'); let g=x.createRadialGradient(128,128,30,128,128,128); g.addColorStop(0,'rgba(150,190,255,0.55)'); g.addColorStop(0.35,'rgba(110,160,255,0.16)'); g.addColorStop(1,'rgba(90,140,255,0)'); x.fillStyle=g; x.fillRect(0,0,256,256);
   g=x.createRadialGradient(112,112,4,128,128,44); g.addColorStop(0,'#ffffff'); g.addColorStop(0.7,'#dfeaff'); g.addColorStop(1,'#b9cffb'); x.fillStyle=g; x.beginPath(); x.arc(128,128,42,0,7); x.fill();
   x.fillStyle='rgba(120,150,210,0.28)'; for(const [mx,my,mr] of [[114,118,9],[140,112,6],[134,142,11],[108,140,5],[150,132,4]]){ x.beginPath(); x.arc(mx,my,mr,0,7); x.fill(); }   // a few seas
-  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,color:new THREE.Color(1.9,2.1,2.6),transparent:true,depthWrite:false,fog:false,toneMapped:false})); sp.scale.setScalar(46); sp.renderOrder=-5; scene.add(sp); return sp; })();
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,color:new THREE.Color(1.9,2.1,2.6),transparent:true,depthWrite:false,fog:false,toneMapped:false})); sp.scale.setScalar(24); sp.renderOrder=-5; scene.add(sp); return sp; })();
 function resize(){ if(renderer.xr.isPresenting) return; renderer.setPixelRatio(basePR()*quality); renderer.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.fov = cam.aspect<1?68:50; cam.updateProjectionMatrix(); }
 addEventListener('resize',resize); resize();
 
@@ -357,8 +359,9 @@ try{
 let metalEnv=null;
 try{ const pm=new THREE.PMREMGenerator(renderer);
   metalEnv=pm.fromEquirectangular(bakeEquirect(256,128,SKYLIB+`
-    void main(){ vec3 d=dirOf(vUv); vec3 col=mix(vec3(0.03,0.04,0.07),vec3(0.55,0.62,0.78),smoothstep(-0.15,0.9,d.y));
+    void main(){ vec3 d=dirOf(vUv); vec3 col=mix(vec3(0.03,0.04,0.07),vec3(0.30,0.35,0.48),smoothstep(-0.15,0.9,d.y));
       col+=vec3(1.6,1.5,1.4)*smoothstep(0.86,0.97,dot(d,normalize(vec3(0.5,0.75,0.45))));
+      col+=vec3(1.5,2.3,4.2)*smoothstep(0.90,0.985,dot(d,normalize(vec3(0.10,0.72,-0.69))));   /* the moon, so anything glossy carries its reflection */
       col+=vec3(0.9,0.35,0.7)*smoothstep(0.75,0.98,dot(d,normalize(vec3(-0.8,0.15,0.5))))*0.7;
       col+=vec3(0.2,0.7,0.8)*smoothstep(0.75,0.98,dot(d,normalize(vec3(0.6,0.1,-0.8))))*0.6;
       gl_FragColor=vec4(col,1.); }`)).texture; pm.dispose(); }catch(e){}
@@ -454,7 +457,7 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
 // the pores. The pattern is worked out at every point from where it is on the floor, so it is sharp however close the camera comes, and it runs along each
 // board and breaks at each joint. Under it lie the painted maps for the boards themselves (tone, figure, joints, wear). The finish is oil, not lacquer: no
 // glassy coat over the top, because an even coat is exactly what makes a floor look like vinyl.
-function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(1.3,1.3),roughness:1,metalness:0,envMap:metalEnv,envMapIntensity:0.9,side:THREE.DoubleSide}); m.defines={FH_NORIM:''};
+function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(1.3,1.3),roughness:1,metalness:0,envMap:metalEnv,envMapIntensity:0.4,side:THREE.DoubleSide}); m.defines={FH_NORIM:''}; m.color.set(0xc9995a);   /* walnut, not pale oak: deeper and warmer, so the boards sit back and the bright things in front of them carry the picture */
   m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU; sh.uniforms.fhLite=liteU;
     sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
@@ -1110,8 +1113,8 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 // spikes: anything low over a zone gets hit (see spikeCheck)
 // the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
 // lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
-const scoopM=worn(new THREE.MeshStandardMaterial({color:0xdfe5ec,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.55,scratch:0.7,scale:30,dome:true});
-const graterM=worn(new THREE.MeshStandardMaterial({color:0xb4bec9,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2}),{grime:0.8,scratch:0.7,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const scoopM=worn(new THREE.MeshStandardMaterial({color:0x9aa5b3,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.55,scratch:0.7,scale:30,dome:true});
+const graterM=worn(new THREE.MeshStandardMaterial({color:0x56606e,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2}),{grime:0.8,scratch:0.7,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
@@ -3730,7 +3733,7 @@ function frameBody(now){
   look.lerp(new THREE.Vector3(tp.x+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
   sun.shadow.intensity+=((inPit?0:1)-sun.shadow.intensity)*(1-Math.exp(-dt*4));   // no shadows down in the pit: they only smear across the walls
   sun.position.set(tp.x+KEY[0],tp.y+KEY[1],tp.z+KEY[2]); sun.target.position.copy(tp);
-  moon.visible=!xr.on; moon.position.set(cam.position.x+52,cam.position.y+58,cam.position.z-150);
+  moon.visible=!xr.on; moon.position.set(cam.position.x+46,cam.position.y+9,cam.position.z-150);
   if(xr.on) xrFrame(dt);
   draw();
   nextFrame();
