@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0250'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0313'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -449,12 +449,12 @@ function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roug
       float fhGrain(vec3 w){ float b=floor(w.z/0.45), o=fract(sin(b*12.9898)*43758.5453)*9.; vec2 q=vec2(w.x*0.22+o,w.z*2.3);          // long along the board, fine across it, shifted board by board
         return 0.50*texture2D(fhN,q).a+0.30*texture2D(fhN,vec2(q.x*0.5+0.3,q.y*0.37)).b+0.28*texture2D(fhN,vec2(q.x*2.1,q.y*2.7)+0.5).a; }`)
     .replace('#include <map_fragment>',`#include <map_fragment>
-      fhG0=fhGrain(fhWp); fhGk=smoothstep(0.42,0.70,fhG0); diffuseColor.rgb*=mix(1.10,0.66,fhGk);                                        // open grain is darker`)
+      vec3 fhTo=vec3(vMapUv.x*9.-fhWp.x,0.,vMapUv.y*9.-fhWp.z);   /* where this piece of floor takes its boards from, if not from where it lies (stair treads) */ fhG0=fhGrain(fhWp+fhTo); fhGk=smoothstep(0.42,0.70,fhG0); diffuseColor.rgb*=mix(1.10,0.66,fhGk);                                        // open grain is darker`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor*0.55+0.17+0.62*fhGk,0.15,0.96);                                                             // and much duller than the wood between it`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       if(fhLite<0.5){ vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float px1=max(length(sx),length(sy)), fade=clamp(0.016/max(px1,1e-4),0.,1.);
-        vec2 dH=-vec2(smoothstep(0.42,0.70,fhGrain(fhWp+sx))-fhGk,smoothstep(0.42,0.70,fhGrain(fhWp+sy))-fhGk)*0.0035*fade;             // and it is a dent: the same pattern, read as depth
+        vec2 dH=-vec2(smoothstep(0.42,0.70,fhGrain(fhWp+fhTo+sx))-fhGk,smoothstep(0.42,0.70,fhGrain(fhWp+fhTo+sy))-fhGk)*0.0035*fade;             // and it is a dent: the same pattern, read as depth
         vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
         normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2)); }`); };
   m.customProgramCacheKey=()=>'fhwood'; return m; }
@@ -760,13 +760,14 @@ const slideCols = new Set();
   const PAL=[{g:0x9fe6d4,r:0x74cdb8,deep:0x5fb9a6},{g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
   const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},stoneF:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
   // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
-  const quad=(a,b,cc,d,kind,hex,flat)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); o.uv.push(v[0]/9,v[2]/9);   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
+  const quad=(a,b,cc,d,kind,hex,flat,uo=0,vo=0)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); o.uv.push(v[0]/9+uo,v[2]/9+vo);   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
   for(const {ax,ay,bx,by,kind,lv} of segs){ const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
     const riser=dx<1e-6;
     if(kind==='s') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'brass');                                    // slides: a sheet of polished brass
     else if(kind==='v') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',0x2a2c33,!riser);                 // the dark strips: black marble
     else if(riser) quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',Math.abs(dy)>5?p.deep:p.r);            // risers and drops: the level's marble, a shade down
-    else quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true);                                  // everything he walks on: blond boards
+    else { const tread=dx<1.6 && Math.abs(dy)<1e-3, h1=Math.abs(Math.sin(ax*12.9898+ay*78.233)*43758.5453)%1, h2=Math.abs(Math.sin(ax*39.346+ay*11.135)*24634.6345)%1;   /* a stair tread: a short level strip. Left as it was, every tread is the next 80 cm of the same dozen boards, so all the treads of a flight look alike. Each tread now takes its boards from somewhere else in the floor: slid a random way along their length and over by a whole number of boards */
+      quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true,tread?h1:0,tread?Math.floor(h2*20)*0.05:0); }                                  // everything he walks on: blond boards
     if(!riser){ // the walls are built of slabs, 4 m wide and 5 m deep
       const nx=Math.max(1,Math.ceil(dx/4)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
         for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stoneF',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
@@ -958,6 +959,17 @@ function rotor(x,ph){ tallX.push(x); const y0=gy(x), H=1.2, L=W+0.35, g=new THRE
   blades.push(o); }
 // ===== Flop Hop 2: more ways to be cut =====
 // a saw disc: a flat steel wheel with a ring of raked teeth, lying in the x-y plane
+// The big saw's blade. A flat plate for most of its width, then ground down on both faces to a thin rim, with a ring of teeth beyond the rim that are
+// themselves ground to a point and a knife edge. The grind and the teeth are bright, freshly sharpened steel; the plate behind them is the worn kind.
+const sawEdgeM=new THREE.MeshStandardMaterial({color:0xf4f7fa,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.7,emissive:0x262d34});   /* a little light of its own, so the edge never goes black when it happens to mirror the night sky */
+function sawBlade(R,n,TH){ const g=new THREE.Group(), r1=R*0.80, r2=R*0.90, e=0.011, V2=(x,y)=>new THREE.Vector2(x,y);
+  const lathe=(pts,m)=>{ let geo=new THREE.LatheGeometry(pts,128); geo=geo.toNonIndexed(); geo.computeVertexNormals(); geo.rotateZ(Math.PI/2); const o=new THREE.Mesh(geo,m); o.castShadow=true; g.add(o); return o; };
+  lathe([V2(0.001,TH/2),V2(r1,TH/2)],plateM); lathe([V2(r1,-TH/2),V2(0.001,-TH/2)],plateM);                      // the two flat faces
+  lathe([V2(r1,TH/2),V2(r2,e)],sawEdgeM); lathe([V2(r2,-e),V2(r1,-TH/2)],sawEdgeM);                               // the grind, each side
+  const sh=new THREE.Shape(); for(let k=0;k<n;k++){ const a0=k/n*Math.PI*2, a1=(k+0.78)/n*Math.PI*2, a2=(k+1)/n*Math.PI*2; if(k===0) sh.moveTo(Math.cos(a0)*r2,Math.sin(a0)*r2); else sh.lineTo(Math.cos(a0)*r2,Math.sin(a0)*r2); sh.lineTo(Math.cos(a1)*R,Math.sin(a1)*R); sh.lineTo(Math.cos(a2)*r2*1.004,Math.sin(a2)*r2*1.004); }
+  sh.closePath(); { const h=new THREE.Path(); h.absarc(0,0,r2*0.985,0,Math.PI*2,true); sh.holes.push(h); }
+  const tg=new THREE.ExtrudeGeometry(sh,{depth:2*e,bevelEnabled:false,curveSegments:64}); tg.translate(0,0,-e); { const p=tg.attributes.position; for(let i=0;i<p.count;i++){ const r=Math.hypot(p.getX(i),p.getY(i)); p.setZ(i,p.getZ(i)*Math.max(0,Math.min(1,(R-r)/(R-r2)))); } }   // each tooth thins to nothing at its tip
+  tg.computeVertexNormals(); tg.rotateY(Math.PI/2); const teeth=new THREE.Mesh(tg,sawEdgeM); teeth.castShadow=true; g.add(teeth); return g; }
 function toothDisc(R,n=30,th=0.05){ const sh=new THREE.Shape(); for(let k=0;k<n;k++){ const a0=k/n*Math.PI*2, a1=(k+0.7)/n*Math.PI*2; const r0=R*0.9;
     if(k===0) sh.moveTo(Math.cos(a0)*r0,Math.sin(a0)*r0); else sh.lineTo(Math.cos(a0)*r0,Math.sin(a0)*r0); sh.lineTo(Math.cos(a1)*R,Math.sin(a1)*R); }
   sh.closePath(); for(let k=0;k<5;k++){ const a=k/5*Math.PI*2, h=new THREE.Path(); h.absarc(Math.cos(a)*R*0.5,Math.sin(a)*R*0.5,R*0.13,0,Math.PI*2,true); sh.holes.push(h); }
@@ -1037,23 +1049,23 @@ function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=2.3, cy=y0+0.84, TH=0.24,
     for(const bx of [-0.42,0.42]) for(const by of [0.12,0.58]) fx(new THREE.CylinderGeometry(0.04,0.04,0.03,8),boltM,bx,by,-sz*0.46,h).rotation.x=Math.PI/2;
     fx(new THREE.CylinderGeometry(0.07,0.07,0.1,10),sawM.dark,-0.3,0.8,0,h); beacons.push(fx(new THREE.SphereGeometry(0.1,12,8,0,Math.PI*2,0,Math.PI/2),sawM.beacon.clone(),-0.3,0.85,0,h)); }
   // the blade: a thick toothed plate, a raised flange each side with a ring of bolts, lightening holes, an axle through the middle
-  const dg=toothDisc(R,48,TH); dg.rotateY(Math.PI/2); const disc=new THREE.Mesh(dg,plateM); disc.castShadow=true; g.add(disc); sharp.push(disc);
+  const disc=sawBlade(R,56,TH); g.add(disc); sharp.push(disc);
   const spin=new THREE.Group(); g.add(spin); const sp=(geo,m,px,py,pz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; spin.add(o); sharp.push(o); return o; };
   for(const sx of [-1,1]){ sp(new THREE.CylinderGeometry(0.62,0.62,0.06,24),steelM,sx*(TH/2+0.03),0,0).rotation.z=Math.PI/2; sp(new THREE.CylinderGeometry(0.3,0.36,0.14,18),M.bar,sx*(TH/2+0.12),0,0).rotation.z=Math.PI/2;
     for(let k=0;k<8;k++){ const a=k/8*Math.PI*2; sp(new THREE.CylinderGeometry(0.05,0.05,0.05,6),boltM,sx*(TH/2+0.075),Math.cos(a)*0.47,Math.sin(a)*0.47).rotation.z=Math.PI/2; }
     for(let k=0;k<6;k++){ const a=k/6*Math.PI*2+0.3; sp(new THREE.CylinderGeometry(0.2,0.2,0.012,14),sawM.dark,sx*(TH/2+0.004),Math.cos(a)*1.3,Math.sin(a)*1.3).rotation.z=Math.PI/2; }    // lightening holes, drawn as dark discs on the plate
-    const ring=sp(new THREE.TorusGeometry(R*0.86,0.02,5,48),steelM,sx*(TH/2+0.004),0,0); ring.rotation.y=Math.PI/2; }                                                                      // the line where the teeth are ground
+    const ring=sp(new THREE.TorusGeometry(R*0.80,0.012,5,64),steelM,sx*(TH/2+0.002),0,0); ring.rotation.y=Math.PI/2; }                                                                      // the line where the teeth are ground
   // the carriage: a fork that straddles the blade, carries the axle and rides in the slot (it travels with the blade and does not spin)
   const car=(geo,m,px,py,pz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; g.add(o); sharp.push(o); return o; };
   car(new THREE.CylinderGeometry(0.11,0.11,TH+0.7,12),sawM.screw,0,0,0).rotation.z=Math.PI/2;
   for(const sx of [-1,1]){ car(new THREE.BoxGeometry(0.09,cy-y0+0.05,0.3),M.side,sx*(TH/2+0.3),-(cy-y0)/2,0); car(new THREE.CylinderGeometry(0.19,0.19,0.1,14),steelM,sx*(TH/2+0.3),0,0).rotation.z=Math.PI/2; }
   const fm=new THREE.Mesh(new THREE.SphereGeometry(R,18,12),padM); fm.scale.x=0.16; g.add(fm); soft.push(fm);
   g.position.set(x,cy,0); scene.add(g);
-  const o={id:'p'+blades.length,x,axis:'x',cz:0,
+  const o={id:'p'+blades.length,x,axis:'x',cz:0,cy,R,
     update(){ const w=simT*1.25+ph; o.cz=Math.sin(w)*(W-0.95-R*0.35); g.position.z=o.cz; const vz=Math.cos(w); disc.rotation.x=-simT*5.5; spin.rotation.x=-simT*5.5; screw.rotation.z+=vz*0.5;
       const bl=(Math.sin(simT*7)>0)?2.2:0.25; for(const bc of beacons) bc.material.emissiveIntensity=bl;
       if(!pg() && Math.random()<0.25 && Math.abs(T.body.translation().x-x)<30) emit(x+rnd(-0.1,0.1),y0+0.08,o.cz+rnd(-1.4,1.4),rnd(-1.5,1.5),rnd(1,3.5),rnd(-2,2)-vz*2,0.03,rnd(0.15,0.35),1,0xffd98a); },   // grit and sparks where the teeth pass the lip
-    test(t,rad,ext=rad){ return Math.abs(t.x-x)<ext+TH/2+0.02 && Math.hypot(t.y-cy,t.z-o.cz)<R+rad*0.5; } };
+    test(t,rad,ext=rad){ return Math.abs(t.x-x)<ext+TH/2+0.02 && Math.hypot(t.y-cy,t.z-o.cz)<R-rad*0.15; } };   /* a part comes apart once the rim is past its middle, not as the teeth first touch it: the plates over it go first */
   blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; }, lay=o=>{ o.rotation.z=Math.PI/2; return o; };
@@ -2721,7 +2733,7 @@ function rimGeometry(mesh,lp,th){ const pos=mesh.geometry.attributes.position, i
   if(seg.length<3) return null; c.divideScalar(m); const vp=[], q=new THREE.Vector3(), inn=p=>{ q.copy(c).sub(p); const L=q.length(); return p.clone().addScaledVector(q,L>1e-6?Math.min(1,th/L):0); };
   for(const [a,b] of seg){ const ai=inn(a), bi=inn(b); vp.push(a.x,a.y,a.z,b.x,b.y,b.z,bi.x,bi.y,bi.z, a.x,a.y,a.z,bi.x,bi.y,bi.z,ai.x,ai.y,ai.z); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(vp,3)); const nn=new Float32Array(vp.length); for(let i=0;i<nn.length;i+=3){ nn[i]=lp.normal.x; nn[i+1]=lp.normal.y; nn[i+2]=lp.normal.z; } g.setAttribute('normal',new THREE.BufferAttribute(nn,3)); return g; }
-function sawEvent(){ const ev={id:++sawEvN,step:stepN,heat:{value:1},caps:[],capM:new THREE.MeshStandardMaterial({color:0xe9edf2,metalness:1,roughness:0.24,envMap:metalEnv||null,envMapIntensity:1.3,side:THREE.DoubleSide,emissive:0xffffff})}; sawEvs.push(ev); if(sawEvs.length>6){ const o=sawEvs.shift(); o.capM.dispose(); } return ev; }
+function sawEvent(){ const ev={id:++sawEvN,step:stepN,heat:{value:1},caps:[],capM:new THREE.MeshStandardMaterial({color:0xe9edf2,metalness:1,roughness:0.24,envMap:metalEnv||null,envMapIntensity:1.3,side:THREE.DoubleSide,emissive:0xffffff})}; sawEvs.push(ev); if(sawEvs.length>30){ const o=sawEvs.shift(); o.heat.value=0; o.capM.emissive.setRGB(0,0,0); o.capM.color.setRGB(0.86,0.88,0.9); } return ev; }   /* the saw now makes one of these each time it reaches another plate, so more are kept; one that is dropped is left cold */
 function sawTick(){ const now=viewStep===Infinity?stepN:viewStep; for(const ev of sawEvs){ const age=(now-ev.step)*DT, h=age<0?0:Math.exp(-age/0.8); ev.on=age>=0; ev.heat.value=h; ev.capM.emissive.setRGB(1,0.16+0.42*h,0.01+0.12*h*h).multiplyScalar(h*(0.35+h)*1.25); ev.capM.color.setRGB(0.86-0.7*h,0.88-0.74*h,0.9-0.78*h); for(const cp of ev.caps) cp.visible=ev.on; } }
 // before a plate is copied for its other half, each of its pieces gets its cut face (the copy then carries the same faces)
 const sawM4=new THREE.Matrix4();
@@ -2735,9 +2747,11 @@ function sawClip(obj,root,lp,ev){ const list=[]; obj.traverse(o=>{ if(o.isMesh &
 let sawId=0;
 // One pass of the saw cuts the whole suit, not just the plates on the parts the blade happens to touch. Every plate the blade's plane passes through, on
 // any part of him, becomes two: the half on the body's side stays where it was, the other half drops away as its own piece of scrap.
-function sawAll(wp){ if(!armor.length) return; const ev=sawEvent(); let made=0, cutN=0; const c=new THREE.Vector3(), sz=new THREE.Vector3(), bx=new THREE.Box3(), at=new THREE.Vector3(), wpv=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(), tv=T.body.linvel();
+function sawAll(wp,reach){ if(!armor.length) return; let ev=null, made=0, cutN=0; const c=new THREE.Vector3(), sz=new THREE.Vector3(), bx=new THREE.Box3(), at=new THREE.Vector3(), wpv=new THREE.Vector3(), wq=new THREE.Quaternion(), ws=new THREE.Vector3(), tv=T.body.linvel();
   for(const p of B.list){ const t=p.body.translation(), q=p.body.rotation(); p.mesh.position.set(t.x,t.y,t.z); p.mesh.quaternion.set(q.x,q.y,q.z,q.w); p.mesh.updateWorldMatrix(true,true); }   // the drawn parts are brought up to where the bodies are this instant
-  for(const a of [...armor]){ const p=a.part; a.mesh.userData.sawTag=++sawId; bx.setFromObject(a.mesh); if(bx.isEmpty()) continue; bx.getCenter(c); const r=bx.getSize(sz).length()*0.5; if(Math.abs(wp.distanceToPoint(c))>r*0.5) continue;
+  for(const a of [...armor]){ const p=a.part; a.mesh.userData.sawTag=++sawId; if(a.sawn) continue; bx.setFromObject(a.mesh); if(bx.isEmpty()) continue; bx.getCenter(c); const r=bx.getSize(sz).length()*0.5;
+    if(Math.abs(wp.distanceToPoint(c))>(Math.abs(wp.normal.x)*sz.x+Math.abs(wp.normal.y)*sz.y+Math.abs(wp.normal.z)*sz.z)*0.5*0.86) continue;   /* the blade's plane has to pass through the plate itself, measured along the blade, not merely near it */
+    if(reach && !reach(c,sz)) continue; if(!ev) ev=sawEvent();   /* and the disc has to have got that far: a plate is cut when the blade reaches it, not when the blade first touches him */
     const jr=jointOf(p), q=Q(p.body.rotation()), t=V(p.body.translation()), keepAt=(jr&&!jr.broken)? jr.lb.clone().applyQuaternion(q).add(t) : t, pl=wp.clone(); if(pl.distanceToPoint(keepAt)<0) pl.negate();
     if(a.mesh.visible && cutN<26) sawCaps(a.mesh,wp,ev);
     if(a.mesh.visible && made<40){ made++; const h=a.mesh.clone(true); a.mesh.matrixWorld.decompose(wpv,wq,ws); scene.add(h); h.position.copy(wpv); h.quaternion.copy(wq); h.scale.copy(ws); h.updateWorldMatrix(true,true); h.traverse(o=>{ o.userData.sawn=0; });
@@ -2788,11 +2802,13 @@ function bladeTick(){
     const hit=(o,rad,box)=>{ o.lastCut=o.lastCut||{}; if((o.lastCut[b.id]||-9)>goreClock-1) return null; const t=o.body.translation(); let ext=rad;
       if(box){ const q=o.body.rotation(); cutV.set(b.axis==='x'?1:0,b.axis==='y'?1:0,b.axis==='z'?1:0).applyQuaternion(cutQ.set(-q.x,-q.y,-q.z,q.w)); ext=Math.max(rad,(Math.abs(cutV.x)*box.x+Math.abs(cutV.y)*box.y+Math.abs(cutV.z)*box.z)*0.8); }   /* a fifth short of the full reach: a blade that only grazes the very end of a part does not count as through it */
       return b.test(t,rad,ext)?t:null; };
+    // the big saw works its way through the suit plate by plate: every step, any plate its disc has now reached is sawn where the disc's plane crosses it
+    if(b.id[0]==='p' && !pg() && armor.length && bd<5){ if(!b.reachF) b.reachF=(c,sz)=>Math.hypot(c.y-b.cy,c.z-b.cz)<b.R+Math.min(sz.y,sz.z)*0.2; bladePlane(b,T.body.translation()); sawAll(bladeP,b.reachF); }
     for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
       if(!p.hb){ p.mesh.geometry.computeBoundingBox(); p.hb=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5); }
       const t=hit(p,p.rad,p.hb); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
       bladePlane(b,t);
-      sawNow=b.id[0]==='p' && !pg(); if(sawNow && goreClock-(b.sawT??-9)>0.8){ b.sawT=goreClock; sawAll(bladeP); } try{ slicePart(p,bladeP); } finally { sawNow=false; } }
+      sawNow=b.id[0]==='p' && !pg(); if(sawNow) sawAll(bladeP,b.reachF); try{ slicePart(p,bladeP); } finally { sawNow=false; } }
     if(pg()) continue;
     for(const s of [...slicePieces]){ if(slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; if(budget<=0) continue; budget--; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       bladePlane(b,t);
