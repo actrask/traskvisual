@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0450'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0500'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -668,6 +668,7 @@ const rubber=hex=>{ const m=new THREE.MeshStandardMaterial({color:hex,roughness:
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.directSpecular*=0.45;`); };
   m.customProgramCacheKey=()=>'fhrubber'; return m; };
+const padCushM=new THREE.MeshPhysicalMaterial({color:0xff3f7f,roughness:0.3,metalness:0,clearcoat:0.8,clearcoatRoughness:0.14,envMap:metalEnv,envMapIntensity:0.9}); padCushM.defines={...padCushM.defines,FH_NORIM:''};   /* lit by the key and the moon like the floor it lies on, not by the kickers */
 const padTopM=rubber(0xff3f7f), padRimM=mat(0xffd166), padBaseM=mat(0x3a2a55), fanM=mat(0x2a2440), fanBladeM=mat(0x7fd6c2), beltEndM=mat(0x47525e);
 const beltTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'); x.fillStyle='#241d38'; x.fillRect(0,0,64,64); x.strokeStyle='#7fd6c2'; x.lineWidth=7; x.lineJoin='miter';
   x.beginPath(); x.moveTo(14,6); x.lineTo(40,32); x.lineTo(14,58); x.stroke(); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; return t; })();
@@ -945,6 +946,8 @@ const plateM=new THREE.MeshStandardMaterial({color:0xb4bec9,metalness:0.55,rough
 worn(plateM,{grime:1.0,scratch:1.0,scale:3});
 const edgeM=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:0.06,envMap:metalEnv,envMapIntensity:2,emissive:0xcfdae4,emissiveIntensity:0.55}); // the ground bevel: mirror bright, with a little light of its own so the edge always catches the eye
 const bladeM=[plateM,edgeM];
+// the scissors are polished tool steel: all metal, close to a mirror, with only light wear, so the blades show the sky, the moon and the lights as they swing
+const scissorM=[worn(new THREE.MeshStandardMaterial({color:0xe3e9f0,metalness:1,roughness:0.1,envMap:metalEnv,envMapIntensity:2.1}),{grime:0.35,scratch:0.6,scale:3}),edgeM];
 // guillotine: a slanted blade in a tall frame. It hangs, drops fast, rests on the floor (a wall while it is down), then winches back up
 function guillotine(x,ph){ tallX.push(x); const y0=gy(x), TOP=3.5, g=new THREE.Group();
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; };
@@ -1031,7 +1034,7 @@ function scissors(x,ph){ tallX.push(x); const y0=gy(x), H=0.82, L=2*W+1.0, pz=-(
   // Each blade is cut like a real scissor blade: one dead straight ground edge on the inside, a broad back that swells out from the pivot and then
   // curves in to the point, and behind the pivot a shank that carries the finger bow. The straight edge lies exactly on the line the blade cuts along.
   const bg=edgeGeo([[L,0],[-0.1,0],[-0.8,-0.14],[-0.8,-0.46],[-0.3,-0.8],[0.5,-1.12],[L*0.25,-0.98],[L*0.5,-0.72],[L*0.75,-0.42],[L-0.6,-0.13]],[1,1,0,0,0,0,0,0,0,0],0.07,0.24); bg.rotateX(Math.PI/2);
-  const arms=[1,-1].map(sg=>{ const a=new THREE.Group(); a.position.set(0,H+sg*0.035,pz); f.add(a); const bl=new THREE.Mesh(bg,bladeM); bl.castShadow=true; bl.scale.z=sg; a.add(bl); sharp.push(bl);   /* the second blade is the mirror of the first */
+  const arms=[1,-1].map(sg=>{ const a=new THREE.Group(); a.position.set(0,H+sg*0.035,pz); f.add(a); const bl=new THREE.Mesh(bg,scissorM); bl.castShadow=true; bl.scale.z=sg; a.add(bl); sharp.push(bl);   /* the second blade is the mirror of the first */
     const hd=add(new THREE.TorusGeometry(0.46,0.11,10,28),M.bar,-1.5,0,-sg*0.42,a); hd.rotation.x=Math.PI/2; hd.scale.x=1.45; sharp.push(hd); const nk=add(new THREE.BoxGeometry(0.5,0.1,0.3),M.bar,-0.85,0,-sg*0.3,a); sharp.push(nk);   /* the finger bow: a long oval loop, and the neck that joins it to the shank */
     const fm=add(new THREE.BoxGeometry(L-0.4,0.2,0.8),padM,L/2,0,-sg*0.4,a); soft.push(fm); return {a,sg}; });
   const o={id:'x'+blades.length,x,axis:'y',y:y0+H,th:OPEN,prev:OPEN,
@@ -2938,9 +2941,19 @@ function crumplePart(p,dirWorld,style,thin){ if(p.mincedStep!=null) return; cons
 // ===== Flop Hop 2: how the new things behave =====
 let padT=0, windSnd=0, padAir=false;
 const RUNMAX=30; // a run keeps building for as long as he keeps running, everywhere (a bounce pad still throws him its own set distance)
+// The top of a bounce pad is a quilted cushion, not a slab: it rolls over at its edges, is stitched into square pillows, and is pulled down at each yellow
+// button. The skin is glossy vinyl. A flat sheet shows a light as one even wash; these swells each catch their own highlight, so the shape reads.
+function padCushGeo(w,d){ const g=new THREE.BoxGeometry(w,0.16,d,Math.max(8,Math.ceil(w*5)),1,Math.ceil(d*5)), P=g.attributes.position, sm=(a,b,x)=>{ x=Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); };
+  const nx=Math.max(1,Math.round(w/1.1)), cx=w/nx;
+  for(let i=0;i<P.count;i++){ if(P.getY(i)<0) continue; const x=P.getX(i), z=P.getZ(i); const roll=sm(0,0.22,Math.min(w/2-Math.abs(x),d/2-Math.abs(z)));
+    const kz=Math.round((z-(-W+0.7))/1.1), zb=-W+0.7+kz*1.1, dzs=Math.abs(z-zb)-0.55;                    // how far from the seam that runs between two buttons
+    const fx=(x+w/2)/cx, dxs=Math.abs(fx-Math.round(fx))*cx;                                             // and from the seams that run the other way
+    const seam=0.045*Math.exp(-dzs*dzs/0.006)+0.045*Math.exp(-dxs*dxs/0.006), tuft=0.06*Math.exp(-((z-zb)*(z-zb)+x*x)/0.07);
+    P.setY(i,-0.02+0.15*roll-(seam+tuft)*roll); }
+  g.computeVertexNormals(); return g; }
 function padBuild(o){ const xm=(o.a+o.b)/2, w=o.b-o.a, g=new THREE.Group(); o.y=gy(xm); g.position.set(xm,o.y,0);
   const add=(geo,m,x,y,z)=>{ const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.receiveShadow=true; g.add(k); return k; };
-  add(new THREE.BoxGeometry(w-0.34,0.1,2*W-0.3),padBaseM,0,0.055,0);   /* sits inside the yellow rims and a hair off the ground: its faces used to share planes with the rims' and flicker */ o.top=add(new THREE.BoxGeometry(w-0.36,0.16,2*W-0.5),padTopM,0,0.18,0);
+  add(new THREE.BoxGeometry(w-0.34,0.1,2*W-0.3),padBaseM,0,0.055,0);   /* sits inside the yellow rims and a hair off the ground: its faces used to share planes with the rims' and flicker */ o.top=add(padCushGeo(w-0.36,2*W-0.5),padCushM,0,0.18,0);
   for(const sx of [-1,1]) add(new THREE.BoxGeometry(0.16,0.22,2*W-0.2),padRimM,sx*(w/2-0.08),0.113,0);
   for(let z=-W+0.7;z<W;z+=1.1) add(new THREE.CylinderGeometry(0.16,0.16,0.03,14),padRimM,0,0.265,z);   // a row of yellow spots down the middle
   scene.add(g); }
