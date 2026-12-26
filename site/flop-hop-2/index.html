@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0444'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0450'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1027,11 +1027,13 @@ function spear(x,z){ bigSpike(x,z); const y=gy(x), g=new THREE.Group(); g.positi
 function scissors(x,ph){ tallX.push(x); const y0=gy(x), H=0.82, L=2*W+1.0, pz=-(W+0.5), OPEN=0.62;
   const add=(geo,m,px,py,pz2,par)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz2); o.castShadow=true; par.add(o); return o; };
   const f=new THREE.Group(); f.position.set(x,y0,0); scene.add(f);
-  add(new THREE.BoxGeometry(0.4,H+0.5,0.4),M.side,0,(H+0.5)/2,pz,f); add(new THREE.CylinderGeometry(0.2,0.2,0.34,18),steelM,0,H,pz,f); add(new THREE.CylinderGeometry(0.09,0.09,0.4,6),boltM,0,H,pz,f);
-  const bg=edgeGeo([[0.25,-0.2],[L-0.5,-0.1],[L,0],[L-0.5,0.1],[0.25,0.2]],[1,1,1,1,1],0.05,0.1); bg.rotateX(Math.PI/2);
-  const arms=[1,-1].map(sg=>{ const a=new THREE.Group(); a.position.set(0,H+sg*0.035,pz); f.add(a); const bl=new THREE.Mesh(bg,bladeM); bl.castShadow=true; a.add(bl); sharp.push(bl);
-    const hd=add(new THREE.TorusGeometry(0.34,0.07,8,20),M.bar,-0.55,0,0,a); hd.rotation.x=Math.PI/2; sharp.push(hd); add(new THREE.BoxGeometry(0.4,0.08,0.14),M.bar,-0.1,0,0,a);
-    const fm=add(new THREE.BoxGeometry(L-0.4,0.18,0.3),padM,L/2,0,0,a); soft.push(fm); return {a,sg}; });
+  add(new THREE.BoxGeometry(0.4,H+0.5,0.4),M.side,0,(H+0.5)/2,pz,f); add(new THREE.CylinderGeometry(0.3,0.3,0.3,24),steelM,0,H,pz,f); add(new THREE.CylinderGeometry(0.13,0.13,0.38,6),boltM,0,H,pz,f);
+  // Each blade is cut like a real scissor blade: one dead straight ground edge on the inside, a broad back that swells out from the pivot and then
+  // curves in to the point, and behind the pivot a shank that carries the finger bow. The straight edge lies exactly on the line the blade cuts along.
+  const bg=edgeGeo([[L,0],[-0.1,0],[-0.8,-0.14],[-0.8,-0.46],[-0.3,-0.8],[0.5,-1.12],[L*0.25,-0.98],[L*0.5,-0.72],[L*0.75,-0.42],[L-0.6,-0.13]],[1,1,0,0,0,0,0,0,0,0],0.07,0.24); bg.rotateX(Math.PI/2);
+  const arms=[1,-1].map(sg=>{ const a=new THREE.Group(); a.position.set(0,H+sg*0.035,pz); f.add(a); const bl=new THREE.Mesh(bg,bladeM); bl.castShadow=true; bl.scale.z=sg; a.add(bl); sharp.push(bl);   /* the second blade is the mirror of the first */
+    const hd=add(new THREE.TorusGeometry(0.46,0.11,10,28),M.bar,-1.5,0,-sg*0.42,a); hd.rotation.x=Math.PI/2; hd.scale.x=1.45; sharp.push(hd); const nk=add(new THREE.BoxGeometry(0.5,0.1,0.3),M.bar,-0.85,0,-sg*0.3,a); sharp.push(nk);   /* the finger bow: a long oval loop, and the neck that joins it to the shank */
+    const fm=add(new THREE.BoxGeometry(L-0.4,0.2,0.8),padM,L/2,0,-sg*0.4,a); soft.push(fm); return {a,sg}; });
   const o={id:'x'+blades.length,x,axis:'y',y:y0+H,th:OPEN,prev:OPEN,
     update(){ const u=(simT*0.38+ph)%1; o.prev=o.th; o.th = u<0.5?OPEN : u<0.56?OPEN*(1-Math.pow((u-0.5)/0.06,2)) : u<0.72?0 : OPEN*(u-0.72)/0.28;
       for(const {a,sg} of arms) a.rotation.y=-Math.PI/2+sg*o.th;
@@ -2998,7 +3000,8 @@ function spring(x,z=0,power=15,boxes){ if(typeof z!=="number") z=0; if(typeof po
   // plate's worth); 'high' is a row of ten, far above that, which only a super bounce (flop as it fires) reaches.
   if(boxes==='arc') for(const [dx,dy] of [[0.8,3.0],[1.5,4.3],[2.2,5.4]]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);
   if(boxes==='run') for(const [dx,dy] of [[2.0,4.6],[4.6,6.4],[7.2,7.1],[7.2,8.0],[9.7,7.0],[9.7,8.0],[12.2,6.0],[12.2,7.1],[14.6,4.2],[14.6,5.4]]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);   /* twenty boxes on the path he flies when he hits the spring at a full run (measured: 10.5 m/s in, 8 m up, 19 m along) */
-  if(boxes==='high') for(const dx of [1.0,2.1,3.2,4.3,5.4]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+10.4,z+dz,0.42,1]);   /* a ceiling of them, long enough that he goes through it whatever speed he came in at */
+  if(boxes==='high'){ for(const dx of [-0.8,0,0.8,1.6,2.4,3.2,4.0]) for(const dy of [4.3,5.15]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);   /* a plain bounce goes straight through these */
+    for(const dx of [0.4,1.2,2.0,2.8]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+10.2,z+dz,0.42,1]); }   /* and a few more above, for the flop as it fires */
   const add=(geo,m,py,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.y=py; o.castShadow=true; o.receiveShadow=true; par.add(o); return o; };
   add(new THREE.CylinderGeometry(0.62,0.7,0.07,28),padBaseM,0.035);
   const coil=add(new THREE.TubeGeometry(new SpringHelix(),110,0.062,8,false),springCoilM,0.06); coil.scale.y=SPR_H;
