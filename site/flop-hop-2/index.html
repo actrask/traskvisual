@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0314'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0315'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2953,13 +2953,13 @@ function spring(x,z=0,power=15,boxes){ if(typeof z!=="number") z=0; if(typeof po
   const cap=new THREE.Group(); g.add(cap);
   add(new THREE.CylinderGeometry(0.93,0.97,0.2,36),springCapM,0.02,cap); const dome=add(new THREE.SphereGeometry(0.93,36,10,0,Math.PI*2,0,Math.PI/2),springCapM,0.12,cap); dome.scale.y=0.1;   // a gently crowned top
   const lip=add(new THREE.TorusGeometry(0.95,0.045,10,40),springRimM,-0.08,cap); lip.rotation.x=Math.PI/2; add(new THREE.CylinderGeometry(0.5,0.5,0.05,24),springCoilM,-0.11,cap);                  // a darker lip, and the steel plate the coil pushes on
-  springs.push({x,z,y,power,coil,cap,h:SPR_H,v:0,cd:0,arm:0}); cap.position.y=0.06+SPR_H+0.11; }
+  springs.push({x,z,y,power,coil,cap,h:SPR_H,v:0,cd:0,arm:0}); cap.position.y=0.06+SPR_H+0.11; g.scale.set(1.5,1,1.5); }   /* half as wide again as first built (the cap is 2.9 m across); the same height */
 function springTick(){ const t=T.body.translation(), tv=T.body.linvel();
   for(const o of springs){ if(Math.abs(o.x-t.x)>45) continue; o.cd-=DT;
-    const on=Math.hypot(t.x-o.x,t.z-o.z)<1.1 && t.y-o.y<1.75 && t.y-o.y>-0.6;
+    const on=Math.hypot(t.x-o.x,t.z-o.z)<1.6 && t.y-o.y<1.75 && t.y-o.y>-0.6;
     if(o.arm>0){ o.arm-=DT; o.h+=(0.16-o.h)*Math.min(1,DT*45); o.v=0;                      // squashed flat under him for a blink
       if(o.arm<=0){ o.v=11;
-        if(Math.hypot(t.x-o.x,t.z-o.z)<2 && t.y-o.y<2.2 && !impaled.length && !anyGrab()){ const sup=inp.flop && !dead, pw=o.power*(sup?1.35:1);   /* he set it off, so he gets the ride, even if he has run on a step by the time it fires */
+        if(Math.hypot(t.x-o.x,t.z-o.z)<2.6 && t.y-o.y<2.2 && !impaled.length && !anyGrab()){ const sup=inp.flop && !dead, pw=o.power*(sup?1.35:1);   /* he set it off, so he gets the ride, even if he has run on a step by the time it fires */
           for(const p of B.list){ if(p.mincedStep!=null || p.impaled) continue; const jr=jointOf(p); if(p!==T && jr && jr.broken) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:pw,z:lv.z*0.4},true); }
           padT=3.5; padAir=true; jumpCD=0.3; tone(0.5,sup?130:160,sup?780:600,0.24,'sine'); tone(0.55,sup?520:420,sup?150:120,0.1,'triangle',0.06); tone(0.3,880,300,0.05,'sine',0.02); gsnd('thud',0.3,1.5); rumble(0.5,120); } } }
     else { if(on && o.cd<=0 && tv.y<1.5 && !impaled.length && !anyGrab()){ o.arm=0.075; o.cd=0.7; tone(0.08,300,120,0.12,'triangle'); }
