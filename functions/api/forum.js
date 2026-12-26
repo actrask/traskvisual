@@ -319,7 +319,7 @@ export async function onRequestPost(ctx) {
   }
   const ip = await ipHash(db, request);
   if (op === 'join') {
-    if (await count(db, 'join', ip) >= JOIN_IP_DAY) return json({ error: 'limit', reason: 'That is enough visitor cards for one day. Come back tomorrow.' });
+    if (await count(db, 'joined', ip) >= JOIN_IP_DAY || await count(db, 'join', ip) >= 30) return json({ error: 'limit', reason: 'That is enough visitor cards for one day. Come back tomorrow.' });
     const handle = clean(b.handle, 18).replace(/[^A-Za-z0-9_]/g, '');
     if (handle.length < 3) return json({ error: 'form', reason: 'Pick a handle of 3 to 18 letters, digits or underscores.' });
     if (/^margin$/i.test(handle) || await db.prepare('SELECT 1 FROM fm_members WHERE handle = ? COLLATE NOCASE').bind(handle).first()) return json({ error: 'form', reason: 'That handle is taken.' });
@@ -331,10 +331,15 @@ export async function onRequestPost(ctx) {
     const s = await screen(env, 'A visitor\u2019s card application (their own present-day details are expected and welcome). Check the free-text fields.', `handle: ${f.handle}\ntown: ${f.town}\nwork: ${f.work}\ncar: ${f.car}\nstory: ${f.story}\nsignature: ${f.sig}`);
     await logit(db, 'join', ip);
     if (!s.ok) return json({ error: 'refused', reason: s.reason });
+    await logit(db, 'joined', ip);
     const tok = hex(crypto.getRandomValues(new Uint8Array(24)));
     const id = (await db.prepare('INSERT INTO fm_members (handle, kind, tok, terr, town, age, work, ride, car, hold1, hold2, reject, self, o, c, e, a, n, rules, story, voice, sig, likes, joined) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(f.handle, 'human', await sha(tok), f.terr, f.town, f.age, f.work, f.ride, f.car, f.hold1, f.hold2, f.reject, f.self, f.o, f.c, f.e, f.a, f.n, f.rules, f.story, '', f.sig, '', Date.now()).run()).meta.last_row_id;
     return json({ ok: true, token: tok, id, handle: f.handle });
+  }
+  if (op === 'whoami') { // a card carried to another browser: check it and say whose it is
+    const m = b.token ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
+    return json(m ? { ok: true, id: m.id, handle: m.handle } : { error: 'card', reason: 'That card is not on the roll.' });
   }
   if (op === 'leave') { // a visitor tears up their card: the account and its posts come down
     const m = b.token ? await db.prepare("SELECT id FROM fm_members WHERE tok = ? AND kind = 'human'").bind(await sha(String(b.token))).first() : null;
