@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0401'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0427'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -293,7 +293,17 @@ THREE.ShaderChunk.lights_fragment_end+=`
   #endif
     vec3 fhWn2=inverseTransformDirection(geometryNormal,viewMatrix);                                  /* the direction the surface faces, in the world */
     float fhMoon=smoothstep(-0.2,0.6,dot(fhWn2,vec3(0.10,0.93,-0.35)));                               /* how much it faces the moon: up, and a little back. (Anything the camera can see faces the camera at least a little, so asking for much 'back' leaves nothing lit) */
-    vec3 fhRim=vec3(0.36,0.66,1.45)*fhMoon*mix(pow(1.-fhNV,1.7)*4.6,pow(1.-fhNV,2.8)*3.8,fhMet);
+    vec3 fhRim=vec3(0.36,0.66,1.45)*fhMoon*mix(pow(1.-fhNV,1.7)*4.6,pow(1.-fhNV,2.8)*3.8,fhMet)*0.10;   /* the drawn-on edge glow is nearly gone: a tenth of what it was, a trace to keep thin parts from vanishing */
+  #ifdef RE_Direct
+    /* The rim is now two real lights, worked out with the same shading as the key: each surface takes them by how it faces them and how shiny it is.
+       They stand behind the action, high on the moon's side and lower on the other, the way a film set puts a kicker behind each shoulder. Two cheats only:
+       they are flagged off the floor and walls (which would otherwise light up as a flat sheet), and they cast no shadow. */
+    { IncidentLight fhKL; fhKL.visible=true;
+      fhKL.direction=normalize((viewMatrix*vec4(0.74,0.50,-0.45,0.)).xyz); fhKL.color=vec3(0.50,0.78,1.55)*6.5;
+      RE_Direct(fhKL,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+      fhKL.direction=normalize((viewMatrix*vec4(-0.82,0.32,-0.47,0.)).xyz); fhKL.color=vec3(0.62,0.70,1.25)*3.2;
+      RE_Direct(fhKL,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); }
+  #endif
     reflectedLight.directDiffuse+=fhRim*(1.-fhMet)+vec3(1.1,0.35,0.85)*fhFr*(1.-fhMet)*clamp(dot(fhWn2,vec3(-0.85,0.1,-0.5))*1.4+0.1,0.,1.)*0.3;
     reflectedLight.directSpecular+=fhRim*fhMet; }
 #endif
@@ -307,7 +317,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60}); sun.shadow.normalBias=0.06; sun.shadow.bias=-0.0005;   // keeps a lit surface from shadowing itself in a fine weave where the light meets it at a slant
 scene.add(sun, sun.target);
 // and the moon itself, low in the sky behind the track: a pale disc with a soft halo, carried along with the camera so it is always out there
-const moon=(()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d'); let g=x.createRadialGradient(128,128,30,128,128,128); g.addColorStop(0,'rgba(150,190,255,0.55)'); g.addColorStop(0.35,'rgba(110,160,255,0.16)'); g.addColorStop(1,'rgba(90,140,255,0)'); x.fillStyle=g; x.fillRect(0,0,256,256);
+const moon=(()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d'); let g=x.createRadialGradient(128,128,30,128,128,128); g.addColorStop(0,'rgba(150,190,255,0.30)'); g.addColorStop(0.35,'rgba(110,160,255,0.08)'); g.addColorStop(1,'rgba(90,140,255,0)'); x.fillStyle=g; x.fillRect(0,0,256,256);
   g=x.createRadialGradient(112,112,4,128,128,44); g.addColorStop(0,'#ffffff'); g.addColorStop(0.7,'#dfeaff'); g.addColorStop(1,'#b9cffb'); x.fillStyle=g; x.beginPath(); x.arc(128,128,42,0,7); x.fill();
   x.fillStyle='rgba(120,150,210,0.28)'; for(const [mx,my,mr] of [[114,118,9],[140,112,6],[134,142,11],[108,140,5],[150,132,4]]){ x.beginPath(); x.arc(mx,my,mr,0,7); x.fill(); }   // a few seas
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,color:new THREE.Color(1.9,2.1,2.6),transparent:true,depthWrite:false,fog:false,toneMapped:false})); sp.scale.setScalar(24); sp.renderOrder=-5; scene.add(sp); return sp; })();
@@ -383,17 +393,17 @@ const WOOD=`// blond boards (think white oak or maple under a gloss lacquer): on
     float id=th(vec2(pi,mod(pj,2.)+5.),vec2(20.,9.));
     float warp=tfbm(vec2(U*0.75+id*3.,V*2.5),vec2(3.,10.));                                  // the slow wander of the grain along a board
     float rings=0.5+0.5*sin(6.2831853*(V*10.+warp*2.2+id*4.));                                // growth lines, a few to a board
-    float pores=tfbm(vec2(U*2.,V*40.),vec2(8.,160.));                                         // fine streaks, long in the direction of the grain
+    float pores=tfbm(vec2(U*1.5,V*16.),vec2(6.,64.));                                         // fine streaks, long in the direction of the grain
     float fig=tfbm(vec2(U*1.5+id*9.,V*6.),vec2(6.,24.));                                      // ribbon figure: a slow shimmer across the board
-    vec3 c=mix(vec3(0.60,0.43,0.24),vec3(0.80,0.63,0.39),rings*0.45+fig*0.55); c=mix(c,vec3(0.42,0.28,0.14),smoothstep(0.5,0.85,pores)*0.6); c*=0.74+0.46*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
+    vec3 c=mix(vec3(0.70,0.54,0.32),vec3(0.86,0.71,0.46),rings*0.30+fig*0.70); c=mix(c,vec3(0.36,0.13,0.09),smoothstep(0.55,0.9,pores)*0.38); c*=0.82+0.30*id;   /* board to board the tone swings widely, as real mahogany does: that is what makes the floor read as boards */
     float seam=min(min(fv,1.-fv)*0.2,min(fu,1.-fu)*2.), sm=1.-smoothstep(0.0025,0.0065,seam);
     // the finish is not one even gloss. Each board took the lacquer a little differently; the open pores along the grain stay matte; and the floor has been walked
     // on, so there are duller, scuffed patches and fine scratches across it. All of that is in the roughness map, and it is what the light picks out as it moves.
     float boardR=th(vec2(pi+3.,mod(pj,2.)+11.),vec2(20.,13.)); float wear=smoothstep(0.42,0.7,tfbm(uv*3.+9.,vec2(3.))); float scuff=smoothstep(0.6,0.75,tfbm(vec2(uv.x*6.+uv.y*40.,uv.y*6.-uv.x*40.)*1.5,vec2(69.,69.)));
     float pr=smoothstep(0.45,0.8,pores);
-    float edge=(1.-smoothstep(0.006,0.016,seam))*(1.-sm); c*=1.-0.45*edge;                       // each board's eased edge sits in a thin shadow, so the boards read as boards
-    col=mix(c,vec3(0.93,0.88,0.76),sm);                                                        // the joints are filled with a cream grout
-    h=1.-0.35*sm+0.10*rings-0.22*pr-0.05*scuff;                                                // grain you can feel: the pores are cut in, the growth lines stand a little proud
+    float edge=(1.-smoothstep(0.006,0.016,seam))*(1.-sm); c=mix(c,vec3(0.30,0.10,0.07),0.6*edge);                       // each board's eased edge sits in a thin shadow, so the boards read as boards
+    col=mix(c,vec3(0.20,0.065,0.045),sm);                                                        // the joints are filled with a cream grout
+    h=1.-0.35*sm+0.05*rings-0.10*pr-0.03*scuff;                                                // grain you can feel: the pores are cut in, the growth lines stand a little proud
     r=mix(clamp(0.10+0.22*boardR+0.38*pr+0.30*wear+0.22*scuff-0.08*fig,0.06,0.95),0.85,sm); }`;
 const MARBLE=`// white marble with soft grey clouding, long drifting veins and a few fine gold ones. It is painted near white so each level's pastel can tint it
   float vein(vec2 p,vec2 dir,float fq,float wob,float sharp){ float w=tfbm(p*3.,vec2(3.)); float w2=tfbm(p*7.+3.7,vec2(7.)); float s=abs(sin(3.14159265*(dot(p,dir)*fq+wob*(w-0.5)*2.+0.6*(w2-0.5)))); return pow(1.-s,sharp); }
@@ -457,17 +467,17 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
 // the pores. The pattern is worked out at every point from where it is on the floor, so it is sharp however close the camera comes, and it runs along each
 // board and breaks at each joint. Under it lie the painted maps for the boards themselves (tone, figure, joints, wear). The finish is oil, not lacquer: no
 // glassy coat over the top, because an even coat is exactly what makes a floor look like vinyl.
-function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(1.3,1.3),roughness:1,metalness:0,envMap:metalEnv,envMapIntensity:0.4,side:THREE.DoubleSide}); m.defines={FH_NORIM:''}; m.color.set(0xc9995a);   /* walnut, not pale oak: deeper and warmer, so the boards sit back and the bright things in front of them carry the picture */
+function woodMat(){ const m=new THREE.MeshStandardMaterial({map:TX.wood.map,roughnessMap:TX.wood.rough,normalMap:TX.wood.normal,normalScale:new THREE.Vector2(0.5,0.5),roughness:1,metalness:0,envMap:metalEnv,envMapIntensity:0.4,side:THREE.DoubleSide}); m.defines={FH_NORIM:''}; m.color.set(0xffeccf);   /* blond boards; the dark in them is a mahogany stain that has settled into the joints, the open grain and the worn places */
   m.onBeforeCompile=sh=>{ sh.uniforms.fhN=noiseU; sh.uniforms.fhLite=liteU;
     sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
       uniform sampler2D fhN; uniform float fhLite; varying vec3 fhWp; float fhG0=0.5, fhGk=0.;
-      float fhGrain(vec3 w){ float b=floor(w.z/0.45), o=fract(sin(b*12.9898)*43758.5453)*9.; vec2 q=vec2(w.x*0.22+o,w.z*2.3);          // long along the board, fine across it, shifted board by board
-        return 0.50*texture2D(fhN,q).a+0.30*texture2D(fhN,vec2(q.x*0.5+0.3,q.y*0.37)).b+0.28*texture2D(fhN,vec2(q.x*2.1,q.y*2.7)+0.5).a; }`)
+      float fhGrain(vec3 w){ float b=floor(w.z/0.45), o=fract(sin(b*12.9898)*43758.5453)*9.; vec2 q=vec2(w.x*0.16+o,w.z*1.1);          // long along the board, fine across it, shifted board by board
+        return 0.50*texture2D(fhN,q).a+0.30*texture2D(fhN,vec2(q.x*0.5+0.3,q.y*0.37)).b+0.20*texture2D(fhN,vec2(q.x*1.3,q.y*1.4)+0.5).a+0.04; }`)
     .replace('#include <map_fragment>',`#include <map_fragment>
-      vec3 fhTo=vec3(vMapUv.x*9.-fhWp.x,0.,vMapUv.y*9.-fhWp.z);   /* where this piece of floor takes its boards from, if not from where it lies (stair treads) */ fhG0=fhGrain(fhWp+fhTo); fhGk=smoothstep(0.42,0.70,fhG0); diffuseColor.rgb*=mix(1.10,0.66,fhGk);                                        // open grain is darker`)
+      vec3 fhTo=vec3(vMapUv.x*9.-fhWp.x,0.,vMapUv.y*9.-fhWp.z);   /* where this piece of floor takes its boards from, if not from where it lies (stair treads) */ fhG0=fhGrain(fhWp+fhTo); fhGk=smoothstep(0.42,0.70,fhG0); diffuseColor.rgb=mix(diffuseColor.rgb*1.06,diffuseColor.rgb*vec3(0.62,0.30,0.22),fhGk*0.55);                                        // open grain is darker`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor*0.55+0.17+0.62*fhGk,0.15,0.96);                                                             // and much duller than the wood between it`)
+      roughnessFactor=clamp(roughnessFactor*0.40+0.30+0.30*fhGk,0.22,0.96);                                                             // and much duller than the wood between it`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       if(fhLite<0.5){ vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float px1=max(length(sx),length(sy)), fade=clamp(0.016/max(px1,1e-4),0.,1.);
         vec2 dH=-vec2(smoothstep(0.42,0.70,fhGrain(fhWp+fhTo+sx))-fhGk,smoothstep(0.42,0.70,fhGrain(fhWp+fhTo+sy))-fhGk)*0.0035*fade;             // and it is a dent: the same pattern, read as depth
@@ -697,7 +707,7 @@ const chaseRun=(len,kind)=>{ at(checkpoint,0.8); at(magnet,5.5);   /* chases are
 // real underneath, then twisted (flop on it to go further; land pad to pad), then one big one over the shaft.
 // The first third of every level is run bare: no boxes, no armor box, nothing carried over from the level before. That is where the game is at its most
 // dangerous and its messiest. The armor starts at the gauntlet, a third of the way in, and from there it is his to build and to lose.
-begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); flat(15); S(-11.5,['SPRING','BOXES UP HIGH']); at(spring,-7,0,15,'arc');   /* 1. shown on open floor, where missing it costs nothing */
+begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); S(2,['FULL SPEED','INTO THE SPRING']); flat(26); at(spring,-1.7,0,15,'run'); flat(25);   /* 1. shown on open floor, where missing it costs nothing */
 S(1,['BOUNCE','THE GAP']); flat(5); bpad(12); pit(2.6,5.5); flat(4); at(checkpoint,-2);
 S(1,['SPRING OVER','THE GRATER']); flat(6); at(spring,-1.3,0,15,'arc'); grate(5); even(1); flat(6); at(checkpoint,-2);   /* 2. with something to lose: take the spring and he sails over the grater through the boxes, miss it and he walks onto it */
 S(1.5,['CHEESE GRATER','BOUNCE IT']); flat(5); bpad(12); grate(6.2); even(1); flat(8); at(checkpoint,-0.5);
@@ -1826,7 +1836,7 @@ try{
     const bm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,PN); bm.instanceMatrix=pMesh.instanceMatrix; bm.geometry.setAttribute('aBlood',aBlood); bm.frustumCulled=false;
     blobScene=new THREE.Scene(); blobScene.add(bm);
     postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
-      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},dofF:{value:10},dofK:{value:0},bloomK:{value:1},
+      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},dofF:{value:10},dofK:{value:0},bloomK:{value:0.4},
         flP:{value:[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]},flC:{value:[new THREE.Color(),new THREE.Color(),new THREE.Color()]},flash:{value:0}},
       vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
       fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash,dofF,dofK,bloomK; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
@@ -1865,10 +1875,10 @@ try{
         // gathers the excess brightness from a ring of points around it, near and far, so a thin bright line spreads into a soft halo. The ring is turned by a
         // different amount at every pixel, which trades any pattern for a fine grain.
         vec3 bloom(vec2 uv){ float rot=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))*6.2831853; vec3 a=vec3(0.);   /* a turn that changes smoothly from pixel to pixel in a fine weave: far less speckle than a random one */
-          for(int i=0;i<24;i++){ float fi=float(i)+0.5, an=fi*2.39996+rot, rd=sqrt(fi/24.)*12.; vec3 sc=texture2D(tScene,uv+vec2(cos(an),sin(an))*rd*px).rgb; a+=min(max(sc-1.45,0.),vec3(2.2))*(1.-0.05*rd); }
+          for(int i=0;i<24;i++){ float fi=float(i)+0.5, an=fi*2.39996+rot, rd=sqrt(fi/24.)*12.; vec3 sc=texture2D(tScene,uv+vec2(cos(an),sin(an))*rd*px).rgb; a+=min(max(sc-2.3,0.),vec3(2.2))*(1.-0.05*rd); }
           return a/24.; }
         void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; if(dofK>0.01) c=lens(vUv,c); if(bloomK>0.) c+=min(bloom(vUv)*1.7*bloomK,vec3(2.5)); float f=texture2D(tBlob,vUv).r;
-          if(aoK>0.){ float metal, ao=occl(vUv,metal); c*=1.-aoK*mix(0.62,1.,metal)*ao; }
+          if(aoK>0.){ float metal, ao=occl(vUv,metal); float k=aoK*mix(0.62,1.,metal)*ao; c*=mix(vec3(1.),mix(vec3(0.34,0.13,0.10),vec3(0.),0.35+0.65*metal),k); }   /* where things meet and shut out the light the dark is a deep mahogany, not grey (on metal it stays neutral) */
           c+=min(flare(vUv,flP[0],flC[0])+flare(vUv,flP[1],flC[1])+flare(vUv,flP[2],flC[2]),vec3(3.)); c=mix(c,vec3(1.4,1.3,1.15),clamp(flash,0.,0.85));
           { float cr=length((vUv-0.5)*2.)*0.70710678; c*=mix(1.,gain,mix(0.15,1.,clamp((cr-0.2)/0.65,0.,1.))); }   /* the light the mask takes is put back only where the mask is: all of it at the edges, 15% of it in the middle */
             // the phosphor mask on top of the picture takes light away; this puts it back
@@ -2185,7 +2195,7 @@ function gummyMat(hex){ const m=new THREE.MeshStandardMaterial({color:hex,roughn
   m.customProgramCacheKey=()=>'gummy'; return m; }
 const boxMats=[0xff5d8f,0x7fd6c2,0xffd166,0xc9b8f0,0xff8fb1,0x8fd3ff,0xff9a62].map(h=>gummyMat(h));   
 function makeCrate([x,y,z,h,sky]){
-  const rb=dynBox(x,y,z,h,h,h,M.crate,0.2); const col=rb.collider(0); if(sky){ rb.setGravityScale(0,true); rb.setLinearDamping(3.5); rb.setAngularDamping(3.5); }   /* a sky box hangs where it was put until something smashes it */
+  const rb=dynBox(x,y,z,h,h,h,M.crate,0.2); const col=rb.collider(0); if(sky){ col.setDensity(0.04); rb.recomputeMassPropertiesFromColliders(); /* light as a paper lantern, so flying through one does not knock him off his path */ rb.setGravityScale(0,true); rb.setLinearDamping(3.5); rb.setAngularDamping(3.5); }   /* a sky box hangs where it was put until something smashes it */
   { const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=boxMats[Math.abs(Math.round(x*7.3+y*3.1+z*5.7))%boxMats.length]; }
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
   const pr={type:'crate',body:rb,mesh:links[links.length-1].mesh,col,h,alive:true}; props.push(pr); propByCol.set(col.handle,pr);
@@ -2968,6 +2978,7 @@ function spring(x,z=0,power=15,boxes){ if(typeof z!=="number") z=0; if(typeof po
   // What the spring is for: boxes hung in the air where only the spring can take him. 'arc' is six boxes strung along the path a running bunny flies (one
   // plate's worth); 'high' is a row of ten, far above that, which only a super bounce (flop as it fires) reaches.
   if(boxes==='arc') for(const [dx,dy] of [[0.8,3.0],[1.5,4.3],[2.2,5.4]]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);
+  if(boxes==='run') for(const [dx,dy] of [[2.0,4.6],[4.6,6.4],[7.2,7.1],[7.2,8.0],[9.7,7.0],[9.7,8.0],[12.2,6.0],[12.2,7.1],[14.6,4.2],[14.6,5.4]]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);   /* twenty boxes on the path he flies when he hits the spring at a full run (measured: 10.5 m/s in, 8 m up, 19 m along) */
   if(boxes==='high') for(const dx of [1.0,2.1,3.2,4.3,5.4]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+10.4,z+dz,0.42,1]);   /* a ceiling of them, long enough that he goes through it whatever speed he came in at */
   const add=(geo,m,py,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.y=py; o.castShadow=true; o.receiveShadow=true; par.add(o); return o; };
   add(new THREE.CylinderGeometry(0.62,0.7,0.07,28),padBaseM,0.035);
@@ -2978,11 +2989,13 @@ function spring(x,z=0,power=15,boxes){ if(typeof z!=="number") z=0; if(typeof po
   springs.push({x,z,y,power,coil,cap,h:SPR_H,v:0,cd:0,arm:0}); cap.position.y=0.06+SPR_H+0.11; g.scale.set(1.5,1,1.5); }   /* half as wide again as first built (the cap is 2.9 m across); the same height */
 function springTick(){ const t=T.body.translation(), tv=T.body.linvel();
   for(const o of springs){ if(Math.abs(o.x-t.x)>45) continue; o.cd-=DT;
+    if(o.fly>0){ o.fly-=DT; if(dead || impaled.length || Math.abs(tv.x)<Math.abs(o.vx)*0.45) o.fly=0;   /* the boxes on his flight path are there to be flown through: for the length of the flight they do not take his speed along the track (a wall still stops him) */
+      else if(Math.abs(tv.x)<Math.abs(o.vx)) for(const p of B.list){ const lv=p.body.linvel(); p.body.setLinvel({x:lv.x+(o.vx-tv.x),y:lv.y,z:lv.z},true); } }
     const on=Math.hypot(t.x-o.x,t.z-o.z)<1.6 && t.y-o.y<1.75 && t.y-o.y>-0.6;
     if(o.arm>0){ o.arm-=DT; o.h+=(0.16-o.h)*Math.min(1,DT*45); o.v=0;                      // squashed flat under him for a blink
       if(o.arm<=0){ o.v=11;
         if(Math.hypot(t.x-o.x,t.z-o.z)<2.6 && t.y-o.y<2.2 && !impaled.length && !anyGrab()){ const sup=inp.flop && !dead, pw=o.power*(sup?1.35:1);   /* he set it off, so he gets the ride, even if he has run on a step by the time it fires */
-          for(const p of B.list){ if(p.mincedStep!=null || p.impaled) continue; const jr=jointOf(p); if(p!==T && jr && jr.broken) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:pw,z:lv.z*0.4},true); }
+          for(const p of B.list){ if(p.mincedStep!=null || p.impaled) continue; const jr=jointOf(p); if(p!==T && jr && jr.broken) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:pw,z:lv.z*0.4},true); } o.fly=1.7; o.vx=T.body.linvel().x;
           padT=3.5; padAir=true; jumpCD=0.3; tone(0.5,sup?130:160,sup?780:600,0.24,'sine'); tone(0.55,sup?520:420,sup?150:120,0.1,'triangle',0.06); tone(0.3,880,300,0.05,'sine',0.02); gsnd('thud',0.3,1.5); rumble(0.5,120); } } }
     else { if(on && o.cd<=0 && tv.y<1.5 && !impaled.length && !anyGrab()){ o.arm=0.075; o.cd=0.7; tone(0.08,300,120,0.12,'triangle'); }
       o.v+=(-360*(o.h-SPR_H)-6.5*o.v)*DT; o.h+=o.v*DT; if(o.h<0.14){ o.h=0.14; o.v=Math.abs(o.v)*0.3; } }   // and the cap rides its own spring: overshoot, wobble, settle
@@ -3829,7 +3842,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
