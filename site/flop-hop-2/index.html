@@ -234,7 +234,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261225-1547'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261225-2149'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -417,7 +417,7 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
       vec2 fhPlane(vec3 w){ vec3 an=abs(fhWn); return an.y>0.6? w.xz : (an.x>an.z? w.zy+vec2(0.,w.x*0.6) : w.xy); }
       // No single reading of the noise is ever shown on its own, because any one reading repeats. Each size of lump is read two or three times, turned to
       // different angles and at sizes that share no common multiple, and a slow, wide mask decides which reading shows where. The repeats never line up.
-      float fhStucco(vec2 p){ p*=0.3;   /* everything nearly twice the size again: grain about seven centimetres, lumps half a metre */ float m=texture2D(fhN,p*0.021+0.3).g, m2=texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.017+0.7).r;
+      float fhStucco(vec2 p){ p*=0.22; p+=(texture2D(fhN,p*0.0061+0.11).rg-0.5)*7.+(texture2D(fhN,mat2(0.8,0.6,-0.6,0.8)*p*0.019+0.47).gr-0.5)*2.2;   /* a third larger again, and the whole pattern is pulled about by a very slow, wide one first, so no stretch of wall matches another */   /* everything nearly twice the size again: grain about seven centimetres, lumps half a metre */ float m=texture2D(fhN,p*0.021+0.3).g, m2=texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.017+0.7).r;
         float fine=mix(texture2D(fhN,p*0.55).a,texture2D(fhN,mat2(0.8,-0.6,0.6,0.8)*p*0.41+0.31).a,smoothstep(0.38,0.62,m))*0.62+texture2D(fhN,mat2(0.28,0.96,-0.96,0.28)*p*0.47+0.7).a*0.38;
         float lump=mix(texture2D(fhN,mat2(0.6,0.8,-0.8,0.6)*p*0.16+0.17).b,texture2D(fhN,mat2(0.96,-0.28,0.28,0.96)*p*0.123+0.53).b,smoothstep(0.38,0.62,m2));
         return 0.55*fine+0.38*lump+0.20*texture2D(fhN,mat2(0.8,0.6,-0.6,0.8)*p*0.071).b+0.25*texture2D(fhN,p*0.033).r; }`)
@@ -429,7 +429,7 @@ function marbleMat(){ const m=new THREE.MeshStandardMaterial({vertexColors:true,
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       if(fhLite<0.5){ vec3 sx=dFdx(fhWp), sy=dFdy(fhWp); float hx=fhStucco(fhPlane(fhWp+sx)), hy=fhStucco(fhPlane(fhWp+sy));
         float px1=max(length(sx),length(sy)), fade=clamp(0.22/max(px1,1e-4)-0.4,0.,1.);                    // far off the grain is finer than a pixel: the relief eases out instead of sparkling
-        vec2 dH=vec2(hx-fhH0,hy-fhH0)*0.034*fade;                                                      // a soft, shallow relief                                                      // the relief stands about five centimetres at most
+        vec2 dH=vec2(hx-fhH0,hy-fhH0)*0.019*fade;                                                      // a soft, shallow relief                                                      // the relief stands about five centimetres at most
         vec3 vp=-vViewPosition, vSx=dFdx(vp), vSy=dFdy(vp), R1=cross(vSy,normal), R2=cross(normal,vSx); float det=dot(vSx,R1);
         normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2)); }`); };
   m.customProgramCacheKey=()=>'fhstucco'; return m; }
@@ -469,9 +469,9 @@ function worn(m,o={}){ if(!TX.noise || m._worn) return m; m._worn=1; const G=(o.
         // and size. No two stretches of a long plate then get the same stains.
         { vec2 wq=(texture2D(fhN,vec2(q.x*0.031+q.y*0.017,q.z*0.029+q.x*0.007)).rg-0.5)*5.2+(texture2D(fhN,vec2(q.z*0.083-q.x*0.021,q.x*0.077+q.y*0.03)+0.37).gr-0.5)*1.7; q.x+=wq.x; q.z+=wq.y; q.y+=wq.x*0.5; }
         vec4 n1=texture2D(fhN,vec2(q.x*0.19+q.z*0.13,q.z*0.21-q.x*0.11+q.y*0.23)), n2=texture2D(fhN,vec2(q.z*0.53+q.x*0.31+q.y*0.2,q.x*0.47-q.z*0.29)+0.5), n3=texture2D(fhN,vec2(q.x*1.31-q.z*0.83+q.y*0.83,q.z*1.47+q.x*0.71)+0.25);
-        fhGr=smoothstep(0.40,0.72,n1.r*0.45+n2.g*0.35+n3.b*0.2);                              // patches of grime
+        fhGr=smoothstep(0.40,0.72,n1.r*0.30+n2.g*0.38+n3.b*0.32);                              // patches of grime
         fhSc=smoothstep(0.58,0.68,texture2D(fhN,vec2(q.x*0.3+q.z*0.13,q.y*7.+q.z*5.)).a)+0.6*smoothstep(0.6,0.7,texture2D(fhN,vec2(q.x*6.+q.y*4.,q.z*0.35+q.x*0.1)).a);   // hairline scratches
-        diffuseColor.rgb*=(1.-${G}*0.62*fhGr)*(1.-${S}*0.18*fhSc)*mix(vec3(1.),vec3(1.0,0.90,0.76),${G}*0.5*fhGr*n3.r);   // grime darkens and browns it
+        diffuseColor.rgb*=(1.-${G}*0.44*fhGr)*(1.-${S}*0.18*fhSc)*mix(vec3(1.),vec3(1.0,0.90,0.76),${G}*0.5*fhGr*n3.r);   // grime darkens and browns it
         ${dome?'diffuseColor.rgb*=mix(0.16,1.,smoothstep(0.004,0.036,fhLp.y));   /* each scoop is dark where it rises from the plate: dirt and shadow collect there */':''} }`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+${G}*0.5*fhGr+${S}*0.28*fhSc,0.04,1.);`)
@@ -509,9 +509,25 @@ const rollerM=worn(new THREE.MeshStandardMaterial({color:0xd8a531,metalness:1,ro
 if(metalEnv){ M.pole=FIN.brass; M.side=FIN.bronze; }   // every post and rail is brass; the frames of the machines are dark bronze
 if(!metalEnv){ M.metal.metalness=0.6; M.metal.roughness=0.3; }
 // fresnel rim: surfaces turning away from the camera glow a paler shade of their own color, like light caught in fuzz
+const flayU={value:1e6};   // everything above this height (in the world) is drawn skinned; far above everything: nothing is
 function plushify(m){ m.userData.plush=true;
-  m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-    { float fr=pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0),2.4); totalEmissiveRadiance+=mix(diffuseColor.rgb,vec3(1.0),0.55)*fr*0.42; }`); };
+  m.onBeforeCompile=sh=>{ sh.uniforms.fhFlayY=flayU; sh.uniforms.fhN=noiseU;
+    sh.vertexShader=sh.vertexShader.replace(...FH_V).replace(...FH_V2);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float fhFlayY; uniform sampler2D fhN; varying vec3 fhWp; varying vec3 fhLp; float fhMeat=0.;')
+    .replace('#include <color_fragment>',`#include <color_fragment>
+    fhMeat=step(fhFlayY,fhWp.y);
+    if(fhMeat>0.5){ vec3 q=fhLp;                                                              // what is under the skin: muscle, its fibres running the length of each part
+      float fib=texture2D(fhN,vec2(q.x*3.1+q.z*2.3,q.y*0.33)).a, fib2=texture2D(fhN,vec2(q.z*5.7-q.x*1.9,q.y*0.55)+0.4).b, big=texture2D(fhN,vec2(q.x*0.9+q.z*0.7,q.y*0.8-q.z*0.5)+0.13).r;
+      vec3 meat=mix(vec3(0.40,0.025,0.035),vec3(0.80,0.12,0.10),fib); meat=mix(meat,vec3(0.20,0.008,0.016),smoothstep(0.52,0.72,fib2)*0.65);       // dark seams between the bundles
+      meat=mix(meat,vec3(0.94,0.82,0.74),smoothstep(0.63,0.70,texture2D(fhN,vec2(q.x*1.3+q.z*0.9,q.y*0.22)+0.2).a)*0.6);                            // pale sinew
+      meat=mix(meat,vec3(0.95,0.76,0.42),smoothstep(0.66,0.74,texture2D(fhN,vec2(q.z*1.1-q.x*0.7,q.y*1.3)+0.61).g)*0.5);                            // a little fat
+      meat=mix(meat,vec3(0.93,0.90,0.80)*(0.82+0.3*fib),smoothstep(0.60,0.66,big));                                                                // and bone, where the muscle is thin
+      diffuseColor.rgb=meat; }`)
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,0.26,fhMeat);   /* wet */')
+    .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef USE_SHEEN\n material.sheenColor*=1.-fhMeat;   /* no fuzz on it now */\n#endif')
+    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    { float fr=pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0),2.4); totalEmissiveRadiance+=mix(diffuseColor.rgb,vec3(1.0),0.55)*fr*0.42*(1.-0.85*fhMeat); }`); };
+  m.customProgramCacheKey=()=>'fhplush';
   return m; }
 // plush: felt-like fuzz (a fine bump) with a soft pale rim that catches the light at grazing angles
 { const cv=document.createElement('canvas'); cv.width=cv.height=128; const c=cv.getContext('2d'), im=c.createImageData(128,128);
@@ -1062,7 +1078,7 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 // the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
 // lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
 const scoopM=worn(new THREE.MeshStandardMaterial({color:0xdfe5ec,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.55,scratch:0.7,scale:30,dome:true});
-const graterM=worn(new THREE.MeshStandardMaterial({color:0xb4bec9,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2}),{grime:0.9,scratch:0.7,scale:0.8});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const graterM=worn(new THREE.MeshStandardMaterial({color:0xb4bec9,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2}),{grime:0.8,scratch:0.7,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
@@ -2756,7 +2772,7 @@ const bladeP=new THREE.Plane(), XN=new THREE.Vector3(1,0,0), YN=new THREE.Vector
 const bladePlane=(b,t)=>b.axis==='x'?bladeP.setFromNormalAndCoplanarPoint(XN,cutV.set(b.x,t.y,t.z)):b.axis==='z'?bladeP.setFromNormalAndCoplanarPoint(ZN,cutV.set(t.x,t.y,b.z)):bladeP.setFromNormalAndCoplanarPoint(YN,cutV.set(t.x,b.y,t.z));
 function bladeTick(){
   const tx=T.body.translation().x; let budget=2; /* cuts allowed this step; any more wait for the next one, a sixtieth of a second later */
-  for(const b of blades){ if(Math.abs((b.cx??b.x)-tx)>(b.reach||9)) continue; b.update();
+  for(const b of blades){ const bd=Math.abs((b.cx??b.x)-tx); if(bd>42) continue; b.update(); if(bd>(b.reach||9)) continue;   /* every blade within 42 m is kept moving, so it is already at work when it comes into view; only the ones he can reach are tested for a hit */
     // A blade cuts a part if the blade's plane passes through any of it, not only through its middle. Each part used to be judged as a small ball at its
     // centre, as wide as the part is thin, so a blade crossing the lower half of a thigh or the bottom of the torso went through it and did nothing. Now the
     // part's real reach along the blade's direction is worked out from its shape and the way it is turned at that instant.
@@ -2923,12 +2939,30 @@ function magnetTick(){ const t=T.body.translation();
     m.beam.visible=live || warn; m.bm.opacity=live?0.075+0.02*Math.sin(simT*5):0.03*(0.5+0.5*Math.sin(simT*22));   // faint; before it comes back on it shimmers in m.coil.material.emissiveIntensity=live?1.6+0.9*Math.sin(simT*14):0.15;
     m.rings.forEach((r,k)=>{ const u=(simT*0.9+k/4)%1; r.position.y=0.1+u*(m.H-0.9); r.scale.setScalar(1.15-0.3*u); r.material.opacity=(live?0.22:0.06)*Math.sin(Math.PI*u); });
     if(live!==was && Math.abs(t.x-m.x)<16){ if(live){ tone(0.3,60,130,0.1,'sawtooth'); tone(0.12,900,1300,0.05,'square'); } else tone(0.2,130,50,0.07,'sawtooth'); }
-    const under=Math.abs(t.x-m.x)<0.9; if(!under || !live || inp.flop){ if(Math.abs(t.x-m.x)>2.5) m.on=false; continue; } if(m.on || dead || !armor.length) continue; m.on=true;   // once per pass
+    const under=Math.hypot(t.x-m.x,t.z)<1.1 && t.y<m.y;   /* the pull is the column of light and nothing else. It used to reach right across the track, wall to wall, so going round the light still cost a third of the suit */
+    if(!under || !live || inp.flop){ if(Math.hypot(t.x-m.x,t.z)>2.5) m.on=false; continue; } if(m.on || dead) continue;
+    if(!armor.length){ if(!flayed && !pg()){ m.on=true; flay(m); } continue; }   /* nothing left to take but the skin */
+    m.on=true;   // once per pass
     // it takes a third of what he is wearing, outermost plates first
     const take=armor.slice().sort((p,q)=>tierOf(q)-tierOf(p)).slice(0,Math.ceil(armor.length/3)); let i=0;   // the outer third, rounded up
     for(const a of take){ const rb=chinkOff(a,i<14?1:2); i++; if(rb){ const q=rb.translation(); rb.setGravityScale(-1.2,true); rb.setLinvel({x:(m.x-q.x)*2.5,y:(m.y-q.y)*2.2+3,z:-q.z*2},true); } }
     hype('MAGNET!  -'+take.length+' ARMOR');
     armorT=0; armorAt(1e12); armorHud(); sparks({x:m.x,y:m.y,z:0},60,1); tone(0.5,90,900,0.2,'sawtooth'); tone(0.35,1400,200,0.1,'square'); gsnd('metalH',0.8,1.3); gsnd('metal',0.7,1.6,0.05); shake=Math.max(shake,0.4); } }
+// ===== skinned =====
+// With no armor on, the magnet takes the next layer down: his skin. It peels from the head downward and flies up to the magnet in pieces, and what is left
+// is the bunny underneath, muscle and sinew and patches of bone, eyes still in. He plays on like that until he is put back together at a checkpoint.
+let flayed=false, flayT=-1, flayTop=0, flayDrip=0; const pelts=[], peltM=new THREE.MeshStandardMaterial({color:0xf08fbc,roughness:1,side:THREE.DoubleSide});
+function flay(m){ flayed=true; flayT=0; const t=T.body.translation(); flayTop=t.y+1.7;
+  for(const p of B.list){ const jr=jointOf(p); if(p!==T && (!jr || jr.broken)) continue; const o=new THREE.Mesh(p.mesh.geometry,peltM); { const bt=p.body.translation(), bq=p.body.rotation(); o.position.set(bt.x,bt.y,bt.z); o.quaternion.set(bq.x,bq.y,bq.z,bq.w); o.scale.copy(p.mesh.scale).multiplyScalar(1.04); } o.visible=false; scene.add(o);
+    pelts.push({o,from:o.position.clone(),s0:o.scale.clone(),to:new THREE.Vector3(m.x+rnd(-0.3,0.3),m.y-0.2,rnd(-0.3,0.3)),t:-Math.max(0,(flayTop-o.position.y)/3.4)*0.42,spin:new THREE.Vector3(rnd(-9,9),rnd(-9,9),rnd(-9,9))}); }
+  blood(V(t),46,3.4); hype('SKINNED!'); popText(V(t),pick(['SKINNED!','PEELED!','NUDE!','RRRIP!'])); gsnd('rip',1,0.7); gsnd('rip',0.8,1.1,0.12); sfx.splat(1.2); whimper(1); hitstop=0.14; shake=Math.max(shake,0.8); rumble(1,320);
+  tone(0.5,90,900,0.2,'sawtooth'); }
+function unflay(){ flayed=false; flayT=-1; flayU.value=1e6; for(const q of pelts) scene.remove(q.o); pelts.length=0; }
+function flayTick(){ if(flayT>=0){ flayT+=DT; const k=Math.min(1,flayT/0.42); flayU.value=k>=1?-1e6:flayTop-3.4*k; if(k>=1 && !pelts.length) flayT=-1; }
+  for(let i=pelts.length-1;i>=0;i--){ const q=pelts[i]; q.t+=DT; if(q.t<0) continue; const u=Math.min(1,q.t/0.5), e=u*u; q.o.visible=true; q.o.position.lerpVectors(q.from,q.to,e); q.o.position.y+=Math.sin(u*Math.PI)*0.5;
+    q.o.scale.copy(q.s0).multiplyScalar(1.04-0.7*e); q.o.scale.y*=1-0.5*Math.sin(u*Math.PI); q.o.rotation.x+=q.spin.x*DT*u; q.o.rotation.y+=q.spin.y*DT*u; q.o.rotation.z+=q.spin.z*DT*u;
+    if(u>=1){ scene.remove(q.o); pelts.splice(i,1); } }
+  if(flayed && !dead && !pg()){ flayDrip-=DT; if(flayDrip<=0){ flayDrip=rnd(0.25,0.6); const p=pick(B.list), q=p.body.translation(); blood({x:q.x,y:q.y,z:q.z},2,0.6); } } }   /* and he drips */
 // ===== armor =====
 // Gold plates the bunny wears: a chest plate, a helmet and two shoulder guards. Each plate takes one thing that would have hurt him (a blade, a spike,
 // an arrow, a grater, a limb being torn off) and is knocked off in a shower of sparks instead, and he is safe for a moment after. Plates come from the
@@ -3282,7 +3316,7 @@ function physStep(){
   world.step(eq); limbClamp();
   for(const l of links){ const t=l.body.translation(), q=l.body.rotation(), fresh=!l.c; if(fresh){ l.c=new Float32Array(7); l.p=new Float32Array(7); }
     const c=l.c; c[0]=t.x;c[1]=t.y;c[2]=t.z;c[3]=q.x;c[4]=q.y;c[5]=q.z;c[6]=q.w; if(fresh) l.p.set(c); }
-  handleEvents(); ramDig(); brickSettle(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); magnetTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
+  handleEvents(); ramDig(); brickSettle(); spikeCheck(); arrowTick(goreClock); impaleTick(); bladeTick(); chaseTick(); ravineTick(); fh2Tick(); armorTick(); magnetTick(); flayTick(); launched=false; goreClock+=DT; stepN++; updateParticles(DT); record();
   if(pending && grindT<0.8) pending=null;   /* being grated is shown live, all the way through, not cut to a replay */
   if(pending && stepN>=pending.step+84) startReplay(); // 0.75 s before the moment and 1.4 s after it
 }
@@ -3351,7 +3385,7 @@ function updateDoll(){
 function die(why){ if(dead) return; dead=true; deadT=0; deadWhy=why; clearGrabOn(null); rumble(1,350); try{ hookDeath(); }catch(_){}
  }
 function repairBunny(){
-  clearCuts();
+  clearCuts(); unflay();
   for(const jr of B.joints){
     if(jr.broken){ jr.joint=mkJoint(jr.kind,jr.la,jr.lb,jr.parent.body,jr.child.body); jr.broken=false; }
     jr.loose=false; jr.stumps.length=0; jr.child.col.setCollisionGroups(G_BUNNY); B.colliders.add(jr.child.col.handle);
@@ -3539,8 +3573,16 @@ async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
   }catch(e){ console.warn('headset',e); const el=$('xrNote'); if(el) el.textContent='Could not start: '+(e && e.message||e); } }
 if(navigator.xr){ const mk=(mode,label)=>navigator.xr.isSessionSupported(mode).then(ok=>{ if(!ok) return; const bar=$('xrBar'); bar.style.display='flex'; const b=document.createElement('button'); b.textContent=label; b.onclick=()=>xrStart(mode); bar.insertBefore(b,$('xrNote')); }).catch(()=>{});
   mk('immersive-ar','Play on your table (mixed reality)').then(()=>mk('immersive-vr','Play in VR')); }
-const nextFrame=()=>{ if(!xr.on) requestAnimationFrame(frame); };
-function frame(now){
+let frameQueued=false, frameErrs=0;
+const nextFrame=()=>{ frameQueued=true; if(!xr.on) requestAnimationFrame(frame); };
+// One bad frame must not stop the game. If anything in a frame fails, the failure is written in small red type at the foot of the screen (so it can be
+// read off a screenshot) and the next frame is asked for all the same. Before this, a single failure anywhere left the picture frozen for good.
+function frame(now){ frameQueued=false;
+  try{ frameBody(now); }
+  catch(e){ frameErrs++; try{ console.error(e); let el=$('ferr'); if(!el){ el=document.createElement('div'); el.id='ferr'; el.style.cssText='position:fixed;left:8px;right:8px;bottom:6px;z-index:99;font:11px/1.3 monospace;color:#ff6b6b;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre-wrap'; document.body.appendChild(el); }
+      el.textContent='v'+BUILD+' error x'+frameErrs+': '+(e&&e.message||e)+' '+String(e&&e.stack||'').split('\n').slice(1,3).join(' ').replace(/https?:\/\/[^ )]*\//g,'').slice(0,220); }catch(_){}
+    if(!frameQueued) nextFrame(); } }
+function frameBody(now){
   pollPad();
   if(paused){ last=now; if(xr.on){ xrFrame(0.016); draw(); } else if(now-pauseDraw>300){ pauseDraw=now; draw(); } nextFrame(); return; }   /* a headset has to be given a picture every frame, paused or not */ // frozen: the clock, physics, replays and the level timer all wait
   if(now>4000 && now-last<1000 && t0!==null) worstMs=Math.max(worstMs,now-last);   /* the longest single frame of this run, shown beside the frame rate */
@@ -3712,7 +3754,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
