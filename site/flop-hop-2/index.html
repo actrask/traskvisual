@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0439'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0444'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -829,8 +829,8 @@ function sign(x,lines,dy=0,alt=false){
   if(lines.join(' ').includes('GRATER')){ sharp.push(m); soft.push(sign(x,lines.map(t=>t.replace('CHEESE ','').replace(/GRATERS?/,'JELLY')),dy,true)); }
   const put=(geo,mt,px,py,pz,sh=true)=>{ const o=new THREE.Mesh(geo,mt); o.position.set(px,py,pz); o.castShadow=sh; scene.add(o); return o; };
   put(SIGN.box,M.side,x,Y,Z); put(SIGN.bezel,M.side,x,Y,Z+0.08); put(SIGN.neon,SIGN.neonM,x,Y,Z+0.15,false);
-  for(const dx of [-2.05,2.05]){ const h=Y-gy(x)+1.0, y0=gy(x); const po=put(SIGN.post,M.pole,x+dx,y0,Z-0.14); po.scale.y=h;
-    put(SIGN.foot,M.side,x+dx,y0,Z-0.14); put(SIGN.ball,M.pole,x+dx,y0+h+0.07,Z-0.14); for(const cy of [-0.7,0.7]) put(SIGN.clamp,M.side,x+dx,Y+cy,Z-0.12); }
+  for(const dx of [-2.05,2.05]){ const h=Y-gy(x)+1.0, y0=gy(x); const po=put(SIGN.post,M.pole,x+dx,y0-9,Z-0.14); po.scale.y=h+9;   /* the posts stand just behind the track's back edge, so they run on down past it out of sight: no foot hanging in the air */
+    put(SIGN.ball,M.pole,x+dx,y0+h+0.07,Z-0.14); for(const cy of [-0.7,0.7]) put(SIGN.clamp,M.side,x+dx,Y+cy,Z-0.12); }
 }
 // the parts every sign is built from, made once: a shallow housing, a stepped bezel round the screen, a neon tube bent round the bezel, and turned posts with a foot, clamps and a ball on top
 const SIGN=(()=>{ const rr=(w,h,r)=>{ const sh=new THREE.Shape(); sh.moveTo(-w/2+r,-h/2); sh.lineTo(w/2-r,-h/2); sh.absarc(w/2-r,-h/2+r,r,-Math.PI/2,0); sh.lineTo(w/2,h/2-r); sh.absarc(w/2-r,h/2-r,r,0,Math.PI/2); sh.lineTo(-w/2+r,h/2); sh.absarc(-w/2+r,h/2-r,r,Math.PI/2,Math.PI); sh.lineTo(-w/2,-h/2+r); sh.absarc(-w/2+r,-h/2+r,r,Math.PI,Math.PI*1.5); return sh; };
