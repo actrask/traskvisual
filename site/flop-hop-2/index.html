@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-0427'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-0439'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -402,7 +402,7 @@ const WOOD=`// blond boards (think white oak or maple under a gloss lacquer): on
     float boardR=th(vec2(pi+3.,mod(pj,2.)+11.),vec2(20.,13.)); float wear=smoothstep(0.42,0.7,tfbm(uv*3.+9.,vec2(3.))); float scuff=smoothstep(0.6,0.75,tfbm(vec2(uv.x*6.+uv.y*40.,uv.y*6.-uv.x*40.)*1.5,vec2(69.,69.)));
     float pr=smoothstep(0.45,0.8,pores);
     float edge=(1.-smoothstep(0.006,0.016,seam))*(1.-sm); c=mix(c,vec3(0.30,0.10,0.07),0.6*edge);                       // each board's eased edge sits in a thin shadow, so the boards read as boards
-    col=mix(c,vec3(0.20,0.065,0.045),sm);                                                        // the joints are filled with a cream grout
+    col=mix(c,vec3(0.80,0.70,0.54),sm);   /* a light sand grout in the joints; the mahogany sits on the board edge beside it */                                                        // the joints are filled with a cream grout
     h=1.-0.35*sm+0.05*rings-0.10*pr-0.03*scuff;                                                // grain you can feel: the pores are cut in, the growth lines stand a little proud
     r=mix(clamp(0.10+0.22*boardR+0.38*pr+0.30*wear+0.22*scuff-0.08*fig,0.06,0.95),0.85,sm); }`;
 const MARBLE=`// white marble with soft grey clouding, long drifting veins and a few fine gold ones. It is painted near white so each level's pastel can tint it
@@ -803,7 +803,7 @@ const slideCols = new Set();
     if(o.col) g.setAttribute('color',new THREE.Float32BufferAttribute(o.col,3)); g.computeVertexNormals(); const m=new THREE.Mesh(g,mt); m.receiveShadow=true; m.castShadow=true; scene.add(m); if(k==='stoneF') frontSide.push(m); }
   // the posts down each side are two sets, so the headset can leave out the set on the player's side (and the wall under it): there the player
   // sits just outside the near edge of the track, and anything standing on that edge would be in the way
-  for(const z of [-W,W]){ const posts=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045,0.045,0.8,6),M.pole,Math.ceil((X1-X0)/1.6)+2); let n=0;
+  for(const z of [-W,W]){ const posts=new THREE.InstancedMesh(fencePostGeo(),M.pole,Math.ceil((X1-X0)/1.6)+2); let n=0;
     for(let x=X0+0.2;x<X1;x+=1.6){ LM.makeTranslation(x,gy(x)+0.38,z); posts.setMatrixAt(n++,LM); }
     posts.count=n; posts.castShadow=true; scene.add(posts); if(z>0) frontSide.push(posts); }
 }
@@ -812,18 +812,37 @@ function sign(x,lines,dy=0,alt=false){
     const free=(c,gap)=>!tallX.some(t=>Math.abs(t-c)<gap) && !signX.some(t=>Math.abs(t-c)<5.6); let best=null;
     for(const gap of [3.1,0]){ for(let d=0;d<=16 && best===null;d+=0.4) for(const c of [x-d,x+d]) if(c>X0+3 && c<X1-3 && free(c,gap)){ best=c; break; } if(best!==null) break; }
     if(best!==null) x=best; signX.push(x); }
-  const cv=document.createElement('canvas'); cv.width=1024; cv.height=448; const c=cv.getContext('2d'); c.scale(2,2);
-  c.fillStyle='#16242d'; c.fillRect(0,0,512,224); c.strokeStyle='#ff2bd6'; c.lineWidth=12; c.strokeRect(6,6,500,212);
-  c.fillStyle='#fff35c'; c.textAlign='center'; c.textBaseline='middle';
-  const fs=lines.length>1?64:84; c.font=`900 ${fs}px "Arial Black",Impact,sans-serif`;
-  lines.forEach((t,i)=>c.fillText(t,256,112+(i-(lines.length-1)/2)*(fs+10),480));
-  const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(5.19,2.28),new THREE.MeshBasicMaterial({map:tx}));
-  m.position.set(x,gy(x)+3.28+dy,-W+0.05); scene.add(m);
+  // The face is a board of LEDs: the words are drawn small, and every dot of that drawing becomes one round lamp with a dark gap round it.
+  const cv=document.createElement('canvas'); cv.width=448; cv.height=192; const c=cv.getContext('2d');
+  c.fillStyle='#000'; c.fillRect(0,0,448,192); c.fillStyle='#ffe94a'; c.textAlign='center'; c.textBaseline='middle';
+  const fs=lines.length>1?68:92; c.font=`900 ${fs}px "Arial Black",Impact,sans-serif`;
+  lines.forEach((t,i)=>c.fillText(t,224,99+(i-(lines.length-1)/2)*(fs+8),424));
+  const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.generateMipmaps=false; tx.minFilter=tx.magFilter=THREE.LinearFilter;
+  const lm=new THREE.MeshBasicMaterial({map:tx}); lm.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
+    { vec2 G=vec2(112.,48.), q=vMapUv*G, cell=floor(q), f=fract(q)-0.5; vec3 tc=texture2D(map,(cell+0.5)/G).rgb; float on=smoothstep(0.10,0.45,max(tc.r,tc.g));
+      float lamp=smoothstep(0.46,0.26,length(f)); lamp=mix(lamp,0.5,smoothstep(0.30,0.65,fwidth(q.x)));       /* from far off, where a lamp is smaller than a dot of the screen, the board goes to its even average and does not shimmer */
+      float row=0.86+0.14*step(0.5,fract(cell.y*0.5));                                                          /* every other row a touch dimmer, as on a real driven panel */
+      diffuseColor.rgb=vec3(0.008,0.011,0.016)+vec3(0.030,0.034,0.044)*lamp*(1.-on)+tc*on*(lamp*2.5*row+0.16); }`); };
+  const m=new THREE.Mesh(SIGN.face,lm); const Y=gy(x)+3.28+dy, Z=-W+0.1;
+  m.position.set(x,Y,Z+0.122); scene.add(m);
   if(alt) return m;
   if(lines.join(' ').includes('GRATER')){ sharp.push(m); soft.push(sign(x,lines.map(t=>t.replace('CHEESE ','').replace(/GRATERS?/,'JELLY')),dy,true)); }
-  for(const dx of [-2,2]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.4+dy,6),M.pole); p.position.set(x+dx,gy(x)+(2.4+dy)/2,-W+0.04); scene.add(p); }
+  const put=(geo,mt,px,py,pz,sh=true)=>{ const o=new THREE.Mesh(geo,mt); o.position.set(px,py,pz); o.castShadow=sh; scene.add(o); return o; };
+  put(SIGN.box,M.side,x,Y,Z); put(SIGN.bezel,M.side,x,Y,Z+0.08); put(SIGN.neon,SIGN.neonM,x,Y,Z+0.15,false);
+  for(const dx of [-2.05,2.05]){ const h=Y-gy(x)+1.0, y0=gy(x); const po=put(SIGN.post,M.pole,x+dx,y0,Z-0.14); po.scale.y=h;
+    put(SIGN.foot,M.side,x+dx,y0,Z-0.14); put(SIGN.ball,M.pole,x+dx,y0+h+0.07,Z-0.14); for(const cy of [-0.7,0.7]) put(SIGN.clamp,M.side,x+dx,Y+cy,Z-0.12); }
 }
+// the parts every sign is built from, made once: a shallow housing, a stepped bezel round the screen, a neon tube bent round the bezel, and turned posts with a foot, clamps and a ball on top
+const SIGN=(()=>{ const rr=(w,h,r)=>{ const sh=new THREE.Shape(); sh.moveTo(-w/2+r,-h/2); sh.lineTo(w/2-r,-h/2); sh.absarc(w/2-r,-h/2+r,r,-Math.PI/2,0); sh.lineTo(w/2,h/2-r); sh.absarc(w/2-r,h/2-r,r,0,Math.PI/2); sh.lineTo(-w/2+r,h/2); sh.absarc(-w/2+r,h/2-r,r,Math.PI/2,Math.PI); sh.lineTo(-w/2,-h/2+r); sh.absarc(-w/2+r,-h/2+r,r,Math.PI,Math.PI*1.5); return sh; };
+  const box=new THREE.ExtrudeGeometry(rr(5.5,2.62,0.16),{depth:0.16,bevelEnabled:true,bevelSize:0.03,bevelThickness:0.03,bevelSegments:2,curveSegments:6}); box.translate(0,0,-0.08);
+  const ring=rr(5.5,2.62,0.16); ring.holes.push(rr(4.96,2.12,0.05)); const bezel=new THREE.ExtrudeGeometry(ring,{depth:0.06,bevelEnabled:true,bevelSize:0.035,bevelThickness:0.035,bevelSegments:2,curveSegments:6});
+  const pts=rr(5.24,2.38,0.13).getPoints(8).map(p=>new THREE.Vector3(p.x,p.y,0)); const neon=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true,'catmullrom',0.02),160,0.032,6,true);
+  const post=new THREE.CylinderGeometry(0.05,0.066,1,12); post.translate(0,0.5,0);
+  const foot=new THREE.LatheGeometry([[0,0],[0.2,0],[0.2,0.04],[0.12,0.07],[0.1,0.2],[0.075,0.24],[0,0.24]].map(([r,y])=>new THREE.Vector2(r,y)),16);
+  return {face:new THREE.PlaneGeometry(4.96,2.12),box,bezel,neon,post,foot,ball:new THREE.SphereGeometry(0.085,14,10),clamp:new THREE.BoxGeometry(0.2,0.12,0.14),
+    neonM:new THREE.MeshBasicMaterial({color:new THREE.Color(2.9,0.22,2.0)})}; })();
+// a fence post, turned on a lathe: a foot, a waisted shaft, a collar and a ball
+function fencePostGeo(){ const g=new THREE.LatheGeometry([[0,-0.4],[0.085,-0.4],[0.085,-0.36],[0.055,-0.33],[0.042,-0.1],[0.034,0.24],[0.058,0.27],[0.058,0.3],[0.03,0.32],[0.065,0.37],[0.07,0.41],[0.045,0.46],[0,0.47]].map(([r,y])=>new THREE.Vector2(r,y)),10); return g; }
 function checkpoint(x,l){ checkpoints.push({x, lv:l, pos:new THREE.Vector3(x+1,gy(x+1)+1.2,0)}); }   // a checkpoint is a place, not a thing: nothing stands there to mark it
 function goal(x,l){
   const carrot = new THREE.Group();
@@ -1123,8 +1142,8 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 // spikes: anything low over a zone gets hit (see spikeCheck)
 // the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
 // lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
-const scoopM=worn(new THREE.MeshStandardMaterial({color:0x9aa5b3,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.55,scratch:0.7,scale:30,dome:true});
-const graterM=worn(new THREE.MeshStandardMaterial({color:0x56606e,metalness:0.55,roughness:0.36,envMap:metalEnv,envMapIntensity:1.2}),{grime:0.8,scratch:0.7,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const scoopM=worn(new THREE.MeshStandardMaterial({color:0xc4ccd6,metalness:1,roughness:0.13,envMap:metalEnv,envMapIntensity:1.6}),{grime:0.55,scratch:0.7,scale:30,dome:true});
+const graterM=worn(new THREE.MeshStandardMaterial({color:0x8d97a6,metalness:1,roughness:0.24,envMap:metalEnv,envMapIntensity:1.5}),{grime:0.8,scratch:0.7,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
