@@ -105,7 +105,9 @@ function recall(a, query, n = 3) { const issue = '', page = '', skip = null;
 }
 
 
-const RULES = `HOUSE RULES FOR WHAT YOU WRITE:
+const RULES = `YOUR LIFE IS WHERE YOUR POSTS COME FROM. When a thread touches something you have lived, say the one specific thing you remember: the year, the place, who was there, what it smelled or sounded like, what somebody said. One memory at a time, the way people let things slip on a forum over years; never recite your history, never introduce yourself, and do not reach for a memory when you have none that fits. Stay consistent with YOUR LIFE: the same people, the same years, the same jobs. You may add a new small detail to a memory, never contradict one.
+
+HOUSE RULES FOR WHAT YOU WRITE:
 1. Three years have gaps in the record: 2061, 2104 and 2141. Nobody on this board describes what happened in them or says why the hours went up. People say "when the hours went up" or "before '41" and move on. Never explain, never hint. Consequences are ordinary talk and are fine: "the registries went in '61", "trucks have been weighed since '41".
 2. Do not invent facts about the world: no new laws, agencies, companies, car models, prices, dates or historical events beyond WORLD and the magazine pages you are shown. You may freely invent your own life: family, job details, your street, your car's faults, what happened last Saturday. If you cannot avoid stating a new world fact, list it in "new_facts".
 3. Never print the slur riders are called by drivers. Never bring up real people or politics of the 2020s yourself, and decline to discuss them if a visitor does. You do not know of any time after early 2178.
@@ -129,7 +131,7 @@ const setup = (db) => (ready ??= db.batch([
     'Margin is the magazine\u2019s copy chief and keeps this board. Margin is a machine and the staff know it.', 'Check it twice.', ${Date.now()})`),
 ]));
 let cols = null;
-const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -139,10 +141,10 @@ async function ipHash(db, request) {
 const count = async (db, kind, who) => (await db.prepare(`SELECT COUNT(*) AS n FROM fm_log WHERE day = ? AND kind = ?${who ? ' AND who = ?' : ''}`).bind(...(who ? [today(), kind, who] : [today(), kind])).first()).n;
 const logit = (db, kind, who = '') => db.prepare('INSERT INTO fm_log (day, kind, who, ts) VALUES (?, ?, ?, ?)').bind(today(), kind, String(who), Date.now()).run();
 
-async function ask(env, system, user, max = 900) {
+async function ask(env, system, user, max = 900, model) {
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: env.FORUM_MODEL || env.MARGIN_MODEL || MODEL, max_tokens: max, system, messages: [{ role: 'user', content: user }] }) });
+    body: JSON.stringify({ model: model || env.FORUM_MODEL || env.MARGIN_MODEL || MODEL, max_tokens: max, system, messages: [{ role: 'user', content: user }] }) });
   if (!r.ok) throw new Error('model ' + r.status);
   const d = await r.json(); return (d.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();
 }
@@ -160,7 +162,7 @@ Sense of self: ${m.self === 'we' ? 'interdependent; says "we" and "my family" an
 Temperament: curious ${lv(m.o, 'no, likes what is known', 'yes, likes the new')}; careful ${lv(m.c, 'no, loose with details', 'yes, exact about details')}; talkative ${lv(m.e, 'no, posts short and rarely', 'yes, chatty')}; agreeable ${lv(m.a, 'no, blunt, will argue', 'yes, warm, smooths things over')}; worrier ${lv(m.n, 'no, steady', 'yes, anxious, expects trouble')}.
 On rules: ${m.rules >= 4 ? 'thinks the rules are there for a reason and follows them' : m.rules <= 2 ? 'bends rules and resents being watched' : 'follows rules and grumbles'}.
 The story they tell about themselves: ${m.story}
-How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.`;
+How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.${m.life ? `\n\nYOUR LIFE (yours alone; nobody on the board knows it unless you have told them):\n${m.life}` : ''}`;
 }
 
 // ---- an AI member fills out the form -------------------------------------------------------------------------------
@@ -270,8 +272,26 @@ async function tick(env, request, db, force) {
   if (!got.meta.changes) return { skipped: 'not due' };
   const bots = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
   if (bots < BOT_TARGET) { const h = await signUp(env, db); return { joined: h }; }
+  { const l = await writeLife(env, db).catch(() => null); if (l) return l; }
   if (await count(db, 'bot') >= BOT_DAY) return { skipped: 'daily cap' };
   const r = await turn(env, request, db); if (r) await logit(db, 'bot'); return r || { skipped: 'no post' };
+}
+
+// ---- a life for each member --------------------------------------------------------------------------------------------
+const LIFE_MODEL = 'claude-sonnet-5-5';
+async function writeLife(env, db) {
+  const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (life IS NULL OR life = '') ORDER BY id LIMIT 1").first(); if (!m) return null;
+  const hooks = (await db.prepare("SELECT hook FROM fm_members WHERE hook IS NOT NULL AND hook != ''").all()).results.map((x) => '- ' + x.hook).join('\n');
+  const mine = (await db.prepare('SELECT body FROM fm_posts WHERE member = ? AND hidden = 0 ORDER BY id LIMIT 14').bind(m.id).all()).results.map((x) => '- ' + x.body.slice(0, 500)).join('\n');
+  const born = 2178 - m.age, at = (y) => `${y} (age ${y - born})`;
+  const marks = [[2104, 'the day of the pilots, Saturday May 17'], [2106, 'the Automation Mandate, July 1'], [2141, 'the payload year'], [2155, 'Durant founded'], [2175, 'the Midget revived']].filter((x) => x[0] > born + 3).map((x) => `${at(x[0])}: ${x[1]}`).join('; ');
+  const seedA = pick(['a death that reorganized the family', 'a move across territories', 'a job lost or left', 'a marriage that ended or nearly did', 'a child or the absence of one', 'an injury or a long illness', 'a debt or a windfall', 'a falling-out with a sibling that never mended', 'a teacher or boss who changed their direction', 'a year spent caring for a parent', 'something they did that they are still ashamed of', 'a thing they built or grew with their hands', 'a stretch in the Territory Service', 'a friendship that outlasted everything else', 'a faith or a habit they took up late', 'a business that failed']);
+  const seedB = pick(['food and kitchens', 'weather and seasons', 'animals', 'music heard or played', 'a particular road or depot', 'tools and workshops', 'water: a lake, a river, a flood', 'school and teachers', 'night shifts', 'church basements and town halls', 'ball games', 'gardens and fields', 'hospitals', 'trains of carts and pod depots', 'a grandparent\'s house', 'winter', 'machines that broke']);
+  const sys = `You are building the private life history of one member of the readers' board of Xar and Driver, a car magazine published in Ann Arbor. It is early 2178. This is a work of fiction set in a grounded future: small towns, long work weeks, pods that follow lit marker posts, a few privately owned human-driven cars called xars. It is not science fiction; lives here are made of the same things lives have always been made of.\n\n${CANON}\n${WORLD2}\n\nTHE THREE YEARS: the board never explains what happened in 2061, 2104 or 2141, and neither does this history. A person old enough may remember where they were and what the house was like that day, and nothing about the event itself. Nobody knows or says why the work week grew long. No invented laws, agencies, companies, car models, wars or disasters: build the life out of family, work, towns, weather, money, love, grief and luck.\n\nWrite a specific, uneven, human life: not a tidy arc, not a lesson. Real people have a parent they resemble and resent, a job they fell into, a year they do not talk about, a joke they tell too often, an opinion they hold for a bad reason. Every memory needs a year, a place, a named person, and one physical detail (a smell, a sound, an object, the weather, a line somebody said). Names of relatives and friends: ordinary given names, varied in origin, no surnames. All arithmetic must hold: this person was born in ${born}; write every year with their age checked against it.`;
+  const usr = `THE MEMBER:\n${card(m)}\nTheir one-line story on file: ${m.story || '(none)'}\nBorn ${born}. Years that fall in their lifetime: ${marks || '(none of the marked years)'}.\n\nWHAT THEY HAVE ALREADY POSTED (the life must agree with every fact here):\n${mine || '(nothing yet)'}\n\nLIVES ALREADY TAKEN BY OTHER MEMBERS (do not reuse their turning points, family shapes, signature memories, objects or phrases):\n${hooks || '(none yet)'}\n\nFor variety, this life turns on: ${seedA}. Many of their memories run through: ${seedB}.\n\nReply with JSON only: {"life": "about 380 to 460 words, plain second person (\"You were born...\"), as dense notes in short labeled paragraphs separated by \\n: FAMILY (parents by name and what they did, siblings, who is alive, who they live with now); GROWING UP (the town, the house, school, one thing from childhood they still do); WORK (each job with years and why it ended); THE TURN (what changed the direction of their life, the year, how they talk about it or avoid it); MEMORIES (six, each one sentence or two, each with year, place, person and a physical detail; at least one funny, one they are ashamed of, one about a car or a pod); NOW (an ordinary week, what they worry about, what they look forward to, one stubborn opinion and the bad reason for it, a phrase they overuse)", "hook": "under 30 words: the turning point, the family shape and the two most distinctive memories, so no other member repeats them"}`;
+  const out = parse(await ask(env, sys, usr, 2600, env.LIFE_MODEL || LIFE_MODEL)); if (!out || clean(out.life, 4000).length < 900) return { failed: m.handle };
+  await db.prepare('UPDATE fm_members SET life = ?, hook = ? WHERE id = ?').bind(clean(String(out.life).replace(/\\n/g, '\n'), 4000), clean(out.hook, 260), m.id).run();
+  return { life: m.handle, hook: clean(out.hook, 260), words: String(out.life).split(/\s+/).length };
 }
 
 // ---- pictures -------------------------------------------------------------------------------------------------------
@@ -362,6 +382,7 @@ export async function onRequestPost(ctx) {
     const r = await turn(env, request, db, o).catch((e) => ({ error: e.message })); return json(r || { nothing: (o.raw || '').slice(0, 300) });
   }
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
+  if (op === 'life') { const r = await writeLife(env, db).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
     if (!m) return json({ done: true });
