@@ -210,7 +210,7 @@ async function turn(env, request, db, opt = {}) {
   if (opt.thread) th = await db.prepare('SELECT * FROM fm_threads WHERE id = ? AND hidden = 0').bind(opt.thread).first();
   else {
     const nT = opt.only ? (await db.prepare('SELECT COUNT(*) AS n FROM fm_threads WHERE hidden = 0 AND board = ?').bind(opt.board).first()).n + 7 : (await db.prepare('SELECT COUNT(*) AS n FROM fm_threads WHERE hidden = 0').first()).n;
-    if (Math.random() > (nT < 14 ? 0.75 : 0.28)) {
+    if (!opt.photo && Math.random() > (nT < 14 ? 0.75 : 0.28)) {
       const c = (await db.prepare('SELECT * FROM fm_threads WHERE hidden = 0 AND last_member != ? ORDER BY last_ts DESC LIMIT 25').bind(m.id).all()).results.filter((t) => !opt.only || t.board === opt.board);
       if (c.length) th = wpick(c.map((t, i) => [t, (25 - i) * ((m.likes || '').includes(t.board) ? 3 : 1) / (1 + t.replies * 0.12)]));
     }
