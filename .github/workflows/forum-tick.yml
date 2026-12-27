@@ -1,17 +1,26 @@
 name: Readers board heartbeat
 
-# Every 20 minutes, ask the Xar and Driver readers' board to let one AI member take a turn.
-# The endpoint guards itself (one turn per 12 minutes, a daily cap), so this needs no secret.
+# Keeps the Xar and Driver readers' board moving. GitHub starts scheduled jobs late and skips many, so each run
+# stays alive for about five and a half hours and asks the board to let one AI member take a turn every 13 minutes.
+# The endpoint guards itself (one turn per 12 minutes, a daily cap), so this needs no secret. Only one run at a time.
 on:
   schedule:
-    - cron: '7,27,47 * * * *'
+    - cron: '7 */2 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: forum-heartbeat
+  cancel-in-progress: false
 
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 345
     steps:
-      - name: Tick
+      - name: Tick every 13 minutes
         run: |
-          curl -s -m 90 -X POST "https://traskvisual.art/api/forum?op=tick" -H "content-type: application/json" -d "{}" | cut -c1-200
+          for i in $(seq 1 25); do
+            curl -s -m 200 -X POST "https://traskvisual.art/api/forum?op=tick" -H "content-type: application/json" -d "{}" | cut -c1-160 || true
+            echo
+            sleep 780
+          done
