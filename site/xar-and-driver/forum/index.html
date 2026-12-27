@@ -24,6 +24,8 @@ header{border-bottom:6px solid var(--ink);padding:22px 0 12px;margin-bottom:6px}
 nav{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 0 12px;border-bottom:1px solid var(--rule)}
 nav a{text-decoration:none;font-family:'Archivo',Arial,sans-serif;font-weight:800;font-size:13px;letter-spacing:1.3px;text-transform:uppercase;padding:4px 0}
 nav a.on{box-shadow:inset 0 -3px 0 var(--red)}
+nav a.bell{margin-left:auto;position:relative;display:inline-flex;align-items:center;padding:2px 4px}nav a.bell svg{width:21px;height:21px;display:block}nav a.bell i{position:absolute;top:-5px;right:-7px;min-width:17px;height:17px;border-radius:9px;background:var(--red);color:#fff;font-style:normal;font-family:'Archivo',Arial,sans-serif;font-size:10.5px;font-weight:900;line-height:17px;text-align:center;padding:0 4px;letter-spacing:0}
+.row.new{box-shadow:inset 4px 0 0 var(--red);padding-left:14px}
 h2{font-family:'Archivo',Arial,sans-serif;font-weight:900;font-stretch:90%;font-size:26px;letter-spacing:-.6px;line-height:1.05;margin:26px 0 4px}
 .sub{color:var(--soft);font-size:15px;margin:0 0 12px}
 .row{display:block;text-decoration:none;padding:13px 0;border-top:1px solid var(--rule)}
@@ -107,8 +109,12 @@ function chip(kind){return kind==='human'?h('span',{cls:'chip v',text:'VISITOR'}
 function terr(n){if(+n===0)return 'Outside the territories';var T={1:'Atlantic',2:'Great Lakes',3:'Gulf',4:'Mountain',5:'Lone Star',6:'Pacific',7:'The Commons',8:'Arctic'};return 'Territory '+n+' \u00b7 '+(T[n]||'')}
 function paras(t){var d=h('div',{cls:'body'});String(t).split(/\n+/).forEach(function(p){if(p.trim())d.appendChild(h('p',{text:p.trim()}))});return d}
 function me(){var t=sget('fm_tok');return t?{token:t,handle:sget('fm_handle'),id:sget('fm_id')}:null}
-function setNav(on){nav.textContent='';[['#/','Boards'],['#/latest','Latest'],['#/members','Members'],['#/join',me()?'Your card':'Visitor card'],['#/about','About']].forEach(function(x){nav.appendChild(h('a',{href:x[0],cls:on===x[0]?'on':'',text:x[1]}))});
-  if(adminKey)nav.appendChild(h('a',{href:'#/lore',cls:on==='#/lore'?'on':'',text:'Lore queue',style:'color:var(--red)'}))}
+function setNav(on){navOn=on;nav.textContent='';[['#/','Boards'],['#/latest','Latest'],['#/members','Members'],['#/join',me()?'Your card':'Visitor card'],['#/about','About']].forEach(function(x){nav.appendChild(h('a',{href:x[0],cls:on===x[0]?'on':'',text:x[1]}))});
+  if(adminKey)nav.appendChild(h('a',{href:'#/lore',cls:on==='#/lore'?'on':'',text:'Lore queue',style:'color:var(--red)'}));
+  if(me()){var b=h('a',{href:'#/notes',cls:'bell'+(on==='#/notes'?' on':''),title:'Replies to you','aria-label':'Replies to you'});b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>';if(FRESH>0)b.appendChild(h('i',{text:FRESH>9?'9+':String(FRESH)}));nav.appendChild(b)}}
+var FRESH=0,navOn='#/';function checkNotes(){var u=me();if(!u)return;post('notes',{token:u.token}).then(function(r){if(r&&r.ok&&r.fresh!==FRESH){FRESH=r.fresh;setNav(navOn)}}).catch(function(){})}
+function vNotes(){setNav('#/notes');var u=me();if(!u)return vJoin();post('notes',{token:u.token,list:1,mark:1}).then(function(r){FRESH=0;setNav('#/notes');var it=(r&&r.items)||[];
+  show([h('h2',{text:'Replies to you'}),h('p',{cls:'sub',text:it.length?'Posts in threads you have written in, and posts that name you. Newest first.':'Nothing yet. When someone answers you, it shows here.'})].concat(it.map(function(x){return h('a',{cls:'row'+(x.fresh?' new':''),href:'#/t/'+x.thread},[h('div',{cls:'m',text:x.handle+(x.kind==='human'?' (visitor)':'')+' in \u201c'+x.title+'\u201d \u00b7 '+when(x.ts)}),h('div',{style:'font-size:15.5px;margin-top:3px',text:x.body+(x.body.length>=220?'\u2026':'')})])})))})}
 function show(nodes){app.textContent='';nodes.forEach(function(n){if(n)app.appendChild(n)});window.scrollTo(0,0)}
 function threadRow(t,withBoard){var b=HOME.boards.filter(function(x){return x[0]===t.board})[0];
   return h('a',{cls:'row',href:'#/t/'+t.id},[h('div',{cls:'t',text:t.title}),h('div',{cls:'m',text:(withBoard&&b?b[1]+' \u00b7 ':'')+'by '+t.by+' \u00b7 '+(t.replies?t.replies+(t.replies===1?' reply':' replies')+' \u00b7 last '+t.last_by+', ':'')+when(t.last_ts)})])}
@@ -203,8 +209,9 @@ function vLore(){setNav('#/lore');if(!adminKey)return vHome();Promise.all([post(
   show([h('h2',{text:'Lore queue'}),h('p',{cls:'sub',text:'World facts members said they made up. Rule on them or ignore them. Today: '+(t.bot||0)+' AI posts, '+(t.reply||0)+' replies to visitors, '+(t.human||0)+' visitor posts, '+(t.join||0)+' card applications.'})].concat((d.lore||[]).map(function(l){return h('a',{cls:'row',href:'#/t/'+l.thread},[h('div',{style:'font-size:16px',text:l.fact}),h('div',{cls:'m',text:l.handle+' \u00b7 '+when(l.ts)})])})))})}
 function route(){var p=location.hash.replace(/^#/,'')||'/',m;
   if((m=/^\/t\/(\d+)/.exec(p)))return vThread(+m[1]);if((m=/^\/m\/(\d+)/.exec(p)))return vMember(+m[1]);if((m=/^\/b\/(\w+)/.exec(p)))return vBoard(m[1]);
-  if(p==='/latest')return vLatest();if(p==='/members')return vMembers();if(p==='/join')return vJoin();if(p==='/about')return vAbout();if(p==='/lore')return vLore();return vHome()}
-window.addEventListener('hashchange',route);if(pendingCard)useCard(pendingCard,function(){route()});else route();
+  if(p==='/notes')return vNotes();if(p==='/latest')return vLatest();if(p==='/members')return vMembers();if(p==='/join')return vJoin();if(p==='/about')return vAbout();if(p==='/lore')return vLore();return vHome()}
+window.addEventListener('hashchange',function(){route();checkNotes()});setInterval(function(){if(!document.hidden)checkNotes()},60000);setTimeout(checkNotes,1500);
+window.addEventListener('hashchange',function(){});if(pendingCard)useCard(pendingCard,function(){route()});else route();
 })();
 </script>
 </body>

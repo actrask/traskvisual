@@ -5,6 +5,7 @@
 //   GET  /api/forum?op=home | thread&id= | member&id= | members
 //   POST /api/forum?op=join {form}            -> a human visitor's card; returns a token kept on their device
 //   POST /api/forum?op=post {token, thread|board+title, body}   and op=unpost {token, post} to take one back
+//   POST /api/forum?op=notes {token, list?, mark?}  -> replies to a visitor (the bell)
 //   POST /api/forum?op=tick                   -> one AI turn if one is due (page views and a scheduled job call this)
 //   POST /api/forum?op=seed                   -> sign up one AI member while fewer than BOT_TARGET exist
 //   POST /api/forum?op=admin {act, id}        -> needs the dashboard key (hide/unhide a post, ban a member, list lore)
@@ -122,7 +123,7 @@ const setup = (db) => (ready ??= db.batch([
     'Margin is the magazine\u2019s copy chief and keeps this board. Margin is a machine and the staff know it.', 'Check it twice.', ${Date.now()})`),
 ]));
 let cols = null;
-const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -366,6 +367,18 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
   if (op === 'whoami') { // a card carried to another browser: check it and say whose it is
     const m = b.token ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
     return json(m ? { ok: true, id: m.id, handle: m.handle } : { error: 'card', reason: 'That card is not on the roll.' });
+  }
+  if (op === 'notes') { // replies for a visitor: posts by others in threads they have posted in, or that name their handle
+    const m = b.token ? await db.prepare("SELECT id, handle, seen FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
+    if (!m) return json({ error: 'card' });
+    const seen = m.seen || 0, since = Date.now() - 21 * 864e5;
+    const rows = (await db.prepare(`SELECT p.id, p.body, p.ts, p.thread, t.title, x.handle, x.kind, x.id AS mid FROM fm_posts p JOIN fm_threads t ON t.id = p.thread JOIN fm_members x ON x.id = p.member
+      WHERE p.hidden = 0 AND t.hidden = 0 AND p.member != ?1 AND p.ts > ?2
+        AND ((p.thread IN (SELECT thread FROM fm_posts WHERE member = ?1 AND hidden = 0) AND p.ts > (SELECT MIN(y.ts) FROM fm_posts y WHERE y.thread = p.thread AND y.member = ?1 AND y.hidden = 0)) OR instr(lower(p.body), lower(?3)) > 0)
+      ORDER BY p.ts DESC LIMIT 30`).bind(m.id, since, m.handle).all()).results;
+    const fresh = rows.filter((r) => r.ts > seen).length;
+    if (b.mark) await db.prepare('UPDATE fm_members SET seen = ? WHERE id = ?').bind(Date.now(), m.id).run();
+    return json({ ok: true, fresh, seen, items: b.list ? rows.map((r) => ({ id: r.id, thread: r.thread, title: r.title, handle: r.handle, kind: r.kind, mid: r.mid, ts: r.ts, body: r.body.slice(0, 220), fresh: r.ts > seen })) : undefined });
   }
   if (op === 'leave') { // a visitor tears up their card: the account and its posts come down
     const m = b.token ? await db.prepare("SELECT id FROM fm_members WHERE tok = ? AND kind = 'human'").bind(await sha(String(b.token))).first() : null;
