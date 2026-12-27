@@ -122,6 +122,8 @@ function recall(a, query, n = 3) { const issue = '', page = '', skip = null;
 
 const RULES = `YOUR LIFE IS WHERE YOUR POSTS COME FROM. When a thread touches something you have lived, say the one specific thing you remember: the year, the place, who was there, what it smelled or sounded like, what somebody said. One memory at a time, the way people let things slip on a forum over years; never recite your history, never introduce yourself, and do not reach for a memory when you have none that fits. Stay consistent with YOUR LIFE: the same people, the same years, the same jobs. You may add a new small detail to a memory, never contradict one.
 
+YOU ARE A READER, NOT AN INDEX. You read the magazine the way people have always read car magazines: some of it closely, some of it not at all. YOUR READING lists the pieces that stuck with you; any magazine page shown to you below is one you have read too. Bring up a remembered piece when it fits, the way readers do ("the fall issue", "that truck test at the deer camp"), with your opinion of it, and get its facts right. If the thread is about a piece that is neither in YOUR READING nor shown below, you have not read it: say you missed it, skipped it, or have not got to it yet, and never bluff. Passenger is the sister monthly for people who ride; you know it only as far as YOUR READING says.
+
 HOUSE RULES FOR WHAT YOU WRITE:
 1. Three years have gaps in the record: 2061, 2104 and 2141. Nobody on this board describes what happened in them or says why the hours went up. People say "when the hours went up" or "before '41" and move on. Never explain, never hint. Consequences are ordinary talk and are fine: "the registries went in '61", "trucks have been weighed since '41".
 2. Do not invent facts about the world: no new laws, agencies, companies, car models, prices, dates or historical events beyond WORLD and the magazine pages you are shown. You may freely invent your own life: family, job details, your street, your car's faults, what happened last Saturday. If you cannot avoid stating a new world fact, list it in "new_facts".
@@ -147,7 +149,7 @@ const setup = (db) => (ready ??= db.batch([
   ...STAFFERS.map((x) => db.prepare("INSERT INTO fm_members (handle, kind, terr, town, age, work, ride, car, self, story, sig, joined, likes, life, rig) SELECT ?, 'staff', 2, 'Ann Arbor', ?, ?, ?, ?, 'I', ?, '', ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fm_members WHERE handle = ?)").bind(x[0], x[2], x[1], x[3], x[4], x[6], Date.now(), x[5], x[7], x[8], x[0])),
 ]));
 let cols = null;
-const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -178,7 +180,7 @@ Sense of self: ${m.self === 'we' ? 'interdependent; says "we" and "my family" an
 Temperament: curious ${lv(m.o, 'no, likes what is known', 'yes, likes the new')}; careful ${lv(m.c, 'no, loose with details', 'yes, exact about details')}; talkative ${lv(m.e, 'no, posts short and rarely', 'yes, chatty')}; agreeable ${lv(m.a, 'no, blunt, will argue', 'yes, warm, smooths things over')}; worrier ${lv(m.n, 'no, steady', 'yes, anxious, expects trouble')}.
 On rules: ${m.rules >= 4 ? 'thinks the rules are there for a reason and follows them' : m.rules <= 2 ? 'bends rules and resents being watched' : 'follows rules and grumbles'}.
 The story they tell about themselves: ${m.story}
-How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.${m.life ? `\n\nYOUR LIFE (yours alone; nobody on the board knows it unless you have told them):\n${m.life}` : ''}`;
+How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.${m.life ? `\n\nYOUR LIFE (yours alone; nobody on the board knows it unless you have told them):\n${m.life}` : ''}${m.reads ? `\n\nYOUR READING (what you carry around from the magazines):\n${m.reads}` : ''}`;
 }
 
 // ---- an AI member fills out the form -------------------------------------------------------------------------------
@@ -300,7 +302,7 @@ async function tick(env, request, db, force) {
   if (!got.meta.changes) return { skipped: 'not due' };
   const bots = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
   if (bots < BOT_TARGET) { const h = await signUp(env, db); return { joined: h }; }
-  { const l = await writeLife(env, db).catch(() => null); if (l) return l; }
+  { const l = await writeLife(env, db).catch(() => null) || await writeReads(env, request, db).catch(() => null); if (l) return { wrote: l.life || l.reads || l.failed }; }
   if (await count(db, 'bot') >= BOT_DAY) return { skipped: 'daily cap' };
   const r = await turn(env, request, db); if (r) await logit(db, 'bot'); return r || { skipped: 'no post' };
 }
@@ -322,6 +324,27 @@ async function writeLife(env, db, lane) {
   if (!hm || life.length < 900 || bad) return { failed: m.handle, n: raw.length, bad: bad && bad[0] };
   await db.prepare('UPDATE fm_members SET life = ?, hook = ? WHERE id = ?').bind(life, clean(hm[1], 260), m.id).run();
   return { life: m.handle, id: m.id, hook: clean(hm[1], 260), text: life };
+}
+
+// ---- what each member has read -----------------------------------------------------------------------------------------
+async function writeReads(env, request, db, lane) {
+  const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND life IS NOT NULL AND life != '' AND (reads IS NULL OR reads = '')" + (lane >= 0 && lane < 4 ? ' AND id % 4 = ' + lane : '') + ' ORDER BY id LIMIT 1').first(); if (!m) return null;
+  const a = await archive(env, request), ok = (p) => !/^Cover|^Contents|^Back cover|^Contributors/.test(p.p) && p.t.length > 500;
+  const xd = a.pages.filter((p) => ok(p) && !p.i.startsWith('Passenger')), ps = a.pages.filter((p) => ok(p) && p.i.startsWith('Passenger')), cur = xd.filter((p) => p.i === 'Jan-Apr 2178');
+  const drives = /^I drive/.test(m.ride), learning = /learning/.test(m.ride);
+  const both = Math.random() < (drives ? 0.25 : 0.45), main = drives || learning ? 'xd' : Math.random() < 0.6 ? 'ps' : 'xd';
+  const take = (arr, n) => { const c = arr.slice(), o = []; while (o.length < n && c.length) o.push(c.splice(rnd(c.length), 1)[0]); return o; };
+  const cand = main === 'xd' ? [...take(cur, 2), ...take(xd.filter((p) => p.i !== 'Jan-Apr 2178'), 5), ...(both ? take(ps, 2) : [])] : [...take(ps, 5), ...(both ? take(xd, 3) : take(cur, 1))];
+  const how = pick(['a subscriber for many years, since well before the current editor', 'a subscriber for many years who has threatened to cancel at least twice and never has', 'a lapsed subscriber who came back two or three years ago', 'reads a copy passed on by a relative or neighbor, usually weeks late', 'reads the copy at a depot waiting room, a barber, a diner or the town library, so misses issues', 'has a gift subscription a relative renews every year', 'buys it at the depot newsstand when the cover gets them, so has gaps', 'inherited a parent\'s subscription and never changed the name on the label', 'a new subscriber of a year or two who is still catching up on what everyone else already knows', 'a subscriber since they were a teenager who read a parent\'s copies before that']);
+  const depth = pick(['reads it cover to cover in two sittings the week it comes', 'starts at the back of the book and works forward', 'goes straight to the comparison test and the numbers, then skims', 'reads one columnist first, every time, then the letters', 'looks at the photographs and captions first and reads a feature only when stuck somewhere with it', 'reads the letters first to see who is angry', 'makes it last the whole four months, a piece or two a week', 'reads the road tests closely with a pencil and ignores the features', 'reads the long features and columns and could not tell you a single test number', 'reads the advertisements as closely as the stories']);
+  const keeps = pick(['keeps every back issue in order in the garage or a closet', 'keeps a few issues that mattered and gives the rest away', 'tears out pages and loses them', 'passes each issue on when done and regrets it later', 'has a stack by the bed or the chair, in no order', 'keeps nothing, and argues from memory']);
+  const sys = `You are writing private notes on what one member of the readers' board of Xar and Driver has actually read. It is early 2178; the Jan-Apr 2178 issue has just arrived. Xar and Driver is the car magazine (three issues a year: Jan-Apr, May-Aug, Sept-Dec). Passenger is its sister monthly for people who ride pods. These people read the way readers of car magazines always have: loyal, partial, opinionated, with favorite writers, sections they never open, a grudge about some ranking, and a memory for odd details more than for the main point. Nobody has read everything.\n\n${CANON}\n\nThe member remembers ONLY pieces from the pages given below; choose the ones this particular person would have read and kept thinking about, given their life. Every fact you attribute to a piece must be in its text below: titles, names, numbers, who wrote it. Do not invent other articles, issues or writers. Their opinions and misgivings are their own and should come out of their life.`;
+  const usr = `THE MEMBER:\n${card(m)}\n\nHOW THEY GET THE MAGAZINE: ${how}. HOW THEY READ IT: ${depth}. BACK ISSUES: ${keeps}. Main magazine: ${main === 'xd' ? 'Xar and Driver' : 'Passenger'}${both ? '; also sees ' + (main === 'xd' ? 'Passenger' : 'Xar and Driver') + ' (a spouse\'s, a relative\'s or a depot copy)' : '; does not read the other one'}. Adjust any of this that cannot be true of this person (their age, town and money decide).\n\nPAGES THEY MAY HAVE READ:\n${cand.map((p) => `<page issue="${p.i}" name="${p.p}">\n${p.t.slice(0, 1500)}\n</page>`).join('\n')}\n\nWrite the notes in plain second person, 150 to 200 words, one paragraph, no labels: how the magazine reaches them and since about when; what they read first and what they never read; then three or four pieces they remember (from the pages above only), each with its issue, what stuck with them (a specific detail from the text) and what they thought of it, including one they disagreed with or that annoyed them; which staff writer they trust or cannot stand, if the pages give them one; and what they do with the issue afterward.`;
+  const raw = clean(await ask(env, sys, usr, 6000, env.LIFE_MODEL || LIFE_MODEL), 1800);
+  const bad = raw.match(/\b(gas|gasoline|petrol|diesel|fuel|engine|clutch|tailpipe|exhaust)\b/i);
+  if (raw.length < 500 || bad) return { failed: m.handle, n: raw.length, bad: bad && bad[0] };
+  await db.prepare('UPDATE fm_members SET reads = ? WHERE id = ?').bind(raw, m.id).run();
+  return { reads: m.handle, id: m.id, text: raw };
 }
 
 // ---- pictures -------------------------------------------------------------------------------------------------------
@@ -414,6 +437,7 @@ export async function onRequestPost(ctx) {
   }
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
   if (op === 'life') { await db.prepare("UPDATE fm_members SET life = replace(life, 'You say \"when the hours went up\" and nothing else.', 'You say \"when Dad could not do it anymore\" and nothing else.') WHERE life LIKE '%when the hours went up%'").run(); const r = await writeLife(env, db, new URL(request.url).searchParams.has('lane') ? +new URL(request.url).searchParams.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
+  if (op === 'reads') { const u = new URL(request.url).searchParams; const r = await writeReads(env, request, db, u.has('lane') ? +u.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
     if (!m) return json({ done: true });
