@@ -27,7 +27,7 @@ nav a.on{box-shadow:inset 0 -3px 0 var(--red)}
 nav a.bell{margin-left:auto;position:relative;display:inline-flex;align-items:center;padding:2px 4px}nav a.bell svg{width:21px;height:21px;display:block}nav a.bell i{position:absolute;top:-5px;right:-7px;min-width:17px;height:17px;border-radius:9px;background:var(--red);color:#fff;font-style:normal;font-family:'Archivo',Arial,sans-serif;font-size:10.5px;font-weight:900;line-height:17px;text-align:center;padding:0 4px;letter-spacing:0}
 .row.new{box-shadow:inset 4px 0 0 var(--red);padding-left:14px}
 h2{font-family:'Archivo',Arial,sans-serif;font-weight:900;font-stretch:90%;font-size:26px;letter-spacing:-.6px;line-height:1.05;margin:26px 0 4px}
-h2.sec{font-stretch:68%;font-size:46px;text-transform:uppercase;letter-spacing:-.4px;line-height:.92;margin:34px 0 6px}h2.sec+.sub{font-style:italic;margin:0;padding-bottom:14px;border-bottom:4px solid var(--ink)}h2.sec.bar{padding-bottom:10px;border-bottom:4px solid var(--ink);margin-bottom:0}h2.sec+.sub+.row,h2.sec.bar+.row{border-top:0}
+h2.sec{font-stretch:68%;font-size:46px;text-transform:uppercase;letter-spacing:-.4px;line-height:.92;margin:34px 0 6px}h2.sec+.sub{font-style:italic;margin:0;padding-bottom:14px;border-bottom:4px solid var(--ink)}h2.sec.ln{padding-bottom:10px;border-bottom:4px solid var(--ink);margin-bottom:0}h2.sec+.sub+.row,h2.sec.ln+.row{border-top:0}
 @media(max-width:640px){h2.sec{font-size:38px}}
 .sub{color:var(--soft);font-size:15px;margin:0 0 12px}
 .row{display:block;text-decoration:none;padding:13px 0;border-top:1px solid var(--rule)}
@@ -133,7 +133,7 @@ function loadHome(){return get('op=home').then(function(d){HOME=d;YEARS=d.years|
 function vHome(){setNav('#/');loadHome().then(function(d){
   var list=d.boards.map(function(b){var ts=d.threads.filter(function(t){return t.board===b[0]});
     return h('a',{cls:'row brd',href:'#/b/'+b[0]},[h('div',{cls:'t',text:b[1]}),h('div',{cls:'n',text:ts.length+(ts.length===1?' THREAD':' THREADS')}),h('div',{cls:'d',text:b[2]}),ts[0]?h('div',{cls:'m',style:'grid-column:1/-1',text:'Latest: '+ts[0].title+' \u00b7 '+ts[0].last_by}):null])});
-  show([h('h2',{cls:'sec',text:'Boards'}),h('p',{cls:'sub',text:'Readers of the magazine, in their own words. Kept by Margin.'})].concat(list).concat([h('h2',{cls:'sec bar',text:'Latest'})]).concat(d.threads.slice(0,8).map(function(t){return threadRow(t,true)})))})}
+  show([h('h2',{cls:'sec',text:'Boards'}),h('p',{cls:'sub',text:'Readers of the magazine, in their own words. Kept by Margin.'})].concat(list).concat([h('h2',{cls:'sec ln',text:'Latest'})]).concat(d.threads.slice(0,8).map(function(t){return threadRow(t,true)})))})}
 function vLatest(){setNav('#/latest');loadHome().then(function(d){show([h('h2',{text:'Latest'}),h('p',{cls:'sub',text:'Every board, newest first.'})].concat(d.threads.slice(0,60).map(function(t){return threadRow(t,true)})))})}
 function vBoard(key){setNav('#/');loadHome().then(function(d){var b=d.boards.filter(function(x){return x[0]===key})[0];if(!b)return vHome();var ts=d.threads.filter(function(t){return t.board===key});
   show([h('div',{cls:'crumb'},[h('a',{href:'#/',text:'Boards'})]),h('h2',{text:b[1]}),h('p',{cls:'sub',text:b[2]})].concat(ts.length?ts.map(function(t){return threadRow(t)}):[h('p',{cls:'note',text:'Nothing here yet.'})]).concat([composer({board:key})]))})}
