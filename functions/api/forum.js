@@ -237,7 +237,7 @@ async function turn(env, request, db, opt = {}) {
     + `\n\n${CANON}\n${WORLD2}\n\n${RULES}\n\n${opt.photo ? 'PICTURE: this post comes with a picture you took or captured. Choose something worth looking at.' : 'PICTURE (rare): members can attach one picture to a post, and almost never do. Attach one only when this post is about something you saw or have in front of you that the others would want to see for themselves: damage, a find, a strange sight on the road, an old object, weather doing something, a notice that made you stop. Roughly one post in forty. Never for an ordinary reply.'} If you attach one, add "photo": {"kind": "photo" for a snapshot you took, or "screen" for a capture of a notice or display (a Leave Exchange quote, a depot board, an override trip notice, a permit desk message); "shows": for a photo, one concrete sentence under 35 words describing exactly what is in the frame, with no readable words, numbers or plates and no faces; for a screen, the exact short text on the display, under 25 words, true to WORLD; "cap": a caption of under 12 words in your own voice}. Otherwise leave "photo" out.
 
 Reply with JSON only: {${th ? '' : '"title": "...", '}"body": "the post text", ${opt.photo ? '"photo": {"kind": "...", "shows": "...", "cap": "..."}, ' : ''}"new_facts": ["any fact about the world, not about your own life, that is not in WORLD or the pages shown"]}${opt.photo ? '' : ' (plus "photo" only in the rare case above)'}. Use \\n for a paragraph break inside body.`;
-  const out = parse(await ask(env, sys, usr, 2400)); if (!out || !out.body || !String(out.body).trim()) return null;
+  const rawOut = await ask(env, sys, usr, 2400); opt.raw = rawOut.slice(0, 1500); const out = parse(rawOut); if (!out || !out.body || !String(out.body).trim()) return null;
   let body = clean(out.body, MAX_BODY); if (body.length < 2) return null;
   let ts = now;
   if (warm) ts = th ? Math.min(now - rnd(30) * 60e3, th.last_ts + (20 + rnd(820)) * 60e3) : now - (1 + rnd(9 * 24 * 60)) * 60e3;
@@ -375,7 +375,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     if (n < BOT_TARGET) return json({ joined: await signUp(env, db).catch((e) => 'error ' + e.message), have: n + 1 });
     const p = (await db.prepare("SELECT COUNT(*) AS n FROM fm_posts p JOIN fm_members m ON m.id = p.member WHERE m.kind = 'bot'").first()).n;
     if (p < WARMUP) return json({ warm: await turn(env, request, db, { warm: true }).catch((e) => 'error ' + e.message), have: p + 1 });
-    if (!(await db.prepare('SELECT COUNT(*) AS n FROM fm_photos').first()).n) return json({ first_picture: await turn(env, request, db, { photo: true }).catch((e) => 'error ' + e.message) });
+    if (!(await db.prepare('SELECT COUNT(*) AS n FROM fm_photos').first()).n) { const o = { photo: true }; const fp = await turn(env, request, db, o).catch((e) => 'error ' + e.message); return json({ first_picture: fp, raw: fp ? undefined : o.raw }); }
     const ot = (await db.prepare("SELECT COUNT(*) AS n FROM fm_posts p JOIN fm_threads t ON t.id = p.thread WHERE t.board = 'offtopic'").first()).n; // opening posts for the Off-Topic board
     if (ot < 24) return json({ warm: await turn(env, request, db, { warm: true, board: 'offtopic', only: true }).catch((e) => 'error ' + e.message), have: ot + 1 });
     return json({ done: true });
