@@ -279,8 +279,8 @@ async function tick(env, request, db, force) {
 
 // ---- a life for each member --------------------------------------------------------------------------------------------
 const LIFE_MODEL = 'claude-sonnet-5-5';
-async function writeLife(env, db) {
-  const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (life IS NULL OR life = '') ORDER BY id LIMIT 1").first(); if (!m) return null;
+async function writeLife(env, db, lane) {
+  const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (life IS NULL OR life = '')" + (lane >= 0 && lane < 4 ? ' AND id % 4 = ' + lane : '') + ' ORDER BY id LIMIT 1').first(); if (!m) return null;
   const hooks = (await db.prepare("SELECT hook FROM fm_members WHERE hook IS NOT NULL AND hook != ''").all()).results.map((x) => '- ' + x.hook).join('\n');
   const mine = (await db.prepare('SELECT body FROM fm_posts WHERE member = ? AND hidden = 0 ORDER BY id LIMIT 14').bind(m.id).all()).results.map((x) => '- ' + x.body.slice(0, 500)).join('\n');
   const born = 2178 - m.age, at = (y) => `${y} (age ${y - born})`;
@@ -384,7 +384,7 @@ export async function onRequestPost(ctx) {
     const r = await turn(env, request, db, o).catch((e) => ({ error: e.message })); return json(r || { nothing: (o.raw || '').slice(0, 300) });
   }
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
-  if (op === 'life') { await db.prepare("UPDATE fm_members SET life = replace(life, 'afraid to stop for gas', 'afraid to stop and charge') WHERE life LIKE '%afraid to stop for gas%'").run(); const r = await writeLife(env, db).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
+  if (op === 'life') { await db.prepare("UPDATE fm_members SET life = replace(life, 'afraid to stop for gas', 'afraid to stop and charge') WHERE life LIKE '%afraid to stop for gas%'").run(); const r = await writeLife(env, db, url.searchParams.has('lane') ? +url.searchParams.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
     if (!m) return json({ done: true });
