@@ -301,7 +301,6 @@ export async function onRequestPost(ctx) {
   await setup(db); await addCols(db);
   let b = {}; try { b = await request.json(); } catch {}
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
-  if (op === 'undress') { await db.prepare("UPDATE fm_members SET av = '', rig = '' WHERE kind = 'bot'").run(); return json({ ok: true }); } // one-time, removed after the rerun
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
     if (!m) return json({ done: true });
