@@ -351,6 +351,13 @@ export async function onRequestPost(ctx) {
   if (op === 'photopost') { // commission a picture post, or drop a waiting picture; only from the magazine repo's workflow
     if (!(await fromOurWorkflow(request))) return json({ error: 'unauthorized' }, 401);
     if (b.drop) { const r = await db.prepare("UPDATE fm_photos SET status = 'dropped' WHERE id = ? AND status = 'pending'").bind(+b.drop).run(); return json({ dropped: !!r.meta.changes }); }
+    if (b.post) { // give an existing post its picture
+      const p = await db.prepare('SELECT p.id, p.body, p.member, t.title FROM fm_posts p JOIN fm_threads t ON t.id = p.thread WHERE p.id = ?').bind(+b.post).first(); if (!p) return json({ error: 'no such post' }, 404);
+      const o2 = parse(await ask(env, `${CANON}\n\nA member of a car magazine's readers' board in 2178 wrote the post below and attached one picture they took of the thing the post is about (for a part: the part itself on a bench, shelf or tailgate, or the worn one being replaced). Reply with JSON only: {"shows": "one concrete sentence under 35 words describing exactly what is in the frame, with no readable words, numbers or plates and no faces", "cap": "a caption under 12 words in the writer's voice"}`, `Thread: ${p.title}\n\n${p.body}`, 600));
+      if (!o2 || clean(o2.shows, 320).length < 13) return json({ nothing: true });
+      const id = (await db.prepare("INSERT INTO fm_photos (post, member, kind, shows, cap, status, ts) VALUES (?,?,'photo',?,?,'pending',?)").bind(p.id, p.member, clean(o2.shows, 320), clean(o2.cap, 120), Date.now()).run()).meta.last_row_id;
+      await logit(db, 'askedphoto', 'm' + p.member); return json({ photo: id, shows: clean(o2.shows, 320) });
+    }
     const o = { photo: true, board: BOARD_KEYS.includes(b.board) && b.board !== 'desk' ? b.board : undefined, kind: b.kind, about: clean(b.about || '', 200), thread: +b.thread || undefined };
     const r = await turn(env, request, db, o).catch((e) => ({ error: e.message })); return json(r || { nothing: (o.raw || '').slice(0, 300) });
   }
