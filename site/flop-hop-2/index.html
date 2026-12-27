@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261227-1442'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261227-1450'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -691,7 +691,9 @@ const boxesOn=(dx,n=3)=>{ const x=lx+dx; later.push(()=>{ for(let k=0;k<n;k++) c
 function mystery(x){ mysterySpots.push([x,gy(x)+0.66,0]); }
 // the gauntlet: a suit of armor from the box, then a long grater you can only cross wearing it, with arrows and blades on the way. It takes most of the suit.
 // What follows is the same game with nothing between him and the blades.
-const feast=()=>{ S(2,['ARMOR UP','SMASH IT ALL']); flat(17); at(boxHeap,-13); at(mystery,-8.5); at(boxHeap,-4); at(spring,-10.6,3.3,15,'high'); };   /* 3. the twist, left for him to find: boxes far too high for the spring, unless he flops as it fires */   // boxes and the armor box: build the stack as high as you can
+// The armor feast is one straight run, left to right, no doubling back: plow through a line of boxes on the ground, hit the spring at the end of it,
+// fly the arc of boxes hung over the track, and come down on the mystery box and the last heap. Everything is on the one line he travels.
+const feast=()=>{ S(2,['ARMOR UP','RUN STRAIGHT IN']); flat(50); at(boxLine,-46); at(spring,-31,0,15,'run'); at(mystery,-8); at(boxHeap,-4); };   /* 3. the twist, left for him to find: boxes far too high for the spring, unless he flops as it fires */   // boxes and the armor box: build the stack as high as you can
 // the gauntlet: build a stack, then pay for it. A long grater that only armor crosses (the faster you go, the less it costs), with arrows and saws on it,
 // and at the far end a magnet that takes whatever is left. What comes after is played bare.
 const gauntlet=()=>{ at(checkpoint,0.8); feast(); S(1,['ARMOR ONLY',"DON'T STOP"]); flat(5); even(1); const a=lx; grate(34); const b=lx; later.push(()=>{ arrowZone(a,b); for(const z of spikeZones) if(Math.abs(z.x0-a)<0.1) z.walk=true; });
@@ -708,7 +710,7 @@ const chaseRun=(len,kind)=>{ at(checkpoint,0.8); at(magnet,5.5);   /* chases are
 // real underneath, then twisted (flop on it to go further; land pad to pad), then one big one over the shaft.
 // The first third of every level is run bare: no boxes, no armor box, nothing carried over from the level before. That is where the game is at its most
 // dangerous and its messiest. The armor starts at the gauntlet, a third of the way in, and from there it is his to build and to lose.
-begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); S(2,['FULL SPEED','INTO THE SPRING']); flat(26); at(spring,-1.7,0,15,'run'); flat(25);   /* 1. shown on open floor, where missing it costs nothing */
+begin(); flat(8); S(2,['BOUNCE PAD','JUST WALK ON']); flat(6); bpad(11); S(2,['FULL SPEED','INTO THE SPRING']); flat(26); at(spring,-1.7,0,15,'run'); flat(30);   /* 1. shown on open floor, where missing it costs nothing */
 S(1,['BOUNCE','THE GAP']); flat(5); bpad(12); pit(2.6,5.5); flat(4); at(checkpoint,-2);
 S(1,['SPRING OVER','THE GRATER']); flat(6); at(spring,-1.3,0,15,'arc'); grate(5); even(1); flat(6); at(checkpoint,-2);   /* 2. with something to lose: take the spring and he sails over the grater through the boxes, miss it and he walks onto it */
 S(1.5,['CHEESE GRATER','BOUNCE IT']); flat(5); bpad(12); grate(6.2); even(1); flat(8); at(checkpoint,-0.5);
@@ -866,6 +868,7 @@ function kin(x,y,z,mesh,colliders){
 // crates: a wall to smash through, or a pile around a barrel
 // a heap of boxes right across the track, three high in the middle: something to plough through
 // boxes are laid down the path, not across it: a block three wide and three high, two deep, square in the running line. Run straight and you plow through the lot
+function boxLine(x){ for(let d=0;d<9;d++){ const xx=x+d*1.4; crateSpots.push([xx,gy(xx)+0.45,0,0.42]); } }   // nine in single file down the middle of the track, to be run straight through
 function boxHeap(x){ for(let d=0;d<2;d++) for(let r=0;r<3;r++) for(let k=-1;k<=1;k++){ const xx=x-0.6+d*1.2; crateSpots.push([xx, gy(xx)+0.45+r*0.86, k*0.88, 0.42]); } }
 // a ram wall: heavy bricks right across the track, three high. Hit one at a run and it bursts (and counts as a box); walk into it and it does not move
 const ramSpots=[];
@@ -3071,7 +3074,7 @@ function spring(x,z=0,power=15,boxes){ if(typeof z!=="number") z=0; if(typeof po
   // What the spring is for: boxes hung in the air where only the spring can take him. 'arc' is six boxes strung along the path a running bunny flies (one
   // plate's worth); 'high' is a row of ten, far above that, which only a super bounce (flop as it fires) reaches.
   if(boxes==='arc') for(const [dx,dy] of [[0.8,3.0],[1.5,4.3],[2.2,5.4]]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);
-  if(boxes==='run') for(const [dx,dy] of [[2.0,4.6],[4.6,6.4],[7.2,7.1],[7.2,8.0],[9.7,7.0],[9.7,8.0],[12.2,6.0],[12.2,7.1],[14.6,4.2],[14.6,5.4]]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);   /* twenty boxes on the path he flies when he hits the spring at a full run (measured: 10.5 m/s in, 8 m up, 19 m along) */
+  if(boxes==='run') for(const t of [0.3,0.5,0.7,0.9,1.1,1.3,1.5,1.7]) for(const dz of [-0.46,0.46]) crateSpots.push([x-0.7+10.5*t,y+1.25+15*t-0.5*P.gravity*t*t,z+dz,0.42,1]);   /* sixteen boxes strung along the exact curve of the flight: the spring throws him along the track at 10.5 m/s and up at 15, and the boxes sit where that puts him every fifth of a second */
   if(boxes==='high'){ for(const dx of [-0.8,0,0.8,1.6,2.4,3.2,4.0]) for(const dy of [4.3,5.15]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+dy,z+dz,0.42,1]);   /* a plain bounce goes straight through these */
     for(const dx of [0.4,1.2,2.0,2.8]) for(const dz of [-0.46,0.46]) crateSpots.push([x+dx,y+10.2,z+dz,0.42,1]); }   /* and a few more above, for the flop as it fires */
   const add=(geo,m,py,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.y=py; o.castShadow=true; o.receiveShadow=true; par.add(o); return o; };
@@ -3080,16 +3083,23 @@ function spring(x,z=0,power=15,boxes){ if(typeof z!=="number") z=0; if(typeof po
   const cap=new THREE.Group(); g.add(cap);
   add(new THREE.CylinderGeometry(0.93,0.97,0.2,36),springCapM,0.02,cap); const dome=add(new THREE.SphereGeometry(0.93,36,10,0,Math.PI*2,0,Math.PI/2),springCapM,0.12,cap); dome.scale.y=0.1;   // a gently crowned top
   const lip=add(new THREE.TorusGeometry(0.95,0.045,10,40),springRimM,-0.08,cap); lip.rotation.x=Math.PI/2; add(new THREE.CylinderGeometry(0.5,0.5,0.05,24),springCoilM,-0.11,cap);                  // a darker lip, and the steel plate the coil pushes on
-  springs.push({x,z,y,power,coil,cap,h:SPR_H,v:0,cd:0,arm:0}); cap.position.y=0.06+SPR_H+0.11; g.scale.set(1.5,1,1.5); }   /* half as wide again as first built (the cap is 2.9 m across); the same height */
+  springs.push({x,z,y,power,coil,cap,h:SPR_H,v:0,cd:0,arm:0,run:boxes==='run'}); cap.position.y=0.06+SPR_H+0.11; g.scale.set(1.5,1,1.5); }   /* half as wide again as first built (the cap is 2.9 m across); the same height */
 function springTick(){ const t=T.body.translation(), tv=T.body.linvel();
   for(const o of springs){ if(Math.abs(o.x-t.x)>45) continue; o.cd-=DT;
-    if(o.fly>0){ o.fly-=DT; if(dead || impaled.length || Math.abs(tv.x)<Math.abs(o.vx)*0.45) o.fly=0;   /* the boxes on his flight path are there to be flown through: for the length of the flight they do not take his speed along the track (a wall still stops him) */
-      else if(Math.abs(tv.x)<Math.abs(o.vx)) for(const p of B.list){ const lv=p.body.linvel(); p.body.setLinvel({x:lv.x+(o.vx-tv.x),y:lv.y,z:lv.z},true); } }
+    if(o.fly>0){ o.fly-=DT; o.t0+=DT;
+      if(o.run && o.vx>2 && !dead && !impaled.length){   /* The flight off a box spring is on a rail. Wherever on the cap he took off from and however fast he came in, he is steered on to
+           the one curve the boxes are hung on (15 m/s up, 10.5 along, from the spring) and held to it until the last box, so every box on the line is his.
+           After that he falls free, but no faster than 7 m/s, so the landing never costs him a limb. */
+        const tt=(t.x-(o.x-0.7))/10.5;
+        if(tt<1.78){ const yc=o.y+1.25+o.power*tt-0.5*P.gravity*tt*tt, want=(o.power-P.gravity*tt)+5*(yc-t.y), d=Math.max(-6,Math.min(14,want-tv.y)); if(Math.abs(d)>0.15) for(const p of B.list){ const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:lv.y+d,z:lv.z*0.9},true); } }
+        else if(tv.y<-7) for(const p of B.list){ const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:lv.y+(-7-tv.y),z:lv.z},true); } }
+      if(dead || impaled.length || (!o.run && Math.abs(tv.x)<Math.abs(o.vx)*0.45) || (o.run && o.t0>0.5 && grounded)) o.fly=0;   /* the boxes on his flight path are there to be flown through: for the length of the flight they do not take his speed along the track */
+      else if(Math.abs(tv.x)<Math.abs(o.vx) || (o.run && Math.abs(tv.x)>Math.abs(o.vx)+0.3)) for(const p of B.list){ const lv=p.body.linvel(); p.body.setLinvel({x:lv.x+(o.vx-tv.x),y:lv.y,z:lv.z},true); } }
     const on=Math.hypot(t.x-o.x,t.z-o.z)<1.6 && t.y-o.y<1.75 && t.y-o.y>-0.6;
     if(o.arm>0){ o.arm-=DT; o.h+=(0.16-o.h)*Math.min(1,DT*45); o.v=0;                      // squashed flat under him for a blink
       if(o.arm<=0){ o.v=11;
         if(Math.hypot(t.x-o.x,t.z-o.z)<2.6 && t.y-o.y<2.2 && !impaled.length && !anyGrab()){ const sup=inp.flop && !dead, pw=o.power*(sup?1.35:1);   /* he set it off, so he gets the ride, even if he has run on a step by the time it fires */
-          for(const p of B.list){ if(p.mincedStep!=null || p.impaled) continue; const jr=jointOf(p); if(p!==T && jr && jr.broken) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:pw,z:lv.z*0.4},true); } o.fly=1.7; o.vx=T.body.linvel().x;
+          for(const p of B.list){ if(p.mincedStep!=null || p.impaled) continue; const jr=jointOf(p); if(p!==T && jr && jr.broken) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:pw,z:lv.z*0.4},true); } o.fly=o.run?3.2:1.7; o.t0=0; o.vx=T.body.linvel().x; if(o.run && o.vx>2) o.vx=10.5;   /* a spring with a line of boxes over it throws him along the track at one set speed, however fast or slow he came in, so the flight always follows the boxes */
           padT=3.5; padAir=true; jumpCD=0.3; tone(0.5,sup?130:160,sup?780:600,0.24,'sine'); tone(0.55,sup?520:420,sup?150:120,0.1,'triangle',0.06); tone(0.3,880,300,0.05,'sine',0.02); gsnd('thud',0.3,1.5); rumble(0.5,120); } } }
     else { if(on && o.cd<=0 && tv.y<1.5 && !impaled.length && !anyGrab()){ o.arm=0.075; o.cd=0.7; tone(0.08,300,120,0.12,'triangle'); }
       o.v+=(-360*(o.h-SPR_H)-6.5*o.v)*DT; o.h+=o.v*DT; if(o.h<0.14){ o.h=0.14; o.v=Math.abs(o.v)*0.3; } }   // and the cap rides its own spring: overshoot, wobble, settle
