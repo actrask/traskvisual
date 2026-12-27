@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261226-2327'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261226-2328'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -3800,7 +3800,7 @@ function frameBody(now){
   { const lv=T.body.linvel(), calm=dead||impaled.length>0; camV+=((calm?0:lv.x)-camV)*(1-Math.exp(-dt*2.5));
     const air=!grounded && !sliding && !climbing && !anyGrab() && !dead && !inPit;
     if(!air) camGy+=(tp.y-camGy)*(1-Math.exp(-dt*8)); else camGy=Math.min(Math.max(camGy,tp.y-2.2),tp.y+1.2); }
-  const lead=Math.max(-2,Math.min(portrait?2.5:5.5,camV*0.32)), far=Math.max(0,Math.min(4,(Math.abs(camV)-6)*0.3)), cy=camGy;
+  const lead=Math.max(-2,Math.min(portrait?2.5:5.5,camV*0.32)), far=Math.max(0,Math.min(1.2,(Math.abs(camV)-6)*0.1))   /* at a full run the camera now backs off 1.2 m at most (it was 4), and eases into it three times as gently */, cy=camGy;
   const want = inPit ? new THREE.Vector3(tp.x+0.3,tp.y+1.0,portrait?15:13.5) : new THREE.Vector3(tp.x+lead+(portrait?0.5:2)-camSide*(portrait?4.5:6.5)-camChase*(portrait?2.5:5), cy+(portrait?3.6:3.2)-camSide*0.7+camChase*1.2, tp.z*0.4+far+(portrait?11:10)-camSide*2.5+camChase*(portrait?7:5.5));
   // at the foot of a wall or ledge the camera stays on his side of it: led ahead as usual it would be looking from behind the wall, with him hidden
   if(!inPit) for(const w of WALLS) if(tp.x<w.x+0.2 && tp.x>w.x-9 && tp.y<w.top-0.4){ if(want.x>w.x-0.6){ want.x=w.x-0.6; want.y+=0.8; } break; }
