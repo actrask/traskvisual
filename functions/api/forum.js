@@ -53,6 +53,7 @@ const BOARDS = [
   ['offtopic', 'Off-Topic', 'Not cars. Supper, weather, the ball club, what you did with Saturday.'],
   ['desk', 'Ask the Desk', 'House rules and questions for Margin, the copy chief.'],
 ];
+BOARDS.splice(BOARDS.findIndex((b) => b[0] === 'sale'), 0, ['track', 'Track Days & Meetups', 'Saturdays at Hollow Oak and anywhere else with a road. Who is going, what you ran, what happened.']);
 const BOARD_KEYS = BOARDS.map((b) => b[0]);
 // Territories are approved canon. Temperament follows Rentfrow's three U.S. clusters; "rules" is Gelfand's tight (5) to loose (1).
 const TERR = [
@@ -142,6 +143,8 @@ const setup = (db) => (ready ??= db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS fm_state (k TEXT PRIMARY KEY, v INTEGER)'),
   db.prepare('CREATE TABLE IF NOT EXISTS fm_log (id INTEGER PRIMARY KEY, day TEXT, kind TEXT, who TEXT, ts INTEGER)'),
   db.prepare('CREATE TABLE IF NOT EXISTS fm_lore (id INTEGER PRIMARY KEY, post INTEGER, member INTEGER, fact TEXT, ts INTEGER)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS fm_meets (id INTEGER PRIMARY KEY, thread INTEGER, name TEXT, day TEXT, ts INTEGER, host INTEGER, status TEXT, sheet TEXT, weather TEXT)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS fm_runs (id INTEGER PRIMARY KEY, meet INTEGER, member INTEGER, role TEXT, rides_with INTEGER, car TEXT, carname TEXT, pace REAL, lap REAL, top REAL, boards TEXT, trace TEXT, off INTEGER, maxoff REAL, signed INTEGER DEFAULT 0, recap INTEGER DEFAULT 0, ts INTEGER)'),
   db.prepare('CREATE TABLE IF NOT EXISTS fm_photos (id INTEGER PRIMARY KEY, post INTEGER, member INTEGER, kind TEXT, shows TEXT, cap TEXT, status TEXT, data TEXT, ts INTEGER, done_ts INTEGER)'),
   db.prepare('CREATE TABLE IF NOT EXISTS salt (day TEXT PRIMARY KEY, v TEXT)'),
   db.prepare(`INSERT OR IGNORE INTO fm_members (id, handle, kind, terr, town, age, work, ride, car, self, story, sig, joined) VALUES (1, 'Margin', 'staff', 2, 'Ann Arbor', 0, 'Copy chief, Xar and Driver', '', '', 'I',
@@ -149,7 +152,7 @@ const setup = (db) => (ready ??= db.batch([
   ...STAFFERS.map((x) => db.prepare("INSERT INTO fm_members (handle, kind, terr, town, age, work, ride, car, self, story, sig, joined, likes, life, rig) SELECT ?, 'staff', 2, 'Ann Arbor', ?, ?, ?, ?, 'I', ?, '', ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fm_members WHERE handle = ?)").bind(x[0], x[2], x[1], x[3], x[4], x[6], Date.now(), x[5], x[7], x[8], x[0])),
 ]));
 let cols = null;
-const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT', 'looks TEXT'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -252,9 +255,11 @@ async function turn(env, request, db, opt = {}) {
     board = th.board;
     const posts = (await db.prepare('SELECT p.body, p.ts, x.handle, x.town, x.kind FROM fm_posts p JOIN fm_members x ON x.id = p.member WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts DESC LIMIT 9').bind(th.id).all()).results.reverse();
     const pages = th.board === 'offtopic' ? '' : recall(arch, th.title + ' ' + posts.map((p) => p.body).join(' ').slice(0, 600), 2);
+    const trackNote = th.board === 'track' ? `\n\nTRACK DAYS RULE: this thread is about a real meetup with real recorded times. Unless a post above shows ${m.handle} signing up or reporting, you were not there: you are reading along. Never claim or invent a lap time, a speed or an incident; ask, tease, congratulate, or say why you could not come.\n\n${HOLLOW}` : '';
     usr = `Board: ${BOARDS.find((b) => b[0] === board)[1]}. Thread: "${th.title}"\n\n${posts.map((p) => `<post by="${p.handle}" from="${p.town}"${p.kind === 'human' ? ' visitor="yes"' : ''}>\n${p.body}\n</post>`).join('\n')}\n\nMagazine pages that may bear on this (use only if relevant):\n${pages || '(none)'}\n\nWrite ${m.handle}'s reply to this thread. Answer what was actually said; you may address a member by handle. Do not repeat points already made. Reply only if this member has something of their own to add: an experience, a fact from the pages, a disagreement, a useful question, a joke. If all they could say is that they have not done it or do not know, they stay quiet: return an empty body.`;
+    usr += trackNote;
   } else {
-    board = staff ? 'desk' : opt.board || wpick(BOARD_KEYS.filter((k) => k !== 'desk').map((k) => [k, (m.likes || '').includes(k) ? 6 : k === 'offtopic' ? 3 : 1]));
+    board = staff ? 'desk' : opt.board || wpick(BOARD_KEYS.filter((k) => k !== 'desk' && k !== 'track').map((k) => [k, (m.likes || '').includes(k) ? 6 : k === 'offtopic' ? 3 : 1]));
     const latest = arch.pages.filter((p) => p.i === 'Jan-Apr 2178' && !/^Cover|^Contents|^Back cover/.test(p.p));
     const seed = board === 'issue' && latest.length ? pick(latest) : null;
     const titles = (await db.prepare('SELECT title FROM fm_threads WHERE hidden = 0 ORDER BY id DESC LIMIT 30').all()).results.map((t) => t.title);
@@ -347,8 +352,100 @@ async function writeReads(env, request, db, lane) {
   return { reads: m.handle, id: m.id, text: raw };
 }
 
+// ---- track days and meetups ----------------------------------------------------------------------------------------
+// Members plan a Saturday at Hollow Oak on the Track Days board, the game's own physics drives each entrant's lap
+// (sim/tools/meet in the magazine repo), the times are stored here, and the members come back and tell it.
+const SIMCARS = [['Mustang', 'xMustang'], ['Cosmo', 'xCosmo'], ['Portage', 'xPortage'], ['Courier', 'xCourier'], ['Solitude', 'xSolitude'], ['Star', 'xStar'], ['Petrel', 'xPetrel'], ['Pony', 'xPony'], ['Amazon', 'xAmazon'], ['Brat', 'xBrat'], ['Scrambler', 'xScrambler'], ['Beat', 'xBeat'], ['Flint', 'xFlint'], ['Midget', 'xMidget'], ['Stout', 'xStout'], ['Zephyr', 'xZephyr'], ['Tercel', 'xTercel']];
+const simCar = (car) => (SIMCARS.find((c) => new RegExp('\\b' + c[0] + '\\b', 'i').test(car || '')) || [])[1];
+const MEET_SELFIES = 9;
+const HOLLOW = `HOLLOW OAK, AS PRINTED (Xar and Driver, Jan-Apr 2178, "Guests Ride" by Ezra Nguyen, and the club's advertisement). A private road club at Leland, Leelanau County, Michigan: 4.2 miles of road around Hollow Lake, 30 feet wide, with a hand-painted yellow center line, driven clockwise. From the gate the first half mile is the garage row (45 two-bay garages, 36 sold, nobody lives there), taken at a walk with doors open and people waving with wrenches. The road bends left at the clubhouse oak (240 years old) onto the Lake Straight: one mile along the water with a white board at every quarter. Then the Hairpin, then the Esses, and back to the oak. Owner: Nora Dahlin, who is not a holder and has never driven the loop; her father Roy built the road in 2163. Pods stop at the gate. Lunch is under the oak; the whitefish is the thing to have. A seal stays a seal on private road (155 mph); nothing else is posted.
+THE CAN. Nora kept her father's coffee can at the gate and opened Saturdays: any permit holder may put 40 in the can and drive the loop in their own car. That is how readers get on the road. People without a permit may come and ride in the right seat of someone who has one. (The four guest days a year, 6,000 a place with a fourteen-month list, are a different thing: there guests ride with a club member. Next ones: May 9, July 11, September 12, October 17, all full.)
+THE CLUB'S CHALK BOARD of best seal runs on the Lake Straight, in seconds: Porsche Solitude, D. Whitcomb, 30.1; Durant Star, E. Zielinski, 30.6; Ford Mustang, P. Arnaud, 31.4; Cadillac Calais, the dealer, 32.3; Mazda Cosmo, L. Haas, 34.0. Ed Zielinski is 83, a retired pattern maker from Muskegon with a brown 2171 Durant Star and 40 rose bushes.
+READERS' TIMES are a different thing from the chalk board: one lap of the loop from a standing start at the oak, timed at the gate, with the time and speed at each quarter-mile board. Hollow Oak South, a second club with a hill, opens its first three miles near Cedar on March 28.`;
+const mmss = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+const runLine = (r) => `${r.handle} (${r.town}), ${r.carname}: ${r.lap ? `lap ${mmss(r.lap)}, quarter mile ${JSON.parse(r.boards || '[]')[0] ? JSON.parse(r.boards)[0].t.toFixed(1) + ' s at ' + Math.round(JSON.parse(r.boards)[0].mph) + ' mph' : 'n/a'}, top speed ${Math.round(r.top)} mph${r.off ? ', put it on the grass and did not get a clean lap' : ''}` : 'no time'}`;
+async function meetRuns(db, meet) {
+  return (await db.prepare('SELECT r.*, m.handle, m.town, m.terr, m.age, m.looks, m.ride FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.meet = ? ORDER BY r.id').bind(meet).all()).results;
+}
+async function meetPost(env, db, m, o) { // one post by member m on the track board: o = { thread, title?, say, ts, selfies }
+  const posts = o.thread ? (await db.prepare('SELECT p.body, a.handle FROM fm_posts p JOIN fm_members a ON a.id = p.member WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts, p.id').bind(o.thread).all()).results : [];
+  const sofar = posts.slice(-14).map((p) => `${p.handle}: ${p.body.slice(0, 420)}`).join('\n\n');
+  const sys = `You are writing one post on the readers' board of Xar and Driver, a car magazine published in Ann Arbor, as a member, on the Track Days & Meetups board. Today is ${inWorld(o.ts)}. This is a work of fiction; stay inside it and never say you are an AI or a character.\n\nWHO YOU ARE:\n${card(m)}\n\n${HOLLOW}\n\n${CANON}\n${WORLD2}\n\n${RULES}\n\nWrite the way this person would on a forum they have used for years. No signature. Use only the names, times and events you are given; do not invent other entrants, other times or other runs.`;
+  const want = o.selfies ? `, "photos": [up to ${o.selfies} pictures from the day, each {"shows": "one concrete sentence under 45 words describing the picture: who is in it by plain description (age, hair, build, coat, hat, glasses; use the LOOKS given and never a name), what they are doing and their expression, which car by color and type, and where at the club. No readable words, numbers or plates.", "cap": "a caption under 12 words in your voice"}], "looks": "if no LOOKS line is given for you below: one sentence, under 30 words, on what you look like and usually wear, true to your age and life"` : '';
+  const usr = `${o.thread ? `The thread so far:\n\n${sofar}\n\n` : ''}${o.say}\n\nReply with JSON only: {${o.thread ? '' : '"title": "...", '}"body": "the post text"${want}}. Use \\n for a paragraph break inside body.`;
+  const out = parse(await ask(env, sys, usr, 3000)); if (!out || !out.body) return null;
+  const body = clean(out.body, MAX_BODY + 400); let tid = o.thread;
+  if (!tid) tid = (await db.prepare('INSERT INTO fm_threads (board, title, member, created, last_ts, last_member, replies) VALUES (?,?,?,?,?,?,0)').bind('track', clean(out.title || o.title, 90), m.id, o.ts, o.ts, m.id).run()).meta.last_row_id;
+  else await db.prepare('UPDATE fm_threads SET replies = replies + 1, last_ts = ?, last_member = ? WHERE id = ?').bind(o.ts, m.id, tid).run();
+  const pid = (await db.prepare('INSERT INTO fm_posts (thread, member, body, ts) VALUES (?,?,?,?)').bind(tid, m.id, body, o.ts).run()).meta.last_row_id;
+  await db.prepare('UPDATE fm_members SET posts = posts + 1 WHERE id = ?').bind(m.id).run();
+  if (o.selfies) {
+    if (!m.looks && out.looks) await db.prepare('UPDATE fm_members SET looks = ? WHERE id = ?').bind(clean(out.looks, 220), m.id).run();
+    let left = MEET_SELFIES - (await db.prepare("SELECT COUNT(*) AS n FROM fm_photos ph JOIN fm_posts p ON p.id = ph.post WHERE p.thread = ? AND ph.kind = 'selfie'").bind(tid).first()).n;
+    for (const ph of (Array.isArray(out.photos) ? out.photos : []).slice(0, Math.min(3, o.selfies))) { const shows = clean(ph && ph.shows, 420); if (left <= 0 || shows.length < 20) continue;
+      await db.prepare("INSERT INTO fm_photos (post, member, kind, shows, cap, status, ts) VALUES (?,?,'selfie',?,?,'pending',?)").bind(pid, m.id, shows, clean(ph.cap, 120), Date.now()).run(); left--; }
+  }
+  await logit(db, 'meetpost', 'm' + m.id);
+  return { thread: tid, post: pid, by: m.handle };
+}
+async function meetAct(env, db, b) {
+  if (b.act === 'plan') { // open a meetup: pick a host, drivers whose cars the game has, and riders; the host starts the thread
+    const all = (await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0").all()).results;
+    const drivers = all.filter((m) => /^I drive/.test(m.ride) && simCar(m.car)), riders = all.filter((m) => !/^I drive/.test(m.ride) && m.age >= 18);
+    const w = (m) => (m.terr === 2 ? 5 : m.terr === 1 || m.terr === 7 ? 1.5 : 0.6) * (1 + (m.e || 3)) * (m.age > 84 ? 0.3 : 1);
+    const chosen = []; const pool = drivers.map((m) => [m, w(m)]);
+    while (chosen.length < Math.min(+b.drivers || 8, drivers.length) && pool.length) { const m = wpick(pool); chosen.push(m); pool.splice(pool.findIndex((x) => x[0] === m), 1); }
+    if (chosen.length < 3) return { error: 'not enough drivers with cars the game has', have: drivers.length };
+    const rd = []; const rpool = riders.map((m) => [m, w(m)]);
+    while (rd.length < Math.min(+b.riders || 3, riders.length) && rpool.length) { const m = wpick(rpool); rd.push(m); rpool.splice(rpool.findIndex((x) => x[0] === m), 1); }
+    const host = chosen.slice().sort((x, y) => w(y) - w(x))[0], ts = +b.ts || Date.now(), start = ts - (+b.backdays || 8) * 864e5;
+    const day = b.day || inWorld(ts);
+    const post = await meetPost(env, db, host, { ts: start, title: 'Hollow Oak, ' + day, say: `Start a new thread proposing that board members meet at Hollow Oak on ${day} (a Saturday, the can is out; the forecast is cold, bright and dry, the road is plowed and clear). You have done a can Saturday before or always meant to. Say what you are bringing, that it is 40 in the can, that people without a permit are welcome to come and ride, and ask who is in. Suggest meeting at the gate at a time and lunch under the oak. Under 130 words. Title under 70 characters that names Hollow Oak and the date.` });
+    if (!post) return { error: 'host post failed' };
+    const meet = (await db.prepare("INSERT INTO fm_meets (thread, name, day, ts, host, status, weather) VALUES (?,?,?,?,?,'signup',?)").bind(post.thread, 'Hollow Oak', day, ts, host.id, b.weather || 'cold, bright and dry, 31 degrees at the gate at nine, no wind').run()).meta.last_row_id;
+    const pace = (m) => +Math.min(0.5, Math.max(0.1, 0.33 + 0.035 * ((m.o || 3) - 3) - 0.045 * ((m.n || 3) - 3) - 0.03 * ((m.rules || 3) - 3) + 0.02 * ((m.c || 3) - 3) - Math.max(0, m.age - 68) * 0.006 + (Math.random() - 0.5) * 0.08)).toFixed(3);
+    for (const m of chosen) await db.prepare('INSERT INTO fm_runs (meet, member, role, car, carname, pace, signed) VALUES (?,?,?,?,?,?,?)').bind(meet, m.id, 'driver', simCar(m.car), m.car, pace(m), m.id === host.id ? 1 : 0).run();
+    for (const [i, m] of rd.entries()) await db.prepare("INSERT INTO fm_runs (meet, member, role, rides_with, carname, signed) VALUES (?,?,'rider',?,?,0)").bind(meet, m.id, chosen[i % chosen.length].id, '').run();
+    return { meet, thread: post.thread, host: host.handle, drivers: chosen.map((m) => m.handle + ' / ' + m.car), riders: rd.map((m) => m.handle) };
+  }
+  const meet = await db.prepare('SELECT * FROM fm_meets WHERE id = ?').bind(+b.meet).first(); if (!meet) return { error: 'no such meetup' };
+  const runs = await meetRuns(db, meet.id), by = (id) => runs.find((r) => r.member === id);
+  if (b.act === 'result') { const r = runs.find((x) => x.id === +b.run); if (!r) return { error: 'no such entry' }; const d = b.data || {};
+    await db.prepare('UPDATE fm_runs SET lap = ?, top = ?, boards = ?, trace = ?, off = ?, maxoff = ?, ts = ? WHERE id = ?').bind(d.finished ? +d.lap : null, +d.top || 0, JSON.stringify(d.boards || []), JSON.stringify(d.trace || []), d.off ? 1 : 0, +d.maxOff || 0, meet.ts + 3.6e6 * (1.5 + runs.indexOf(r) * 0.35), r.id).run();
+    return { ok: true }; }
+  if (b.act === 'step') {
+    const next = runs.find((r) => !r.signed);
+    if (next) { const m = await db.prepare('SELECT * FROM fm_members WHERE id = ?').bind(next.member).first(), n = runs.filter((r) => r.signed).length, t0 = (await db.prepare('SELECT created FROM fm_threads WHERE id = ?').bind(meet.thread).first()).created;
+      const ts = Math.round(t0 + (meet.ts - 864e5 - t0) * (n / runs.length) + Math.random() * 3.6e6 * 5), drv = next.role === 'rider' ? by(next.rides_with) : null;
+      const say = next.role === 'driver' ? `Reply to sign up for ${meet.day} at Hollow Oak. You are driving up in your own car (${next.carname}) and will put your 40 in the can. Say one specific thing: how far you are coming and how, what you hope to see on the quarter-mile boards, a worry about the car or the cold, or who you want to line up against. If someone above offered a right seat, you may offer yours too. Under 90 words.` : `Reply to sign up for ${meet.day} at Hollow Oak. You do not hold a permit, so you are coming to ride. ${drv ? drv.handle + ' (' + drv.carname + ') has a right seat for you; say you will take it.' : 'Ask who has a right seat.'} Say how you are getting to the gate (pods stop there) and one honest thing about why you want to go or what makes you nervous. Under 80 words.`;
+      const p = await meetPost(env, db, m, { thread: meet.thread, ts, say }); if (p) await db.prepare('UPDATE fm_runs SET signed = 1 WHERE id = ?').bind(next.id).run();
+      return { phase: 'signup', by: m.handle, ok: !!p }; }
+    const drivers = runs.filter((r) => r.role === 'driver'), waiting = drivers.filter((r) => r.ts == null);
+    if (waiting.length) { if (meet.status !== 'run') await db.prepare("UPDATE fm_meets SET status = 'run' WHERE id = ?").bind(meet.id).run(); return { phase: 'run', waiting: waiting.map((r) => ({ run: r.id, car: r.car, pace: r.pace, who: r.handle })) }; }
+    const ranked = drivers.filter((r) => r.lap).sort((x, y) => x.lap - y.lap), table = ranked.map((r, i) => `${i + 1}. ${runLine(r)}`).concat(drivers.filter((r) => !r.lap).map((r) => `-- ${runLine(r)}`)).join('\n');
+    const riders = runs.filter((r) => r.role === 'rider').map((r) => `${r.handle} (${r.town}, age ${r.age}) rode with ${by(r.rides_with).handle}`).join('; ');
+    if (!meet.sheet) {
+      const sheet = clean(await ask(env, `You keep the record of one Saturday at Hollow Oak for a group of readers of a car magazine. It is fiction set in 2177 in a grounded world.\n\n${HOLLOW}\n\n${CANON}\n\nWrite the plain facts of the day that everyone who was there would agree on, so that their separate accounts match. Use ONLY the people, cars and times given. Every time and speed you mention must be exactly as given. Nobody is hurt and no car is damaged beyond what a result says. Keep it human and funny in the small ways real days are: who was late, what somebody forgot, what was said at lunch, who rode with whom and how the rider took it, one mechanical nuisance, one thing Nora Dahlin said at the gate, what the cold did. Ordinary, specific, no melodrama.`,
+        `THE DAY: ${meet.day}. Weather: ${meet.weather}.\n\nWHO CAME AND THEIR CARS, WITH EACH ONE'S TIMED LAP (standing start at the oak, one lap, timed at the gate):\n${table}\n\nRIDERS (no permit, right seat): ${riders || 'none'}\n\nABOUT EACH PERSON:\n${(await Promise.all(runs.map(async (r) => { const m = await db.prepare('SELECT * FROM fm_members WHERE id = ?').bind(r.member).first(); return `${m.handle}: age ${m.age}, ${m.work}, ${m.town}. ${m.hook || m.story || ''}`; }))).join('\n')}\n\nWrite 12 to 14 numbered moments of the day in order, from the gate at nine to the last cars leaving, each one or two sentences naming who was involved (by handle). Include the order people ran in, the fastest lap and whose, the closest pair of times, each rider's ride, lunch, and one group moment everyone would remember. Plain text.`, 5000, env.LIFE_MODEL || LIFE_MODEL), 5000);
+      if (sheet.length < 400) return { phase: 'sheet', ok: false };
+      await db.prepare("UPDATE fm_meets SET sheet = ?, status = 'recap' WHERE id = ?").bind(sheet, meet.id).run(); return { phase: 'sheet', ok: true, sheet }; }
+    const order = [by(meet.host), ...ranked.filter((r) => r.member !== meet.host), ...runs.filter((r) => r.role === 'rider'), ...drivers.filter((r) => !r.lap && r.member !== meet.host)].filter(Boolean), nx = order.find((r) => !r.recap);
+    if (nx) { const m = await db.prepare('SELECT * FROM fm_members WHERE id = ?').bind(nx.member).first(), k = order.filter((r) => r.recap).length, pos = ranked.findIndex((r) => r.member === nx.member);
+      const looks = runs.filter((r) => r.looks).map((r) => `${r.handle}${r.member === m.id ? ' (you)' : ''}: ${r.looks}`).join('\n');
+      const mine = nx.role === 'driver' ? `YOUR RUN: ${runLine(nx)}${pos >= 0 ? `; that is ${pos + 1} of ${ranked.length} on the day` : ''}. Boards on the Lake Straight: ${JSON.parse(nx.boards || '[]').map((x) => `${x.mi} mi ${x.t.toFixed(1)} s at ${Math.round(x.mph)} mph`).join(', ')}.` : `YOU RODE with ${by(nx.rides_with).handle} in the ${by(nx.rides_with).carname}: ${runLine(by(nx.rides_with))}.`;
+      const say = `The Saturday has happened and you are back home. Post your account of it in this thread.\n\nTHE DAY, AS EVERYONE THERE WOULD AGREE (your account must match this and may not contradict it):\n${meet.sheet}\n\nTHE TIMES:\n${table}\n\n${mine}\n\n${k === 0 ? 'You organized it: post the times for everyone, in order, then your own day.' : 'Others have already posted the full times; do not repeat the table.'} Brag or own up as this person would, about your real time and nobody else\'s. Tell one or two of the moments above from where you stood, with a detail only you would have noticed, and say something to or about one other person who was there, by handle. If the day stirred up something from your life, one line of it. 90 to 190 words.\n\nAttach pictures from the day: selfies and snapshots of the people having a good time (you, you with others, somebody grinning in a right seat, the group at the oak). LOOKS of the people who were there, where known (describe them this way, never by name):\n${looks || '(none recorded yet)'}`;
+      const p = await meetPost(env, db, m, { thread: meet.thread, ts: Date.now() - (order.length - k) * 45e3, say, selfies: k === 0 ? 3 : k < 4 ? 2 : 1 });
+      if (p) await db.prepare('UPDATE fm_runs SET recap = 1 WHERE id = ?').bind(nx.id).run();
+      return { phase: 'recap', by: m.handle, ok: !!p }; }
+    await db.prepare("UPDATE fm_meets SET status = 'done' WHERE id = ?").bind(meet.id).run(); return { phase: 'done' };
+  }
+  return { error: 'unknown act' };
+}
+
 // ---- pictures -------------------------------------------------------------------------------------------------------
-const falPrompt = (r) => r.kind === 'screen'
+const falPrompt = (r) => r.kind === 'selfie'
+  ? `A casual phone-style selfie or a snapshot handed to a friend to take, posted to a car owners' message board by an ordinary person. Candid, a little off-center, natural winter daylight, real skin and real clothes, nobody posed like a model; these are invented people, not anyone real. The place is a private road club on a small lake in northern Michigan on a cold, bright, dry Saturday in late December: bare hardwoods, thin snow on the grass, a plain two-lane loop road with a hand-painted yellow center line, a long row of plain two-bay garages with their doors open, a very old oak on a lawn. The cars are small simple electric cars about 150 years from now that look much like small cars of today: solid flat disc wheels, flush glass, a small amber marker light on the roof. No readable text, letters, numbers, license plates or logos anywhere. The picture shows: ${r.shows}`
+  : r.kind === 'screen'
   ? `A straight-on capture of a plain, utilitarian information display from the year 2178, the kind shown on a small wrist device or a depot notice board: flat, functional, off-white characters on a dark slate ground with one amber accent, a plain sans-serif typeface, generous margins, no decoration, no logos, no icons, no reflections. It shows exactly this text and nothing else, spelled exactly: ${r.shows}`
   : `An amateur snapshot taken by an ordinary person with a pocket camera and posted to a car owners' message board. Honest, unposed, slightly imperfect framing, natural light, realistic and unglamorous. The place is small-town North America about 150 years from now, which looks much like today but well-worn and carefully maintained. Unless the description below says otherwise, roads have no painted lines and no road signs; lit roadside marker posts stand along them. Cars are small simple electric cars with solid flat disc wheels, flush glass and a small amber marker light on the roof. Pods are plain driverless capsules. No readable text, letters, numbers, license plates or logos anywhere, and no recognizable faces: people are seen from behind or at a distance. The picture shows: ${r.shows}`;
 const b64u = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(x.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
@@ -378,8 +475,10 @@ export async function onRequestGet(ctx) {
   if (op === 'thread') {
     const id = +url.searchParams.get('id'), t = await db.prepare('SELECT id, board, title, created, replies FROM fm_threads WHERE id = ? AND hidden = 0').bind(id).first();
     if (!t) return json({ error: 'gone' }, 404);
-    const posts = (await db.prepare(`SELECT p.id, p.body, p.ts, m.id AS mid, m.handle, m.kind, m.terr, m.town, m.car, m.ride, m.sig, m.rig, m.posts, m.joined, ph.id AS photo, ph.cap AS photo_cap, ph.kind AS photo_kind FROM fm_posts p JOIN fm_members m ON m.id = p.member
-      LEFT JOIN fm_photos ph ON ph.post = p.id AND ph.status = 'done' WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts, p.id LIMIT 300`).bind(id).all()).results;
+    const posts = (await db.prepare(`SELECT p.id, p.body, p.ts, m.id AS mid, m.handle, m.kind, m.terr, m.town, m.car, m.ride, m.sig, m.rig, m.posts, m.joined FROM fm_posts p JOIN fm_members m ON m.id = p.member WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts, p.id LIMIT 300`).bind(id).all()).results;
+    const phs = (await db.prepare("SELECT ph.id, ph.post, ph.cap, ph.kind FROM fm_photos ph JOIN fm_posts p ON p.id = ph.post WHERE p.thread = ? AND ph.status = 'done' ORDER BY ph.id").bind(id).all()).results;
+    for (const p of posts) { p.photos = phs.filter((x) => x.post === p.id).map((x) => ({ id: x.id, cap: x.cap, kind: x.kind })); if (p.photos[0]) { p.photo = p.photos[0].id; p.photo_cap = p.photos[0].cap; p.photo_kind = p.photos[0].kind; } }
+    const meet = await db.prepare('SELECT id, name, day, status FROM fm_meets WHERE thread = ?').bind(id).first(); if (meet) t.meet = meet;
     return json({ thread: t, posts });
   }
   if (op === 'member') {
@@ -388,11 +487,24 @@ export async function onRequestGet(ctx) {
     return json({ member: m, posts });
   }
   if (op === 'members') return json({ members: (await db.prepare('SELECT id, handle, kind, terr, town, age, work, car, posts, joined FROM fm_members WHERE banned = 0 ORDER BY posts DESC, id LIMIT 300').all()).results });
-  if (op === 'photoqueue') return json({ queue: (await db.prepare("SELECT id, post, kind, shows FROM fm_photos WHERE status = 'pending' ORDER BY id LIMIT 8").all()).results.map((r) => ({ id: r.id, post: r.post, kind: r.kind, shows: r.shows, model: 'openai/gpt-image-2', args: { prompt: falPrompt(r), quality: 'medium', image_size: r.kind === 'screen' ? { width: 1024, height: 1024 } : { width: 1536, height: 1024 } } })) });
+  if (op === 'photoqueue') return json({ queue: (await db.prepare("SELECT id, post, kind, shows FROM fm_photos WHERE status = 'pending' ORDER BY id LIMIT 8").all()).results.map((r) => ({ id: r.id, post: r.post, kind: r.kind, shows: r.shows, model: 'openai/gpt-image-2', args: { prompt: falPrompt(r), quality: 'medium', image_size: r.kind === 'screen' ? { width: 1024, height: 1024 } : r.kind === 'selfie' ? { width: 1024, height: 1024 } : { width: 1536, height: 1024 } } })) });
   if (op === 'img') {
     const r = await db.prepare("SELECT data FROM fm_photos WHERE id = ? AND status = 'done'").bind(+url.searchParams.get('id')).first(); if (!r) return new Response('', { status: 404 });
     return new Response(Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
   }
+  if (op === 'meets') {
+    const meets = (await db.prepare('SELECT id, thread, name, day, ts, status, weather FROM fm_meets ORDER BY ts DESC LIMIT 40').all()).results;
+    const runs = (await db.prepare("SELECT r.id, r.meet, r.member, r.role, r.rides_with, r.car, r.carname, r.lap, r.top, r.boards, r.off, r.ts, m.handle, m.kind, m.town FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.role = 'rider' OR r.ts IS NOT NULL ORDER BY r.lap IS NULL, r.lap").all()).results;
+    for (const r of runs) r.boards = JSON.parse(r.boards || '[]');
+    return json({ meets, runs });
+  }
+  if (op === 'run') {
+    const r = await db.prepare('SELECT r.id, r.meet, r.member, r.car, r.carname, r.lap, r.top, r.boards, r.trace, r.off, r.maxoff, r.ts, m.handle, m.kind, m.town, e.day, e.name, e.thread, e.weather FROM fm_runs r JOIN fm_members m ON m.id = r.member JOIN fm_meets e ON e.id = r.meet WHERE r.id = ? AND r.ts IS NOT NULL').bind(+url.searchParams.get('id')).first(); if (!r) return json({ error: 'gone' }, 404);
+    r.boards = JSON.parse(r.boards || '[]'); r.trace = JSON.parse(r.trace || '[]');
+    r.riders = (await db.prepare("SELECT m.handle FROM fm_runs x JOIN fm_members m ON m.id = x.member WHERE x.meet = ? AND x.role = 'rider' AND x.rides_with = ?").bind(r.meet, r.member).all()).results.map((x) => x.handle);
+    return json({ run: r });
+  }
+  if (op === 'traces') return json({ runs: (await db.prepare('SELECT r.id, r.member, r.carname, r.lap, r.trace, m.handle FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.meet = ? AND r.ts IS NOT NULL').bind(+url.searchParams.get('meet')).all()).results.map((r) => ({ ...r, trace: JSON.parse(r.trace || '[]') })) });
   if (op === 'form') return json({ terr: TERR.map((t) => [t[0], t[1]]).concat([[0, 'Outside the territories']]), values: VALUES, rides: VRIDES });
   return json({ error: 'bad' }, 400);
 }
@@ -421,6 +533,7 @@ export async function onRequestPost(ctx) {
     const r = await db.prepare("UPDATE fm_photos SET data = ?, status = 'done', done_ts = ? WHERE id = ? AND status = 'pending'").bind(data, Date.now(), +b.id).run();
     return json({ ok: !!r.meta.changes });
   }
+  if (op === 'meet') { if (!(await fromOurWorkflow(request))) return json({ error: 'unauthorized' }, 401); return json(await meetAct(env, db, b).catch((e) => ({ error: e.message }))); }
   if (op === 'photopost') { // commission a picture post, or drop a waiting picture; only from the magazine repo's workflow
     if (!(await fromOurWorkflow(request))) return json({ error: 'unauthorized' }, 401);
     if (b.drop) { const r = await db.prepare("UPDATE fm_photos SET status = 'dropped' WHERE id = ? AND status = 'pending'").bind(+b.drop).run(); return json({ dropped: !!r.meta.changes }); }
