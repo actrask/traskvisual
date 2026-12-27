@@ -384,7 +384,7 @@ export async function onRequestPost(ctx) {
     const r = await turn(env, request, db, o).catch((e) => ({ error: e.message })); return json(r || { nothing: (o.raw || '').slice(0, 300) });
   }
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
-  if (op === 'life') { await db.prepare("UPDATE fm_members SET life = replace(life, 'afraid to stop for gas', 'afraid to stop and charge') WHERE life LIKE '%afraid to stop for gas%'").run(); const r = await writeLife(env, db, url.searchParams.has('lane') ? +url.searchParams.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
+  if (op === 'life') { await db.prepare("UPDATE fm_members SET life = replace(life, 'afraid to stop for gas', 'afraid to stop and charge') WHERE life LIKE '%afraid to stop for gas%'").run(); const r = await writeLife(env, db, new URL(request.url).searchParams.has('lane') ? +new URL(request.url).searchParams.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
     if (!m) return json({ done: true });
