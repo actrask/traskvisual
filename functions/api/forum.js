@@ -121,6 +121,8 @@ const setup = (db) => (ready ??= db.batch([
   db.prepare(`INSERT OR IGNORE INTO fm_members (id, handle, kind, terr, town, age, work, ride, car, self, story, sig, joined) VALUES (1, 'Margin', 'staff', 2, 'Ann Arbor', 0, 'Copy chief, Xar and Driver', '', '', 'I',
     'Margin is the magazine\u2019s copy chief and keeps this board. Margin is a machine and the staff know it.', 'Check it twice.', ${Date.now()})`),
 ]));
+let cols = null;
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT'].map((c) => db.prepare('ALTER TABLE fm_members ADD COLUMN ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -141,7 +143,7 @@ function parse(t) { const i = t.indexOf('{'), j = t.lastIndexOf('}'); if (i < 0 
 const inWorld = (ts) => { const d = new Date(ts); d.setUTCFullYear(d.getUTCFullYear() + YEARS);
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Detroit' }); };
 const terrName = (n) => (n === 0 ? 'Outside the territories' : (TERR.find((t) => t[0] === n) || [0, 'Great Lakes'])[1]);
-const PUB = 'id, handle, kind, terr, town, age, work, ride, car, hold1, hold2, reject, self, o, c, e, a, n, rules, story, sig, joined, posts';
+const PUB = 'id, handle, kind, terr, town, age, work, ride, car, hold1, hold2, reject, self, o, c, e, a, n, rules, story, sig, joined, posts, av, rig';
 
 function card(m) {
   const lv = (v, lo, hi) => (v <= 2 ? lo : v >= 4 ? hi : 'in between');
@@ -255,7 +257,7 @@ async function tick(env, request, db, force) {
 export async function onRequestGet(ctx) {
   const { request, env } = ctx, db = env.DB, url = new URL(request.url), op = url.searchParams.get('op') || 'home';
   if (!db) return json({ error: 'closed' }, 503);
-  await setup(db);
+  await setup(db); await addCols(db);
   if (op === 'home') {
     const threads = (await db.prepare(`SELECT t.id, t.board, t.title, t.created, t.last_ts, t.replies, a.handle AS by, a.kind AS by_kind, b.handle AS last_by FROM fm_threads t
       JOIN fm_members a ON a.id = t.member JOIN fm_members b ON b.id = t.last_member WHERE t.hidden = 0 ORDER BY t.last_ts DESC LIMIT 120`).all()).results;
@@ -266,7 +268,7 @@ export async function onRequestGet(ctx) {
   if (op === 'thread') {
     const id = +url.searchParams.get('id'), t = await db.prepare('SELECT id, board, title, created, replies FROM fm_threads WHERE id = ? AND hidden = 0').bind(id).first();
     if (!t) return json({ error: 'gone' }, 404);
-    const posts = (await db.prepare(`SELECT p.id, p.body, p.ts, m.id AS mid, m.handle, m.kind, m.terr, m.town, m.car, m.ride, m.sig, m.posts, m.joined FROM fm_posts p JOIN fm_members m ON m.id = p.member
+    const posts = (await db.prepare(`SELECT p.id, p.body, p.ts, m.id AS mid, m.handle, m.kind, m.terr, m.town, m.car, m.ride, m.sig, m.rig, m.posts, m.joined FROM fm_posts p JOIN fm_members m ON m.id = p.member
       WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts, p.id LIMIT 300`).bind(id).all()).results;
     return json({ thread: t, posts });
   }
@@ -296,9 +298,28 @@ const int = (v, lo, hi, d) => { const n = Math.round(+v); return Number.isFinite
 export async function onRequestPost(ctx) {
   const { request, env } = ctx, db = env.DB, op = new URL(request.url).searchParams.get('op');
   if (!db || !env.ANTHROPIC_API_KEY) return json({ error: 'closed' }, 503);
-  await setup(db);
+  await setup(db); await addCols(db);
   let b = {}; try { b = await request.json(); } catch {}
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
+  if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
+    const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
+    if (!m) return json({ done: true });
+    const used = (await db.prepare("SELECT av FROM fm_members WHERE av IS NOT NULL AND av != '' ORDER BY id DESC LIMIT 45").all()).results.map((x) => x.av);
+    const sys = `You are one member of the readers' board of Xar and Driver, a car magazine in early 2178, setting up your profile. This is a work of fiction. Car boards have always let members pick a small square picture and a signature block that sits under every post; yours does too.
+${CANON}
+${WORLD2}
+${RULES}
+WHO YOU ARE:
+${card(m)}
+Choose both the way this person would.
+AVATAR: a small square snapshot they would use as their profile picture. It need not be their face and usually is not: their car in the drive, a detail of it (the amber roof marker, a worn wheel rim, a door seal), a marker post on their road, their dog, a tool from their job, a view from a pod window, a meal, a child's drawing of a car, an heirloom, a landscape from home, a joke. Describe what the photo shows in one concrete sentence a photographer could shoot, under 30 words, with no people's faces, no readable words, numbers, plates or logos in it, and nothing like the avatars already taken.
+SIGNATURE BLOCK ("rig"): two or three short lines in the clipped style car-board members have always used to list what they have, adapted to this world. Since 2061 nothing on a car may be modified, so nobody lists modifications. What people list instead: the car and its year; the year they got their Class X permit or how many attempts the test took and the score out of 100; where they are on a list; override trips ("3 override trips, all false"); a best seal run; leave days kept or sold this year; years on the Eighty or the year it let them go; for riders, their line, depot or berth; a part they are waiting on, with the week count. Use only what fits this person and never contradict the profile above. Separate lines with a newline. No emoji. Under 30 words in all. Do not repeat the signature motto they already have.
+Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
+    const out = parse(await ask(env, sys, `Avatars already taken by other members (pick something different): ${used.join(' | ') || 'none'}`, 2000));
+    if (!out || !out.rig) return json({ error: 'unreadable', handle: m.handle });
+    await db.prepare('UPDATE fm_members SET av = ?, rig = ? WHERE id = ?').bind(clean(out.av, 260), clean(String(out.rig).replace(/\\n/g, '\n'), 240), m.id).run();
+    return json({ dressed: m.handle, av: clean(out.av, 260), rig: clean(out.rig, 240) });
+  }
   if (op === 'seed') {
     const n = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
     if (n < BOT_TARGET) return json({ joined: await signUp(env, db).catch((e) => 'error ' + e.message), have: n + 1 });
