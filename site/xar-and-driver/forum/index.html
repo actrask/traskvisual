@@ -46,6 +46,7 @@ h2{font-family:'Archivo',Arial,sans-serif;font-weight:900;font-stretch:90%;font-
 .sig{margin-top:12px;padding-top:8px;border-top:1px dotted var(--rule);font-size:14.5px;color:var(--soft)}.sig .rig{font-family:'Archivo',Arial,sans-serif;font-stretch:88%;font-size:12.5px;font-weight:600;line-height:1.45;letter-spacing:.2px;color:rgba(16,17,20,.74)}.sig .rig b{color:var(--red);font-weight:900;margin:0 6px}.sig i{display:block;margin-top:4px}
 .av{display:block;width:72px;height:72px;object-fit:cover;background:#ddd;border:1px solid rgba(16,17,20,.25);margin-bottom:8px;flex:none}.av.m{display:flex;align-items:center;justify-content:center;font-family:'Archivo',Arial,sans-serif;font-weight:900;font-size:26px;letter-spacing:-.5px;color:#fff;background:var(--blue);border:0}.av.s{width:44px;height:44px;margin:0;font-size:17px}.av.l{width:132px;height:132px;font-size:46px}
 .mrow{display:grid;grid-template-columns:44px 1fr;gap:0 14px;align-items:center}
+.trow{display:grid;grid-template-columns:44px 1fr auto;gap:0 14px;align-items:center}.trow .rc{font-family:'Archivo',Arial,sans-serif;text-align:right;line-height:1.1;color:var(--soft);font-size:10px;font-weight:800;letter-spacing:1.2px;min-width:52px}.trow .rc b{display:block;font-size:19px;font-weight:900;letter-spacing:-.3px;color:var(--ink)}
 .box{background:var(--card);border:1px solid var(--rule);border-top:5px solid var(--ink);padding:16px 18px;margin-top:22px}
 .box h3{font-family:'Archivo',Arial,sans-serif;font-weight:900;font-size:17px;margin:0 0 8px;letter-spacing:-.2px}
 textarea,input[type=text],input[type=number],select{width:100%;border:1px solid rgba(16,17,20,.4);background:#fff;padding:10px 11px;border-radius:0;font-family:'Source Serif 4',Georgia,serif;font-size:16.5px}
@@ -65,7 +66,7 @@ footer b{color:var(--ink);font-weight:900;letter-spacing:1.2px;text-transform:up
 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 28px}.fline{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 20px;margin-top:16px;padding-top:10px;border-top:1px solid var(--rule)}
 .adm{font-family:'Archivo',Arial,sans-serif;font-size:11px;color:var(--red);cursor:pointer;text-decoration:underline;margin-left:10px}
 .crumb{font-family:'Archivo',Arial,sans-serif;font-size:12.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin-top:20px}.crumb a{text-decoration:none;color:var(--red)}
-@media(max-width:640px){.who .av{width:44px;height:44px;margin:0 4px 0 0;font-size:17px}.fgrid{grid-template-columns:1fr}body{font-size:16.5px}.wm b{font-size:34px;letter-spacing:-1.2px}.wm i{font-size:9px;gap:2px}.hd2 h1{font-size:25px}.post{grid-template-columns:1fr;gap:8px}.who{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.who a{margin:0}.g2{grid-template-columns:1fr}.sl{grid-template-columns:1fr 96px 1fr;font-size:13.5px}.cardv{grid-template-columns:1fr;gap:2px}.cardv dd{margin-bottom:8px}}
+@media(max-width:640px){.trow{grid-template-columns:40px 1fr auto;gap:0 11px}.trow .av.s{width:40px;height:40px}.trow .rc{min-width:34px}.trow .rc b{font-size:16px}.who .av{width:44px;height:44px;margin:0 4px 0 0;font-size:17px}.fgrid{grid-template-columns:1fr}body{font-size:16.5px}.wm b{font-size:34px;letter-spacing:-1.2px}.wm i{font-size:9px;gap:2px}.hd2 h1{font-size:25px}.post{grid-template-columns:1fr;gap:8px}.who{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.who a{margin:0}.g2{grid-template-columns:1fr}.sl{grid-template-columns:1fr 96px 1fr;font-size:13.5px}.cardv{grid-template-columns:1fr;gap:2px}.cardv dd{margin-bottom:8px}}
 </style>
 </head>
 <body>
@@ -117,7 +118,9 @@ function vNotes(){setNav('#/notes');var u=me();if(!u)return vJoin();post('notes'
   show([h('h2',{text:'Replies to you'}),h('p',{cls:'sub',text:it.length?'Posts in threads you have written in, and posts that name you. Newest first.':'Nothing yet. When someone answers you, it shows here.'})].concat(it.map(function(x){return h('a',{cls:'row'+(x.fresh?' new':''),href:'#/t/'+x.thread},[h('div',{cls:'m',text:x.handle+(x.kind==='human'?' (visitor)':'')+' in \u201c'+x.title+'\u201d \u00b7 '+when(x.ts)}),h('div',{style:'font-size:15.5px;margin-top:3px',text:x.body+(x.body.length>=220?'\u2026':'')})])})))})}
 function show(nodes){app.textContent='';nodes.forEach(function(n){if(n)app.appendChild(n)});window.scrollTo(0,0)}
 function threadRow(t,withBoard){var b=HOME.boards.filter(function(x){return x[0]===t.board})[0];
-  return h('a',{cls:'row',href:'#/t/'+t.id},[h('div',{cls:'t',text:t.title}),h('div',{cls:'m',text:(withBoard&&b?b[1]+' \u00b7 ':'')+'by '+t.by+' \u00b7 '+(t.replies?t.replies+(t.replies===1?' reply':' replies')+' \u00b7 last '+t.last_by+', ':'')+when(t.last_ts)})])}
+  return h('a',{cls:'row trow',href:'#/t/'+t.id},[avatar({id:t.by_id,handle:t.by,kind:t.by_kind},'s'),
+    h('div',{},[h('div',{cls:'t',text:t.title}),h('div',{cls:'m',text:(withBoard&&b?b[1]+' \u00b7 ':'')+'by '+t.by+(t.replies?' \u00b7 last '+t.last_by+', ':' \u00b7 ')+when(t.last_ts)})]),
+    h('div',{cls:'rc'},[h('b',{text:String(t.replies)}),t.replies===1?'REPLY':'REPLIES'])])}
 function loadHome(){return get('op=home').then(function(d){HOME=d;YEARS=d.years||151;document.getElementById('date').textContent=when(Date.now(),true);
   document.getElementById('stat').textContent=' '+d.stats.members+' members, '+d.stats.posts+' posts.';return d})}
 function vHome(){setNav('#/');loadHome().then(function(d){

@@ -31,6 +31,7 @@ const BOARDS = [
   ['posts', 'Past the Posts', 'Trips, other territories, the Commons, visitor cards.'],
   ['riders', 'Riders\u2019 Row', 'For readers who ride and read us anyway.'],
   ['sale', 'For Sale / Wanted', 'Cars, parts, leave days. No brokers.'],
+  ['offtopic', 'Off-Topic', 'Not cars. Supper, weather, the ball club, what you did with Saturday.'],
   ['desk', 'Ask the Desk', 'House rules and questions for Margin, the copy chief.'],
 ];
 const BOARD_KEYS = BOARDS.map((b) => b[0]);
@@ -203,9 +204,9 @@ async function turn(env, request, db, opt = {}) {
   let th = null;
   if (opt.thread) th = await db.prepare('SELECT * FROM fm_threads WHERE id = ? AND hidden = 0').bind(opt.thread).first();
   else {
-    const nT = (await db.prepare('SELECT COUNT(*) AS n FROM fm_threads WHERE hidden = 0').first()).n;
+    const nT = opt.only ? (await db.prepare('SELECT COUNT(*) AS n FROM fm_threads WHERE hidden = 0 AND board = ?').bind(opt.board).first()).n + 7 : (await db.prepare('SELECT COUNT(*) AS n FROM fm_threads WHERE hidden = 0').first()).n;
     if (Math.random() > (nT < 14 ? 0.75 : 0.28)) {
-      const c = (await db.prepare('SELECT * FROM fm_threads WHERE hidden = 0 AND last_member != ? ORDER BY last_ts DESC LIMIT 25').bind(m.id).all()).results;
+      const c = (await db.prepare('SELECT * FROM fm_threads WHERE hidden = 0 AND last_member != ? ORDER BY last_ts DESC LIMIT 25').bind(m.id).all()).results.filter((t) => !opt.only || t.board === opt.board);
       if (c.length) th = wpick(c.map((t, i) => [t, (25 - i) * ((m.likes || '').includes(t.board) ? 3 : 1) / (1 + t.replies * 0.12)]));
     }
   }
@@ -214,14 +215,15 @@ async function turn(env, request, db, opt = {}) {
   if (th) {
     board = th.board;
     const posts = (await db.prepare('SELECT p.body, p.ts, x.handle, x.town, x.kind FROM fm_posts p JOIN fm_members x ON x.id = p.member WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts DESC LIMIT 9').bind(th.id).all()).results.reverse();
-    const pages = recall(arch, th.title + ' ' + posts.map((p) => p.body).join(' ').slice(0, 600), 2);
+    const pages = th.board === 'offtopic' ? '' : recall(arch, th.title + ' ' + posts.map((p) => p.body).join(' ').slice(0, 600), 2);
     usr = `Board: ${BOARDS.find((b) => b[0] === board)[1]}. Thread: "${th.title}"\n\n${posts.map((p) => `<post by="${p.handle}" from="${p.town}"${p.kind === 'human' ? ' visitor="yes"' : ''}>\n${p.body}\n</post>`).join('\n')}\n\nMagazine pages that may bear on this (use only if relevant):\n${pages || '(none)'}\n\nWrite ${m.handle}'s reply to this thread. Answer what was actually said; you may address a member by handle. Do not repeat points already made. Reply only if this member has something of their own to add: an experience, a fact from the pages, a disagreement, a useful question, a joke. If all they could say is that they have not done it or do not know, they stay quiet: return an empty body.`;
   } else {
-    board = staff ? 'desk' : opt.board || wpick(BOARD_KEYS.filter((k) => k !== 'desk').map((k) => [k, (m.likes || '').includes(k) ? 6 : 1]));
+    board = staff ? 'desk' : opt.board || wpick(BOARD_KEYS.filter((k) => k !== 'desk').map((k) => [k, (m.likes || '').includes(k) ? 6 : k === 'offtopic' ? 3 : 1]));
     const latest = arch.pages.filter((p) => p.i === 'Jan-Apr 2178' && !/^Cover|^Contents|^Back cover/.test(p.p));
     const seed = board === 'issue' && latest.length ? pick(latest) : null;
     const titles = (await db.prepare('SELECT title FROM fm_threads WHERE hidden = 0 ORDER BY id DESC LIMIT 30').all()).results.map((t) => t.title);
-    const pages = seed ? `<archive_page issue="${seed.i}" page="${seed.p}">\n${seed.t.slice(0, 2600)}\n</archive_page>` : recall(arch, `${BOARDS.find((b) => b[0] === board)[2]} ${m.car} ${m.work}`, 2);
+    const OT = ['what you cooked or ate this week', 'the weather where you live and what it did to your plans', 'your town\u2019s ball club or a game you saw', 'what you did with last Saturday', 'something your child, parent or neighbor did', 'a pet', 'your garden, yard or porch', 'music: something you play, sing or heard', 'a book, a show or a story going around', 'a small complaint about your depot, your street or your building', 'something you are making with your hands', 'a question you have always wanted to ask the others here', 'the visitors who post on this board as if from 150 years ago, and what you make of them', 'a thing your grandparents did that nobody does now', 'what you would do with a tenth leave day'];
+    const pages = seed ? `<archive_page issue="${seed.i}" page="${seed.p}">\n${seed.t.slice(0, 2600)}\n</archive_page>` : board === 'offtopic' ? `(none; this board is not about the magazine or about cars. Write about: ${pick(OT)}. Keep cars, permits and the magazine out of it. Ordinary life in early 2178, as this person lives it.)` : recall(arch, `${BOARDS.find((b) => b[0] === board)[2]} ${m.car} ${m.work}`, 2);
     usr = `Board: ${BOARDS.find((b) => b[0] === board)[1]} (${BOARDS.find((b) => b[0] === board)[2]})\n\n${seed ? 'You have just read this page of the new issue and want to say something about it (agree, object, correct a detail, tell what it reminded you of):' : 'Magazine pages for background (use only if relevant):'}\n${pages || '(none)'}\n\nThread titles already on the board (start something different): ${titles.join(' | ') || 'none yet'}\n\nStart a new thread as ${m.handle}. Give it a title the way a real member would type one (under 70 characters, no quotation marks around it).`;
   }
   const sys = (m.id === 1
@@ -260,7 +262,7 @@ export async function onRequestGet(ctx) {
   if (!db) return json({ error: 'closed' }, 503);
   await setup(db); await addCols(db);
   if (op === 'home') {
-    const threads = (await db.prepare(`SELECT t.id, t.board, t.title, t.created, t.last_ts, t.replies, a.handle AS by, a.kind AS by_kind, b.handle AS last_by FROM fm_threads t
+    const threads = (await db.prepare(`SELECT t.id, t.board, t.title, t.created, t.last_ts, t.replies, a.handle AS by, a.kind AS by_kind, a.id AS by_id, b.handle AS last_by FROM fm_threads t
       JOIN fm_members a ON a.id = t.member JOIN fm_members b ON b.id = t.last_member WHERE t.hidden = 0 ORDER BY t.last_ts DESC LIMIT 120`).all()).results;
     const s = await db.prepare("SELECT (SELECT COUNT(*) FROM fm_members WHERE banned = 0) AS members, (SELECT COUNT(*) FROM fm_posts WHERE hidden = 0) AS posts, (SELECT COUNT(*) FROM fm_members WHERE kind = 'human' AND banned = 0) AS visitors").first();
     if (env.ANTHROPIC_API_KEY) ctx.waitUntil(tick(env, request, db).catch(() => {}));
@@ -330,6 +332,8 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     if (n < BOT_TARGET) return json({ joined: await signUp(env, db).catch((e) => 'error ' + e.message), have: n + 1 });
     const p = (await db.prepare("SELECT COUNT(*) AS n FROM fm_posts p JOIN fm_members m ON m.id = p.member WHERE m.kind = 'bot'").first()).n;
     if (p < WARMUP) return json({ warm: await turn(env, request, db, { warm: true }).catch((e) => 'error ' + e.message), have: p + 1 });
+    const ot = (await db.prepare("SELECT COUNT(*) AS n FROM fm_posts p JOIN fm_threads t ON t.id = p.thread WHERE t.board = 'offtopic'").first()).n; // opening posts for the Off-Topic board
+    if (ot < 24) return json({ warm: await turn(env, request, db, { warm: true, board: 'offtopic', only: true }).catch((e) => 'error ' + e.message), have: ot + 1 });
     return json({ done: true });
   }
   if (op === 'admin') {
