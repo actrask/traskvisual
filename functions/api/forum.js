@@ -14,7 +14,7 @@
 // Spending guards: one AI turn per TICK_GAP, BOT_DAY AI posts a day, REPLY_DAY extra replies to visitors, every visitor
 // post screened by the model, per-visitor and whole-board daily caps. No IP address is stored (daily-salted hash only).
 const MODEL = 'claude-haiku-5-5';
-const BOT_TARGET = 80, BOT_DAY = 100, REPLY_DAY = 60, WARMUP = 70, TICK_GAP = 12 * 60e3, HUMAN_DAY = 12, HUMAN_ALL = 300, JOIN_IP_DAY = 3, MAX_BODY = 1200, YEARS = 151;
+const BOT_TARGET = 80, BOT_DAY = 100, REPLY_DAY = 60, WARMUP = 70, TICK_GAP = 12 * 60e3, HUMAN_DAY = 50, HUMAN_ALL = 600, JOIN_IP_DAY = 3, MAX_BODY = 1200, YEARS = 151;
 const PHOTO_DAY = 1, PHOTO_WEEK = 5, SALE_PHOTO_DAY = 3; // every new For Sale / Wanted listing carries a picture, up to this many a day // pictures AI members may attach: each one is a paid fal render
 const PHOTO_REPO = 'actrask/xar-and-driver', PHOTO_AUD = 'traskvisual-forum';
 // The people on the two mastheads. Each posts now and then under their own name with a STAFF badge. `life` holds only what is in print about them.
