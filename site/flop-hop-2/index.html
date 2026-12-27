@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261227-1358'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261227-1409'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -784,7 +784,7 @@ const slideCols = new Set();
 // visuals: treads, risers, slides and side faces in one mesh; each level has its own colors
 { const c=new THREE.Color(), BOT=Math.min(-75,...segs.map(s=>Math.min(s.ay,s.by)))-30;
   // each level keeps its pastel, now as the tint of its marble: mint, lilac, peach. g: walls, r: risers, deep: the tall drops, a shade darker
-  const PAL=[{g:0x9fe6d4,r:0x74cdb8,deep:0x5fb9a6},{g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
+  const PAL=[{g:0x3596f2,r:0x2a84e0,deep:0x1f72cc},   /* level one's stucco is turquoise now (it was mint, which the warm key turned olive) */ {g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
   const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},stoneF:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
   // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
   const quad=(a,b,cc,d,kind,hex,flat,uo=0,vo=0)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); o.uv.push(v[0]/9+uo,v[2]/9+vo);   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
@@ -2397,16 +2397,17 @@ function updateCurls(dt){ let any=false;
 //   pistons that slam shut across the shaft (two tiers): whatever is between them is flattened;
 //   three rows of spiked rollers that chew what lands on them and pass it down, the last of it coming out as mush.
 // There is nothing at the bottom to begin with. What collects there is only what has come through.
-// the lining of the shaft: broad pastel stripes, with a little light of their own so the pit never goes murky
-function pitWallM(){ if(pitWallM.m) return pitWallM.m; const cv=document.createElement('canvas'); cv.width=256; cv.height=64; const c=cv.getContext('2d'); ['#ffd9e6','#c9f1ea','#fff1c4','#ddd3ff'].forEach((h,i)=>{ c.fillStyle=h; c.fillRect(i*64,0,64,64); c.fillStyle='rgba(255,255,255,0.5)'; c.fillRect(i*64,0,5,64); });
-  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4;
-  const m=new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.16,roughness:0.75,metalness:0}); m.defines={FH_NORIM:''}; return pitWallM.m=m; }
+// the lining of the shaft: stainless steel sheet. It reflects, but it is not perfect: grime sits in broad uneven patches that dull and darken it, it is
+// scratched, and it is darker where it meets a corner or the floor, where less light gets in and the dirt collects
+function pitWallM(){ if(pitWallM.m) return pitWallM.m;
+  return pitWallM.m=worn(new THREE.MeshStandardMaterial({color:0xd3d9e0,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.6,vertexColors:true}),{grime:0.7,scratch:0.4,scale:0.55}); }
 function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(); scene.add(grp); sharp.push(grp);
   // The pit is dressed like the rest of the world: the bodies of its machines are glossy candy colors (teal, pink, yellow, lilac), and the shaft is lined
   // with pastel stripes. Everything that does the cutting is left as bright polished steel: gear teeth, saw discs, piston faces and studs, roller spikes, wires.
   const pc=[0x35c9c0,0xff6fa8,0xffd166,0xb49cff].map(candy), PS=scissorM[0],
     PB=new THREE.MeshStandardMaterial({color:0xf4f7fb,metalness:1,roughness:0.28,envMap:metalEnv,envMapIntensity:1.8,emissive:0x8796a8,emissiveIntensity:0.3});   /* a brighter, satin steel for the saw discs and piston faces: deep in the shaft a mirror finish only shows the dark above it */
-  { const wm=pitWallM(), H=RAV+1.5, yc=R.y-H/2+0.2; for(const [w,x,z,ry] of [[len,xm,-W+0.03,0],[2*W,R.a+0.03,0,Math.PI/2],[2*W,R.b-0.03,0,-Math.PI/2]]){ const g=new THREE.PlaneGeometry(w,H), uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*w/4.4,uv.getY(i)*H/4.4);
+  { const wm=pitWallM(), H=RAV+1.5, yc=R.y-H/2+0.2; for(const [w,x,z,ry] of [[len,xm,-W+0.03,0],[2*W,R.a+0.03,0,Math.PI/2],[2*W,R.b-0.03,0,-Math.PI/2]]){ const g=new THREE.PlaneGeometry(w,H,Math.ceil(w/0.5),Math.ceil(H/0.5)), P=g.attributes.position, col=[];
+      for(let i=0;i<P.count;i++){ const ex=w/2-Math.abs(P.getX(i)), eb=P.getY(i)+H/2, k=(1-0.62*Math.exp(-ex/0.7))*(1-0.5*Math.exp(-eb/1.6))*(0.9+0.1*Math.sin(P.getX(i)*3.1+P.getY(i)*1.7)*Math.sin(P.getY(i)*2.3)); col.push(k,k,k); } g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
       const o=new THREE.Mesh(g,wm); o.position.set(x,yc,z); o.rotation.y=ry; scene.add(o); } }
   const wireM=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:0.1,envMap:metalEnv,envMapIntensity:2,emissive:0xbfd0dc,emissiveIntensity:0.5});
   const bar=(geo,m,x,y,z,rx=0,rz=0)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.x=rx; o.rotation.z=rz; grp.add(o); return o; };
