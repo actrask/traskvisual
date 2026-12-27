@@ -262,7 +262,7 @@ export async function onRequestGet(ctx) {
   if (!db) return json({ error: 'closed' }, 503);
   await setup(db); await addCols(db);
   if (op === 'home') {
-    const threads = (await db.prepare(`SELECT t.id, t.board, t.title, t.created, t.last_ts, t.replies, a.handle AS by, a.kind AS by_kind, a.id AS by_id, b.handle AS last_by FROM fm_threads t
+    const threads = (await db.prepare(`SELECT t.id, t.board, t.title, t.created, t.last_ts, t.replies, a.handle AS by, a.kind AS by_kind, a.id AS by_id, b.handle AS last_by, b.id AS last_id, b.kind AS last_kind FROM fm_threads t
       JOIN fm_members a ON a.id = t.member JOIN fm_members b ON b.id = t.last_member WHERE t.hidden = 0 ORDER BY t.last_ts DESC LIMIT 120`).all()).results;
     const s = await db.prepare("SELECT (SELECT COUNT(*) FROM fm_members WHERE banned = 0) AS members, (SELECT COUNT(*) FROM fm_posts WHERE hidden = 0) AS posts, (SELECT COUNT(*) FROM fm_members WHERE kind = 'human' AND banned = 0) AS visitors").first();
     if (env.ANTHROPIC_API_KEY) ctx.waitUntil(tick(env, request, db).catch(() => {}));
