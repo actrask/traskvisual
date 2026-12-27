@@ -336,7 +336,7 @@ async function writeReads(env, request, db, lane) {
   const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND life IS NOT NULL AND life != '' AND (reads IS NULL OR reads = '')" + (lane >= 0 && lane < 4 ? ' AND id % 4 = ' + lane : '') + ' ORDER BY id LIMIT 1').first(); if (!m) return null;
   const a = await archive(env, request), ok = (p) => !/^Cover|^Contents|^Back cover|^Contributors/.test(p.p) && p.t.length > 500;
   const xd = a.pages.filter((p) => ok(p) && !p.i.startsWith('Passenger')), ps = a.pages.filter((p) => ok(p) && p.i.startsWith('Passenger')), cur = xd.filter((p) => p.i === 'Jan-Apr 2178');
-  const drives = /^I drive/.test(m.ride), learning = /learning/.test(m.ride);
+  const drives = /^I hold|^Federal|^I drive/.test(m.ride), learning = /learning/.test(m.ride);
   const both = Math.random() < (drives ? 0.25 : 0.45), main = drives || learning ? 'xd' : Math.random() < 0.6 ? 'ps' : 'xd';
   const take = (arr, n) => { const c = arr.slice(), o = []; while (o.length < n && c.length) o.push(c.splice(rnd(c.length), 1)[0]); return o; };
   const cand = main === 'xd' ? [...take(cur, 2), ...take(xd.filter((p) => p.i !== 'Jan-Apr 2178'), 5), ...(both ? take(ps, 2) : [])] : [...take(ps, 5), ...(both ? take(xd, 3) : take(cur, 1))];
@@ -391,7 +391,7 @@ async function meetPost(env, db, m, o) { // one post by member m on the track bo
 async function meetAct(env, db, b) {
   if (b.act === 'plan') { // open a meetup: pick a host, drivers whose cars the game has, and riders; the host starts the thread
     const all = (await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0").all()).results;
-    const drivers = all.filter((m) => /^I drive/.test(m.ride) && simCar(m.car)), riders = all.filter((m) => !/^I drive/.test(m.ride) && m.age >= 18);
+    const drivers = all.filter((m) => /^I hold/.test(m.ride) && /^\s*(\d{4}|'\d\d)\b/.test(m.car || '') && simCar(m.car)), riders = all.filter((m) => /^I ride|learning/.test(m.ride) && m.age >= 18);
     const w = (m) => (m.terr === 2 ? 5 : m.terr === 1 || m.terr === 7 ? 1.5 : 0.6) * (1 + (m.e || 3)) * (m.age > 84 ? 0.3 : 1);
     const chosen = []; const pool = drivers.map((m) => [m, w(m)]);
     while (chosen.length < Math.min(+b.drivers || 8, drivers.length) && pool.length) { const m = wpick(pool); chosen.push(m); pool.splice(pool.findIndex((x) => x[0] === m), 1); }
@@ -550,7 +550,8 @@ export async function onRequestPost(ctx) {
   }
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
   if (op === 'life') { await db.prepare("UPDATE fm_members SET life = replace(life, 'You say \"when the hours went up\" and nothing else.', 'You say \"when Dad could not do it anymore\" and nothing else.') WHERE life LIKE '%when the hours went up%'").run(); const r = await writeLife(env, db, new URL(request.url).searchParams.has('lane') ? +new URL(request.url).searchParams.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
-  if (op === 'reads') { const u = new URL(request.url).searchParams; const r = await writeReads(env, request, db, u.has('lane') ? +u.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
+  if (op === 'reads') { const u = new URL(request.url).searchParams;
+    if (!(await db.prepare("SELECT COUNT(*) AS n FROM fm_log WHERE kind = 'readsfix'").first()).n) { await logit(db, 'readsfix'); await db.prepare("UPDATE fm_members SET reads = '' WHERE kind = 'bot' AND (ride LIKE 'I hold%' OR ride LIKE 'Federal%')").run(); } const r = await writeReads(env, request, db, u.has('lane') ? +u.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
     if (!m) return json({ done: true });
