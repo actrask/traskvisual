@@ -89,11 +89,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <div id="pad"><div id="joy"><div id="knob"></div></div></div>
 <div id="btns">
   <button class="big" id="grabB"><span>GRAB</span><small>hold = climb</small></button>
-  <button class="big" id="jumpB">JUMP</button>
+  <button class="big" id="jumpB"><span>JUMP</span><small>hold = run</small></button>
   <button class="big" id="flopB"><span>FLOP</span><small>in air = glide</small></button>
 </div>
 <div id="hint"></div>
-<div id="keys">Move: WASD / arrows · Jump: Space · Grab + climb: hold E or Shift · Flop: hold F (in the air: glide) · R: checkpoint</div>
+<div id="keys">Move: WASD / arrows · Jump: Space (hold: run) · Grab + climb: hold E or Shift · Flop: hold F (in the air: glide) · R: checkpoint</div>
 
 <style>
 #vhs{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;mix-blend-mode:multiply;image-rendering:pixelated;background-repeat:no-repeat,repeat;
@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261227-1409'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261227-1416'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1437,6 +1437,7 @@ const SHORT_HOP=false; // tap = short hop. Off: in testing a quick tap then fell
 let gaitWas=false;
 let coyoteT=0, jumpBufT=0, jumpRise=0, stallT=0, stallN=0, stuckT=0, stuckX=0, boostN=0;
 function nudge(vx,vz){ for(const p of B.list){ if(p.impaled) continue; p.body.applyImpulse({x:vx*p.body.mass(),y:0,z:vz*p.body.mass()},true); } }
+let jumpHold=0, sprintK=0;   // how long the jump button has been down, and how far into a sprint he is (0 to 1)
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let runK=0, prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
 const grabT={armL:null,armR:null};
@@ -1480,11 +1481,15 @@ function control(){
     else if(SHORT_HOP && !inp.jump && tv.y>1 && jumpRise>0.07){ for(const p of B.list){ const lv=p.body.linvel(); if(lv.y>0) p.body.setLinvel({x:lv.x,y:lv.y*0.7,z:lv.z},true); } jumpRise=0; }
     else if(inp.jump && Math.abs(tv.y)<1.2){ for(const p of B.list) p.body.applyImpulse({x:0,y:P.gravity*0.5*DT*p.body.mass(),z:0},true); } }
   const moving = Math.hypot(inp.x,inp.z)>0.15;
+  // The jump button is also the run button. A press jumps, once (holding it no longer hops over and over). Kept held for a quarter of a second
+  // and more, with the stick pushed, it is a sprint: 3.5 m/s on top of his pace, and the pace itself builds twice as fast. Let go and the extra goes.
+  jumpHold = inp.jump ? jumpHold+DT : 0;
+  { const sp=jumpHold>0.25 && moving && legs>0 && !sliding && !dead && !flop && !gliding && !climbing && !anyGrab(); sprintK+=((sp?1:0)-sprintK)*Math.min(1,DT*(sp?5:7)); }
   if(sliding) yawGoal = Math.PI/2; else if(moving) yawGoal = Math.atan2(inp.x,inp.z);
   // stride rate follows ground speed so the feet keep pace with the floor instead of skating
   const gait = moving&&grounded&&!sliding&&legs>0;
   // how much of a run it is: 0 at a walk (under 3 m/s), 1 flat out (8 m/s and up). Everything in the cycle blends between a walk and a run on this
-  const gspd=Math.hypot(tv.x,tv.z); runK+=(Math.max(0,Math.min(1,(gspd-3)/5))-runK)*0.12;
+  const gspd=Math.hypot(tv.x,tv.z); runK+=(Math.max(0,Math.min(1,(gspd-3)/5))+0.4*sprintK-runK)*0.12;   /* sprinting drives the stride past a normal run: higher knees, wider arm swing, elbows tighter */
   // cadence: longer legs take longer steps, so fewer of them. A step covers about 1.1 m at a walk and stretches to 2.3 m at a sprint (a run has both feet off the ground between steps)
   phase += DT*(moving&&(grounded||legs===0)? Math.min(17,Math.max(4.2,Math.PI*gspd/(1.1+1.2*runK))) : 0);
   // joint targets
@@ -1555,7 +1560,7 @@ function control(){
   // balance + facing
   const up = Y.clone().applyQuaternion(tq);
   const fwd = new THREE.Vector3(0,0,1).applyQuaternion(tq);
-  const lean = sliding ? new THREE.Vector3(-0.2,0,inp.z*0.2) : new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(moving?0.18:0);
+  const lean = sliding ? new THREE.Vector3(-0.2,0,inp.z*0.2) : new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(moving?0.18+0.10*sprintK:0);   /* sprinting he pitches a little further forward into it */
   if(gait){ const sw=Math.sin(phase)*0.07; lean.x+=-inp.z*sw; lean.z+=inp.x*sw; } // hips sway side to side with each step
   let wantUp = Y.clone().add(lean).normalize();
   const gdir = gliding ? (Math.hypot(tv.x,tv.z)>1 ? new THREE.Vector3(tv.x,0,tv.z).normalize() : new THREE.Vector3(Math.sin(yawGoal),0,Math.cos(yawGoal))) : null;
@@ -1591,9 +1596,10 @@ function control(){
     // Stopping, turning back or being slowed by something bleeds it off fast. In the air it is kept but doesn't grow.
     const RM=chaseZones.some(Z=>tp.x>Z.a-3 && tp.x<Z.b+2)?30:RUNMAX;   // on a chase run the pace keeps building, as in the first game
     const hs=Math.hypot(tv.x,tv.z), al0=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
-    if(moving && al0>0.7 && hs>P.speed+2*Math.max(0,runT-1)) runT=Math.min(RM,1+(hs-P.speed)/2); // arriving faster than his run (off a slide, down a hill): the run picks up from that speed
-    const top=P.speed+2*Math.max(0,runT-1), along=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
-    if(!moving || along<-0.2) runT=0; else if(hs<top*0.55) runT=Math.max(0,runT-DT*6); else if(grounded && legs>0) runT=Math.min(RM,runT+DT);
+    const sprB=3.5*sprintK;
+    if(moving && al0>0.7 && (sprintK<0.02 || jumpHold>0.25) && hs>P.speed+sprB+2*Math.max(0,runT-1)) runT=Math.min(RM,1+(hs-P.speed-sprB)/2); // arriving faster than his run (off a slide, down a hill): the run picks up from that speed
+    const top=P.speed+sprB+2*Math.max(0,runT-1), along=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
+    if(!moving || along<-0.2) runT=0; else if(hs<top*0.55) runT=Math.max(0,runT-DT*6); else if(grounded && legs>0) runT=Math.min(RM,runT+DT*(1+sprintK));
     const want = new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(legs>0?top:P.speed);
     want.z*=suitSteer();   // a big suit sidesteps faster: the camera is further back and the track looks narrower, so the same stick push has to cover more ground
     let carry = new THREE.Vector3();
@@ -1616,7 +1622,7 @@ function control(){
     if(over){ K.v=0; launched=true; slideMom=0.6; shake=Math.max(shake,0.25); } }
   lastX=tp.x;
   // jump
-  if(jumpCD<=0 && !dead && !anyGrab() && ((inp.jump && grounded) || (jumpBufT>0 && coyoteT>0))){ launch(P.jump*jumpArmor()); jumpCD=0.35; coyoteT=0; jumpBufT=0; jumpRise=DT; }
+  if(jumpCD<=0 && !dead && !anyGrab() && ((jumpBufT>0 && grounded) || (jumpBufT>0 && coyoteT>0))){ launch(P.jump*jumpArmor()); jumpCD=0.35; coyoteT=0; jumpBufT=0; jumpRise=DT; }
   // snagged: pushing against a step or a lip and going nowhere gets a small hop up and over, so no ledge can hold him
   { const hs2=Math.hypot(tv.x,tv.z), nearWall=WALLS.some(w=>tp.x>w.x-2.6 && tp.x<w.x+0.6), free=!dead && legs>0 && !flop && !sliding && !climbing && !anyGrab() && !impaled.length && !nearWall;
     stallT = (free && moving && grounded && hs2<0.5) ? stallT+DT : 0;
@@ -3784,6 +3790,7 @@ function frameBody(now){
     const rt=dead && deadT>0.6 && !pending;
     const st=(w?1:0)+(air?2:0)+(climbing?4:0)+(rt?8:0); if(st!==btnState){ btnState=st; const gb=$('grabB'), fb=$('flopB'), hi=$('hint');
       gb.firstChild.textContent=(w||climbing)?'CLIMB':'GRAB'; gb.lastChild.textContent=(w||climbing)?'keep holding':'hold = climb'; gb.classList.toggle('hot',!!w);
+      { const jb=$('jumpB'), rn=sprintK>0.5; jb.firstChild.textContent=rn?'RUN':'JUMP'; jb.lastChild.textContent=rn?'keep holding':'hold = run'; }
       fb.firstChild.textContent=air?'GLIDE':'FLOP'; fb.lastChild.textContent=air?'hold':'in air = glide';
       hi.textContent=rt?(matchMedia('(pointer:coarse)').matches?'Tap JUMP to retry now':'Space: retry now'):matchMedia('(pointer:coarse)').matches?'Hold GRAB to climb':'Hold E (or Shift) to climb'; hi.classList.toggle('on',!!w||rt); } }
   tickComets(dt);
