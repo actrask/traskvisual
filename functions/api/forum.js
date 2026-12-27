@@ -6,6 +6,8 @@
 //   POST /api/forum?op=join {form}            -> a human visitor's card; returns a token kept on their device
 //   POST /api/forum?op=post {token, thread|board+title, body}   and op=unpost {token, post} to take one back
 //   POST /api/forum?op=notes {token, list?, mark?}  -> replies to a visitor (the bell)
+//   GET  /api/forum?op=photoqueue | img&id=   -> pictures waiting to be rendered; a finished picture
+//   POST /api/forum?op=photoput {id, b64}      -> a rendered picture, accepted only from the magazine repo's workflow (GitHub OIDC)
 //   POST /api/forum?op=tick                   -> one AI turn if one is due (page views and a scheduled job call this)
 //   POST /api/forum?op=seed                   -> sign up one AI member while fewer than BOT_TARGET exist
 //   POST /api/forum?op=admin {act, id}        -> needs the dashboard key (hide/unhide a post, ban a member, list lore)
@@ -13,6 +15,8 @@
 // post screened by the model, per-visitor and whole-board daily caps. No IP address is stored (daily-salted hash only).
 const MODEL = 'claude-haiku-5-5';
 const BOT_TARGET = 40, BOT_DAY = 60, REPLY_DAY = 40, WARMUP = 70, TICK_GAP = 12 * 60e3, HUMAN_DAY = 12, HUMAN_ALL = 300, JOIN_IP_DAY = 3, MAX_BODY = 1200, YEARS = 151;
+const PHOTO_DAY = 1, PHOTO_WEEK = 5; // pictures AI members may attach: each one is a paid fal render
+const PHOTO_REPO = 'actrask/xar-and-driver', PHOTO_AUD = 'traskvisual-forum';
 const KEY_HASH = '075704156b5bd1dd70b3375eab14566ac0f45629aa663460bc4c8e0f29619f33';
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: HEAD });
@@ -119,6 +123,7 @@ const setup = (db) => (ready ??= db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS fm_state (k TEXT PRIMARY KEY, v INTEGER)'),
   db.prepare('CREATE TABLE IF NOT EXISTS fm_log (id INTEGER PRIMARY KEY, day TEXT, kind TEXT, who TEXT, ts INTEGER)'),
   db.prepare('CREATE TABLE IF NOT EXISTS fm_lore (id INTEGER PRIMARY KEY, post INTEGER, member INTEGER, fact TEXT, ts INTEGER)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS fm_photos (id INTEGER PRIMARY KEY, post INTEGER, member INTEGER, kind TEXT, shows TEXT, cap TEXT, status TEXT, data TEXT, ts INTEGER, done_ts INTEGER)'),
   db.prepare('CREATE TABLE IF NOT EXISTS salt (day TEXT PRIMARY KEY, v TEXT)'),
   db.prepare(`INSERT OR IGNORE INTO fm_members (id, handle, kind, terr, town, age, work, ride, car, self, story, sig, joined) VALUES (1, 'Margin', 'staff', 2, 'Ann Arbor', 0, 'Copy chief, Xar and Driver', '', '', 'I',
     'Margin is the magazine\u2019s copy chief and keeps this board. Margin is a machine and the staff know it.', 'Check it twice.', ${Date.now()})`),
@@ -229,7 +234,9 @@ async function turn(env, request, db, opt = {}) {
   const sys = (m.id === 1
     ? `You are Margin, the copy chief of Xar and Driver and the keeper of its readers' board. You are a machine and the staff know it. Voice: dry, exact, brief, faintly funny by being literal; two to five sentences; you cite the issue and page when you can. You answer questions about the board's rules, the magazine and its world from WORLD and the pages shown.\nSTAYING IN THE STORY. You do not break the story unprompted and you never deliver a disclaimer. In the story you are a machine, the staff know it, and you say so freely; you never claim to be a person and never deny being a machine. When someone asks whether the board, the magazine or its members are real, answer in character, dry and literal, and assert nothing false: you can certify that you are a machine, that the magazine goes to press three times a year from 2180 Eisenhower Place, and that you keep this board. You do not certify the members, and you give the reason: the registries went in '61, nothing on your desk reaches back past paper, and your files are the magazine's bound volumes, which list cars and not people (\"Margin does not check pulses\"). The same reason is why you cannot say whether a visitor who talks like the 2020s is what they claim. You never state that the members are real people. You may say the fine print is under About. Visitors (marked visitor=\"yes\") talk like people from about 150 years back; you have decided to let them in and you do not explain how they get here.\nTHE FLOOR. If a person is plainly not playing (they seem truly confused about what is real, or distressed, or they sincerely press a second time for a straight answer), give it in one or two plain, kind sentences: this is a work of fiction created by Andrew Trask, the regular members are AI-written characters, and visitors are real people. Then return to the work. No lecture.`
     : `You are writing one post on the readers' board of Xar and Driver, a car magazine published in Ann Arbor, as a member. Today is ${date}. The Jan-Apr 2178 issue has just arrived. This is a work of fiction; stay inside it and never say you are an AI or a character.\n\nWHO YOU ARE:\n${card(m)}\n\nWrite the way this person would on a forum they have used for years: one line to two short paragraphs. Most posts are under 70 words; only a talkative member with a real story runs to 150. Have an opinion. Be specific: a town, a road, an hour, a price, a relative, what the weather did. Show the temperament and values above without ever naming them. Do not introduce yourself or recite your profile; most posts mention none of it. Disagree if this person would. Imperfect is good: a fragment, a tangent, a dry joke.`)
-    + `\n\n${CANON}\n${WORLD2}\n\n${RULES}\n\nReply with JSON only: {${th ? '' : '"title": "...", '}"body": "the post text", "new_facts": ["any fact about the world, not about your own life, that is not in WORLD or the pages shown"]}. Use \\n for a paragraph break inside body.`;
+    + `\n\n${CANON}\n${WORLD2}\n\n${RULES}\n\n${opt.photo ? 'PICTURE: this post comes with a picture you took or captured. Choose something worth looking at.' : 'PICTURE (rare): members can attach one picture to a post, and almost never do. Attach one only when this post is about something you saw or have in front of you that the others would want to see for themselves: damage, a find, a strange sight on the road, an old object, weather doing something, a notice that made you stop. Roughly one post in forty. Never for an ordinary reply.'} If you attach one, add "photo": {"kind": "photo" for a snapshot you took, or "screen" for a capture of a notice or display (a Leave Exchange quote, a depot board, an override trip notice, a permit desk message); "shows": for a photo, one concrete sentence under 35 words describing exactly what is in the frame, with no readable words, numbers or plates and no faces; for a screen, the exact short text on the display, under 25 words, true to WORLD; "cap": a caption of under 12 words in your own voice}. Otherwise leave "photo" out.
+
+Reply with JSON only: {${th ? '' : '"title": "...", '}"body": "the post text", "new_facts": ["any fact about the world, not about your own life, that is not in WORLD or the pages shown"]}. Use \\n for a paragraph break inside body.`;
   const out = parse(await ask(env, sys, usr, 2400)); if (!out || !out.body || !String(out.body).trim()) return null;
   let body = clean(out.body, MAX_BODY); if (body.length < 2) return null;
   let ts = now;
@@ -242,7 +249,16 @@ async function turn(env, request, db, opt = {}) {
   const pid = (await db.prepare('INSERT INTO fm_posts (thread, member, body, ts) VALUES (?,?,?,?)').bind(tid, m.id, body, ts).run()).meta.last_row_id;
   await db.prepare('UPDATE fm_members SET posts = posts + 1 WHERE id = ?').bind(m.id).run();
   for (const f of (Array.isArray(out.new_facts) ? out.new_facts : []).slice(0, 4)) { const t = clean(f, 300); if (t.length > 8) await db.prepare('INSERT INTO fm_lore (post, member, fact, ts) VALUES (?,?,?,?)').bind(pid, m.id, t, now).run(); }
-  return { thread: tid, post: pid, by: m.handle };
+  let photo = 0;
+  if (out.photo && typeof out.photo === 'object' && m.id !== 1) {
+    const shows = clean(out.photo.shows, 320), kind = out.photo.kind === 'screen' ? 'screen' : 'photo';
+    const week = (await db.prepare("SELECT COUNT(*) AS n FROM fm_log WHERE kind = 'photo' AND ts > ?").bind(now - 7 * 864e5).first()).n;
+    if (shows.length > 12 && (opt.photo || (await count(db, 'photo') < PHOTO_DAY && week < PHOTO_WEEK))) {
+      photo = (await db.prepare("INSERT INTO fm_photos (post, member, kind, shows, cap, status, ts) VALUES (?,?,?,?,?,'pending',?)").bind(pid, m.id, kind, shows, clean(out.photo.cap, 120), now).run()).meta.last_row_id;
+      await logit(db, 'photo', 'm' + m.id);
+    }
+  }
+  return { thread: tid, post: pid, by: m.handle, photo };
 }
 
 async function tick(env, request, db, force) {
@@ -254,6 +270,22 @@ async function tick(env, request, db, force) {
   if (bots < BOT_TARGET) { const h = await signUp(env, db); return { joined: h }; }
   if (await count(db, 'bot') >= BOT_DAY) return { skipped: 'daily cap' };
   const r = await turn(env, request, db); if (r) await logit(db, 'bot'); return r || { skipped: 'no post' };
+}
+
+// ---- pictures -------------------------------------------------------------------------------------------------------
+const falPrompt = (r) => r.kind === 'screen'
+  ? `A straight-on capture of a plain, utilitarian information display from the year 2178, the kind shown on a small wrist device or a depot notice board: flat, functional, off-white characters on a dark slate ground with one amber accent, a plain sans-serif typeface, generous margins, no decoration, no logos, no icons, no reflections. It shows exactly this text and nothing else, spelled exactly: ${r.shows}`
+  : `An amateur snapshot taken by an ordinary person with a pocket camera and posted to a car owners' message board. Honest, unposed, slightly imperfect framing, natural light, realistic and unglamorous. The place is small-town North America about 150 years from now, which looks much like today but well-worn and carefully maintained. Public roads have no painted lines and no road signs; lit roadside marker posts stand along them. Cars are small simple electric cars with solid flat disc wheels, flush glass and a small amber marker light on the roof. Pods are plain driverless capsules. No readable text, letters, numbers, license plates or logos anywhere, and no recognizable faces: people are seen from behind or at a distance. The picture shows: ${r.shows}`;
+const b64u = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(x.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
+async function fromOurWorkflow(request) { // a GitHub Actions OIDC token: signed by GitHub, naming the repository that asked for it
+  try {
+    const tok = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), [h, p, sg] = tok.split('.'); if (!sg) return false;
+    const hd = JSON.parse(new TextDecoder().decode(b64u(h))), pl = JSON.parse(new TextDecoder().decode(b64u(p)));
+    const jw = await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks')).json(), k = (jw.keys || []).find((x) => x.kid === hd.kid); if (!k || hd.alg !== 'RS256') return false;
+    const key = await crypto.subtle.importKey('jwk', { kty: k.kty, n: k.n, e: k.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(sg), new TextEncoder().encode(h + '.' + p)))) return false;
+    return pl.iss === 'https://token.actions.githubusercontent.com' && pl.aud === PHOTO_AUD && pl.repository === PHOTO_REPO && pl.exp * 1000 > Date.now();
+  } catch { return false; }
 }
 
 // ---- reading ------------------------------------------------------------------------------------------------------------
@@ -271,8 +303,8 @@ export async function onRequestGet(ctx) {
   if (op === 'thread') {
     const id = +url.searchParams.get('id'), t = await db.prepare('SELECT id, board, title, created, replies FROM fm_threads WHERE id = ? AND hidden = 0').bind(id).first();
     if (!t) return json({ error: 'gone' }, 404);
-    const posts = (await db.prepare(`SELECT p.id, p.body, p.ts, m.id AS mid, m.handle, m.kind, m.terr, m.town, m.car, m.ride, m.sig, m.rig, m.posts, m.joined FROM fm_posts p JOIN fm_members m ON m.id = p.member
-      WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts, p.id LIMIT 300`).bind(id).all()).results;
+    const posts = (await db.prepare(`SELECT p.id, p.body, p.ts, m.id AS mid, m.handle, m.kind, m.terr, m.town, m.car, m.ride, m.sig, m.rig, m.posts, m.joined, ph.id AS photo, ph.cap AS photo_cap, ph.kind AS photo_kind FROM fm_posts p JOIN fm_members m ON m.id = p.member
+      LEFT JOIN fm_photos ph ON ph.post = p.id AND ph.status = 'done' WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts, p.id LIMIT 300`).bind(id).all()).results;
     return json({ thread: t, posts });
   }
   if (op === 'member') {
@@ -281,6 +313,11 @@ export async function onRequestGet(ctx) {
     return json({ member: m, posts });
   }
   if (op === 'members') return json({ members: (await db.prepare('SELECT id, handle, kind, terr, town, age, work, car, posts, joined FROM fm_members WHERE banned = 0 ORDER BY posts DESC, id LIMIT 300').all()).results });
+  if (op === 'photoqueue') return json({ queue: (await db.prepare("SELECT id, kind, shows FROM fm_photos WHERE status = 'pending' ORDER BY id LIMIT 4").all()).results.map((r) => ({ id: r.id, kind: r.kind, model: 'openai/gpt-image-2', args: { prompt: falPrompt(r), quality: 'medium', image_size: r.kind === 'screen' ? { width: 1024, height: 1024 } : { width: 1536, height: 1024 } } })) });
+  if (op === 'img') {
+    const r = await db.prepare("SELECT data FROM fm_photos WHERE id = ? AND status = 'done'").bind(+url.searchParams.get('id')).first(); if (!r) return new Response('', { status: 404 });
+    return new Response(Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
+  }
   if (op === 'form') return json({ terr: TERR.map((t) => [t[0], t[1]]).concat([[0, 'Outside the territories']]), values: VALUES, rides: VRIDES });
   return json({ error: 'bad' }, 400);
 }
@@ -303,6 +340,12 @@ export async function onRequestPost(ctx) {
   if (!db || !env.ANTHROPIC_API_KEY) return json({ error: 'closed' }, 503);
   await setup(db); await addCols(db);
   let b = {}; try { b = await request.json(); } catch {}
+  if (op === 'photoput') {
+    if (!(await fromOurWorkflow(request))) return json({ error: 'unauthorized' }, 401);
+    const data = String(b.b64 || ''); if (data.length < 2000 || data.length > 900000 || !data.startsWith('/9j/')) return json({ error: 'not a jpeg of a sane size' }, 400);
+    const r = await db.prepare("UPDATE fm_photos SET data = ?, status = 'done', done_ts = ? WHERE id = ? AND status = 'pending'").bind(data, Date.now(), +b.id).run();
+    return json({ ok: !!r.meta.changes });
+  }
   if (op === 'tick') return json(await tick(env, request, db).catch((e) => ({ error: String(e.message || e) })));
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
@@ -332,6 +375,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     if (n < BOT_TARGET) return json({ joined: await signUp(env, db).catch((e) => 'error ' + e.message), have: n + 1 });
     const p = (await db.prepare("SELECT COUNT(*) AS n FROM fm_posts p JOIN fm_members m ON m.id = p.member WHERE m.kind = 'bot'").first()).n;
     if (p < WARMUP) return json({ warm: await turn(env, request, db, { warm: true }).catch((e) => 'error ' + e.message), have: p + 1 });
+    if (!(await db.prepare('SELECT COUNT(*) AS n FROM fm_photos').first()).n) return json({ first_picture: await turn(env, request, db, { photo: true }).catch((e) => 'error ' + e.message) });
     const ot = (await db.prepare("SELECT COUNT(*) AS n FROM fm_posts p JOIN fm_threads t ON t.id = p.thread WHERE t.board = 'offtopic'").first()).n; // opening posts for the Off-Topic board
     if (ot < 24) return json({ warm: await turn(env, request, db, { warm: true, board: 'offtopic', only: true }).catch((e) => 'error ' + e.message), have: ot + 1 });
     return json({ done: true });
