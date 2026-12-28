@@ -35,6 +35,10 @@ const STAFF_CHANCE = 0.08, STAFF_DAY = 5;
 const KEY_HASH = '075704156b5bd1dd70b3375eab14566ac0f45629aa663460bc4c8e0f29619f33';
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: HEAD });
+// The sign-in is also kept in a cookie the server sets, renewed on every visit, because phones erase what a page
+// stores for itself after a week away. 400 days is the longest a browser will keep one; each visit starts it again.
+const cardCookie = (tok) => `xd_card=${tok || ''}; Path=/; Max-Age=${tok ? 400 * 86400 : 0}; HttpOnly; Secure; SameSite=Lax`;
+const jsonCard = (o, tok) => { const r = json(o); r.headers.append('Set-Cookie', cardCookie(tok)); return r; };
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 // A visitor's password is never stored. It is stretched with the member's own salt into the card token, and only the
 // token's hash is kept (as before), so the same password signs in on any device without signing the others out.
@@ -649,7 +653,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     const id = (await db.prepare('INSERT INTO fm_members (handle, kind, tok, terr, town, age, work, ride, car, hold1, hold2, reject, self, o, c, e, a, n, rules, story, voice, sig, likes, joined) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(f.handle, 'human', await sha(tok), f.terr, f.town, f.age, f.work, f.ride, f.car, f.hold1, f.hold2, f.reject, f.self, f.o, f.c, f.e, f.a, f.n, f.rules, f.story, '', f.sig, '', Date.now()).run()).meta.last_row_id;
     if (salt) await db.prepare('UPDATE fm_members SET salt = ? WHERE id = ?').bind(salt, id).run();
-    return json({ ok: true, token: tok, id, handle: f.handle, password: !!salt });
+    return jsonCard({ ok: true, token: tok, id, handle: f.handle, password: !!salt }, tok);
   }
   if (op === 'lap') { // a visitor posts a time from the game: same board as everyone
     const m = b.token ? await db.prepare("SELECT * FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
@@ -666,7 +670,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     const m = await db.prepare("SELECT id, handle, tok, salt FROM fm_members WHERE handle = ? COLLATE NOCASE AND kind = 'human' AND banned = 0").bind(clean(b.handle, 18)).first();
     const tok = m && m.salt && pwOk(b.password) ? await pwToken(b.password, m.salt) : null;
     if (!tok || await sha(tok) !== m.tok) { await logit(db, 'loginfail', ip); return json({ error: 'login', reason: m && !m.salt ? 'That card has no password yet. Use its card link, or ask the desk for a one-time code.' : 'That handle and password do not match a card.' }); }
-    return json({ ok: true, token: tok, id: m.id, handle: m.handle });
+    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok);
   }
   if (op === 'setpass') { // signed in with a card: choose or change the password
     const m = b.token ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
@@ -674,7 +678,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     if (!pwOk(b.password)) return json({ error: 'form', reason: 'A password needs at least 8 characters.' });
     const salt = hex(crypto.getRandomValues(new Uint8Array(12))), tok = await pwToken(b.password, salt);
     await db.prepare('UPDATE fm_members SET salt = ?, tok = ? WHERE id = ?').bind(salt, await sha(tok), m.id).run();
-    return json({ ok: true, token: tok, id: m.id, handle: m.handle });
+    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok);
   }
   if (op === 'redeem') { // a one-time code from the desk: sets a new password
     if (await count(db, 'loginfail', ip) >= 10) return json({ error: 'limit', reason: 'Too many tries. Come back in a while.' });
@@ -683,12 +687,18 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     if (!pwOk(b.password)) return json({ error: 'form', reason: 'A password needs at least 8 characters.' });
     const salt = hex(crypto.getRandomValues(new Uint8Array(12))), tok = await pwToken(b.password, salt);
     await db.prepare('UPDATE fm_members SET salt = ?, tok = ?, otc = NULL WHERE id = ?').bind(salt, await sha(tok), m.id).run();
-    return json({ ok: true, token: tok, id: m.id, handle: m.handle });
+    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok);
   }
   if (op === 'whoami') { // a card carried to another browser: check it and say whose it is
     const m = b.token ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
-    return json(m ? { ok: true, id: m.id, handle: m.handle } : { error: 'card', reason: 'That card is not on the roll.' });
+    return m ? jsonCard({ ok: true, id: m.id, handle: m.handle }, String(b.token)) : json({ error: 'card', reason: 'That card is not on the roll.' });
   }
+  if (op === 'session') { // a returning browser: who does its cookie say it is?
+    const c = /(?:^|;\s*)xd_card=([a-f0-9]{48})/.exec(request.headers.get('cookie') || ''), tok = c && c[1];
+    const m = tok ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(tok)).first() : null;
+    return m ? jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok) : json({ ok: false });
+  }
+  if (op === 'signout') return jsonCard({ ok: true }, '');
   if (op === 'notes') { // replies for a visitor: posts by others in threads they have posted in, or that name their handle
     const m = b.token ? await db.prepare("SELECT id, handle, seen FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
     if (!m) return json({ error: 'card' });
