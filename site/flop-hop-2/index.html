@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-1442'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-1505'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -692,12 +692,12 @@ function mystery(x){ mysterySpots.push([x,gy(x)+0.66,0]); }
 function bikeBox(x){ bikeSpots.push([x,gy(x)+0.92,0]); }
 function bikeRack(x){ bikeRacks.push(x); }
 // The bike park. A big chrome and green box gives him a BMX bike, and the track that follows is built to be ridden: a tabletop to clear, a step-down,
-// three rollers to pump through, and a big kicker on to a long landing. The bike goes back at the end, so the rest of the course plays as before.
+// three rollers to pump through, and a big kicker on to a long landing. The bike is his to keep after it, for as long as it lasts.
 const bikePark=()=>{ at(checkpoint,0.8); S(2,['BIKE BOX','SMASH IT']); flat(13); at(bikeBox,-6.5);
   S(1.5,['PEDAL HARD','CLEAR THE TABLE']); flat(16); ramp(4.2,1.5); even(5); dip(6,2.4); flat(9);
   S(0.5,['STEP DOWN']); ramp(3.6,1.25); to(0,-2.1); dip(8,2.2); flat(6);
   S(0.5,['ROLLERS','STAY LOW']); hill(4.5,0.75); hill(4.5,0.75); hill(4.5,0.75); flat(9);
-  S(0.5,['BIG AIR']); ramp(5.2,2.3); to(0,-3.4); dip(16,4.6); flat(8); at(bikeRack,-2); S(-2,['BIKE RETURN']); flat(5); at(checkpoint,-2); };
+  S(0.5,['BIG AIR']); ramp(5.2,2.3); to(0,-3.4); dip(16,4.6); flat(10); at(checkpoint,-2); };
 // the gauntlet: a suit of armor from the box, then a long grater you can only cross wearing it, with arrows and blades on the way. It takes most of the suit.
 // What follows is the same game with nothing between him and the blades.
 // The armor feast is one straight run, left to right, no doubling back: plow through a line of boxes on the ground, hit the spring at the end of it,
@@ -1453,6 +1453,7 @@ let gaitWas=false;
 let coyoteT=0, jumpBufT=0, jumpRise=0, stallT=0, stallN=0, stuckT=0, stuckX=0, boostN=0;
 function nudge(vx,vz){ for(const p of B.list){ if(p.impaled) continue; p.body.applyImpulse({x:vx*p.body.mass(),y:0,z:vz*p.body.mass()},true); } }
 let bike=null, biking=false, bikeYaw=Math.PI/2, bikePitch=0, bikeCrank=0;   // the bike he is on (if any), which way it points, its nose-up angle, and where the cranks are in their turn
+let standT=9;   // seconds since he stopped walking
 let jumpHold=0, sprintK=0;   // how long the jump button has been down, and how far into a sprint he is (0 to 1)
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let runK=0, prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
@@ -1480,7 +1481,7 @@ function control(){
   if(slickT>0){ const sp=Math.min(13,glideV.length()), k=sp/Math.max(0.1,glideV.length()), gx=glideV.x*k, gz=glideV.z*k, g=Math.min(1,(slickT>0.25?10:4)*DT);
     if(sp>1) T.body.applyImpulse({x:(gx-tv0.x)*g*B.mass*0.8,y:0,z:(gz-tv0.z)*g*B.mass*0.4},true);
     if(sp>P.speed && Math.hypot(inp.x,inp.z)>0.15) runT=Math.max(runT,1+(sp-P.speed)/2); }
-  const flop = (inp.flop && !gliding && !flopLatch) || dead || dizzy>0;
+  const flop = (inp.flop && !gliding && !flopLatch && !biking) || dead || dizzy>0;   /* on the bike he does not go limp */
   const jp = inp.jump && !prevJump; prevJump = inp.jump;
   grabCD-=DT; jumpCD-=DT;
   const tp=V(T.body.translation()), tv=V(T.body.linvel()), tq=Q(T.body.rotation());
@@ -1507,7 +1508,7 @@ function control(){
   // how much of a run it is: 0 at a walk (under 3 m/s), 1 flat out (8 m/s and up). Everything in the cycle blends between a walk and a run on this
   const gspd=Math.hypot(tv.x,tv.z); runK+=(Math.max(0,Math.min(1,(gspd-3)/5))+0.4*sprintK-runK)*0.12;   /* sprinting drives the stride past a normal run: higher knees, wider arm swing, elbows tighter */
   // cadence: longer legs take longer steps, so fewer of them. A step covers about 1.1 m at a walk and stretches to 2.3 m at a sprint (a run has both feet off the ground between steps)
-  phase += DT*(moving&&(grounded||legs===0)? Math.min(17,Math.max(4.2,Math.PI*gspd/(1.1+1.2*runK))) : 0);
+  phase += DT*(moving&&(grounded||legs===0)? Math.min(11,Math.max(3.6,Math.PI*gspd/(1.5+2.0*runK))) : 0);   /* slower feet: about two steps a second at a jog and three and a half flat out (they were three and a half and five, a blur) */
   // joint targets
   { const ph=Math.sin(phase)>=0; // one pat per foot plant, alternating pitch left and right; slower, softer pats when crawling
     if(ph!==prevPh && !flop){ if(gait) pat(0.07,ph?300:255); else if(legs===0 && moving && grounded && armsLeft()>0) pat(0.045,200); }
@@ -1516,7 +1517,8 @@ function control(){
     else { airT+=DT; fallVy=tv.y; } }
   const slopeLean = gait ? Math.atan(gslope(tp.x))*Math.sin(yawGoal) : 0;   // on a slope the legs angle to meet the ground
   // while he walks the feet are posed by the walk cycle, not dragged by the floor: they grip only when he is standing, landing or tumbling
-  if(gait!==gaitWas){ gaitWas=gait; for(const n of ['legL','shinL','footL','legR','shinR','footR']){ const p=B.parts[n]; if(p.fr0===undefined) p.fr0=p.col.friction(); p.col.setFriction(gait?0.02:p.fr0); } }
+  standT=(grounded && !moving)?standT+DT:0; const slipFeet=gait || (grounded && !moving && standT<0.7 && !sliding && legs>0);   /* for a moment after he stops, his feet still slide, so they can come back in under him instead of staying planted wherever the last stride left them */
+  if(slipFeet!==gaitWas){ gaitWas=slipFeet; const gait=slipFeet; for(const n of ['legL','shinL','footL','legR','shinR','footR']){ const p=B.parts[n]; if(p.fr0===undefined) p.fr0=p.col.friction(); p.col.setFriction(gait?0.02:p.fr0); } }
   const swing = moving&&grounded ? Math.sin(phase)*0.95 : (grounded?0:0.35);
   const Zax=new THREE.Vector3(0,0,1);
   for(const j of B.joints){
@@ -1525,7 +1527,7 @@ function control(){
     // On the bike his own joints are driven into a rider's shape. Seated and pedaling: thighs forward, each knee coming up as its pedal comes over the top and
     // pushing down the front, ankles rocking with the stroke, arms out to the grips with the elbows a little bent. In the air or coasting the cranks sit
     // level and he stands on the pedals, knees soft.
-    if(biking && !flop && !gliding){ const a=bikeCrank+(s>0?0:Math.PI), up=Math.sin(a), stand=grounded?0:1; let done=true;
+    if(biking && !flop && !gliding){ const a=bikeCrank+(s>0?0:Math.PI), up=Math.sin(a), stand=grounded?0:1; let done=true;   /* (his feet and hands are pinned to the pedals and grips; these targets only keep knees and elbows bending the right way) */
       switch(j.kind){
         case 'leg': j.target.setFromAxisAngle(X,-(0.85-0.35*stand)-0.42*up); break;
         case 'knee': j.target.setFromAxisAngle(X,(1.15-0.5*stand)+0.55*up); break;
@@ -1533,14 +1535,15 @@ function control(){
         case 'arm': j.target.setFromAxisAngle(X,-1.15-0.2*stand).multiply(tmpQ.setFromAxisAngle(Zax,0.1*s)); break;
         case 'elbow': j.target.setFromAxisAngle(X,-0.32+0.22*stand); break;
         default: done=false; }
-      if(done){ if(j.loose){ k*=0.12; d*=0.4; } pdJoint(j,k*3,d*3.5,3); continue; } }
+      if(done){ if(j.loose){ k*=0.12; d*=0.4; } pdJoint(j,k*0.45,d*1.5,1); continue; } }
     switch(j.kind){
       case 'leg': if(gliding){ j.target.setFromAxisAngle(Zax,0.6*s).multiply(tmpQ.setFromAxisAngle(X,0.25)); k*=2; break; }
+        if(grounded && !moving && !sliding){ j.target.setFromAxisAngle(Zax,0.03*s); k*=1.6; break; }   /* standing: feet a little apart, a touch ahead of the hips, held there firmly */
         j.target.setFromAxisAngle(X, sliding? -1.35 : gait? s*Math.sin(phase)*(0.5+0.42*runK)-(0.1+0.3*runK)-slopeLean : grounded? s*swing : -0.7); if(gait){ k*=5; d*=2; boost=8; } break;   /* thigh: a 29° swing either way at a walk, 53° at a sprint, centred a little ahead of the hips and further ahead the faster he goes (a runner's knee drive) */   /* walking: the swing is centred ahead of the hips, so a foot reaches forward and plants instead of both trailing behind */
       case 'knee': if(gliding){ j.target.identity(); k*=2; break; }
         { const sw=Math.max(0,-s*Math.cos(phase)), st=Math.max(0,s*Math.cos(phase));   // sw: this leg is swinging forward; st: it is on the ground
           // knee: folds as the leg comes through (60° at a walk, 115° at a sprint, heel to haunch), is nearly straight at heel strike, then gives a little as it takes his weight
-          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (1.05+0.95*runK)*Math.pow(sw,0.8)+(0.1+0.16*runK)*Math.sin(Math.PI*st) : grounded? 0 : 1.0); } if(gait){ k*=4; d*=2; boost=4; } break;
+          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (1.05+0.95*runK)*Math.pow(sw,0.8)+(0.1+0.16*runK)*Math.sin(Math.PI*st) : grounded? 0.1 : 1.0); }   /* standing: knees soft, not locked */ if(gait){ k*=4; d*=2; boost=4; } break;
       case 'ankle': j.target.setFromAxisAngle(X, gait? -(0.28+0.2*runK)*s*Math.sin(phase)-0.25*Math.max(0,-s*Math.cos(phase))+slopeLean : 0); if(gait){ k*=3; boost=2; } else k*=0.8; break;   /* heel first as the foot lands, toe pointed as it pushes off, toe lifted clear as it swings through */
       case 'arm':
         if(gliding){ j.target.setFromAxisAngle(Zax,1.45*s); k*=2.2; break; }
@@ -1548,10 +1551,10 @@ function control(){
         else if(legs===0) j.target.setFromAxisAngle(X,-1.7+s*Math.sin(phase)*0.9);
         else if(inp.grab) j.target.setFromAxisAngle(X,-1.9).multiply(tmpQ.setFromAxisAngle(Zax,0.15*s));
         else if(sliding) j.target.setFromAxisAngle(X,-2.9).multiply(tmpQ.setFromAxisAngle(Zax,0.45*s));
-        else j.target.setFromAxisAngle(X,grounded?-s*swing*(0.6+0.55*runK):-2.6).multiply(tmpQ.setFromAxisAngle(Zax,grounded?0:0.5*s));   /* arms swing against the legs, wider the faster he goes */
+        else j.target.setFromAxisAngle(X,grounded?-s*swing*(0.6+0.55*runK)-(moving?0:0.08):-2.6).multiply(tmpQ.setFromAxisAngle(Zax,grounded?(moving?0.05:0.13)*s:0.5*s));   /* standing: arms hang a little out from his sides and a little forward, not pinned straight down */   /* arms swing against the legs, wider the faster he goes */
         k*=inp.grab?1.4:gait?1.1:0.6; break;
       case 'elbow': if(gliding){ j.target.identity(); k*=2; break; }
-        j.target.setFromAxisAngle(X, (inp.grab||sliding)? -0.1 : climbing? -0.5 : gait? -(0.5+0.95*runK) : grounded? -0.25 : -0.4); k*=inp.grab?1.4:0.8; break;   /* elbows nearly straight at a walk, bent to a right angle at a run */
+        j.target.setFromAxisAngle(X, (inp.grab||sliding)? -0.1 : climbing? -0.5 : gait? -(0.5+0.95*runK) : grounded? -0.5 : -0.4); k*=inp.grab?1.4:0.8; break;   /* elbows nearly straight at a walk, bent to a right angle at a run */
       case 'ear': case 'eartip': // ears are nearly weightless while attached, so a gentle spring keeps them standing; flop or damage lets them hang
         j.child.body.setGravityScale((flop||j.loose)?1:0.04,false);
         k=P.earK; d=1.4; boost=j.kind==='ear'?7:4; j.target.setFromAxisAngle(X,j.kind==='ear'?-0.12:-0.08); break;
@@ -1634,7 +1637,7 @@ function control(){
     if(grounded && groundCol){ const gb=groundCol.parent(); if(gb && !gb.isFixed()) carry=V(gb.linvel()); carry.y=0; }
     if(grounded){ const bz=belts.find(b=>tp.x>b.a && tp.x<b.b); if(bz) carry.x+=bz.v; }   // a conveyor carries him as he walks
     const dv = want.add(carry).sub(new THREE.Vector3(tv.x,0,tv.z));
-    const gain = grounded?(slideMom>0?1.2:9):2.5; if(biking && !moving && grounded) dv.multiplyScalar(0.05);   /* off the pedals the bike coasts: it rolls on instead of stopping dead */
+    const gain = (grounded?(slideMom>0?1.2:9):2.5)*(1+0.14*Math.max(0,Math.min(5,armorBig-1)));   /* the bigger the suit, the quicker he answers the stick (up to 1.7 times): a big suit reads as slow because so much more of the screen has to move */ if(biking && !moving && grounded) dv.multiplyScalar(0.05);   /* off the pedals the bike coasts: it rolls on instead of stopping dead */
     if(!grounded && moving){ const fwd=(dv.x*tv.x+dv.z*tv.z)/Math.max(0.1,hs); if(fwd<0 && al0>0){ dv.x-=fwd*tv.x/Math.max(0.1,hs); dv.z-=fwd*tv.z/Math.max(0.1,hs); } } // airborne and faster than a run: steer, don't brake
     if(grounded && padT<3.2) padAir=false; if(padAir && !grounded) dv.x=0;   /* off a bounce pad he keeps the pad's forward speed until he lands: steer, don't push */
     if(moving||grounded){ dv.multiplyScalar(Math.min(1,gain*DT)); if(!moving&&!grounded) dv.set(0,0,0);
@@ -1665,6 +1668,7 @@ const anyGrab = ()=>!!(grabs.armL||grabs.armR);
 const HAND={armL:'foreL',armR:'foreR'};
 function handPos(p){ return V(p.body.translation()).add(new THREE.Vector3(0,-0.15,0).applyQuaternion(Q(p.body.rotation()))); }
 function updateGrab(){
+  if(biking){ if(anyGrab()) releaseGrabs(); return; }   // his hands are on the bars
   for(const n of ['armL','armR']){
     if(!inp.grab){ if(grabs[n]){ world.removeImpulseJoint(grabs[n],true); grabs[n]=null; grabT[n]=null; } continue; }
     if(grabs[n] || grabCD>0) continue;
@@ -2153,7 +2157,7 @@ function detach(part,q=1){ // q: how violently it comes away. 1 is torn off; nea
   const jr=jointOf(part); if(!jr||jr.broken) return false;
   if(armorSave(part)) return false;
   { const gk=/^(arm|fore)/.test(part.name)?'arm'+part.name.slice(-1):null; if(gk&&grabs[gk]){ world.removeImpulseJoint(grabs[gk],true); grabs[gk]=null; } }
-  world.removeImpulseJoint(jr.joint,true); jr.broken=true; jr.loose=false; jr.tDet=0; dollDirty=true; limbsLost++;
+  world.removeImpulseJoint(jr.joint,true); jr.broken=true; jr.loose=false; jr.tDet=0; dollDirty=true; limbsLost++; bikeHit(1);
   for(const c of chain(part)){ c.body.setGravityScale(1,true); c.col.setCollisionGroups(G_DEBRIS); B.colliders.delete(c.col.handle); }
   const pq=Q(jr.parent.body.rotation());
   const anchor=socket(jr), dir=jr.la.clone().normalize().applyQuaternion(pq);
@@ -2886,7 +2890,7 @@ function plateBreak(a,wp,quiet){ if(quiet===2 || a.sawn || !a.mesh.visible || ar
   for(const {h,rb,sg} of parts){ const dir=new THREE.Vector3(); pls.forEach((pl,k)=>dir.addScaledVector(pl.normal,sg[k])); dir.normalize(); const sp=wp?rnd(1.6,3.2):rnd(2.5,5);   /* each piece leaves on its own side of the break */
     rb.setLinvel({x:tv.x*0.4+dir.x*sp,y:rnd(2.5,5.5)+dir.y*sp*0.5,z:dir.z*sp+rnd(-1,1)},true); rb.setAngvel({x:rnd(-9,9),y:rnd(-9,9),z:rnd(-9,9)},true);
     fragClip(h,pls.map((pl,k)=>sg[k]>0?pl.clone():pl.clone().negate()),ev); }
-  sparks(c,quiet?14:(wp?60:90),1); if(!quiet) rumble(0.5,110); return rb0; }
+  sparks(c,quiet?14:(wp?60:90),1); if(!quiet){ rumble(0.5,110); bikeHit(1); } return rb0; }
 let sawId=0;
 // One pass of the saw cuts the whole suit, not just the plates on the parts the blade happens to touch. Every plate the blade's plane passes through, on
 // any part of him, becomes two: the half on the body's side stays where it was, the other half drops away as its own piece of scrap.
@@ -3318,7 +3322,7 @@ const slotOf=e=>e.name.replace(/\d+$/,''), tierOf=e=>+e.name.match(/\d+$/)[0];
 // Twenty layers, counted 1 to 20. Every whole layer keeps the suit it had; between each pair there is a half-step: the next suit up, but in a
 // rougher finish of its own (leather before mail, verdigris before plate, rust before iron and so on) and sized in between. Bare and layer 10 are as they were:
 // the size curve still ends at eight times layer 1. Internally a piece's number is twice its layer (1 = layer 0.5, 20 = layer 10).
-const tierScale=n=>Math.pow(1.26,(n-1)*9/19);
+const tierScale=n=>n<=14?Math.pow(1.26,(n-1)*9/19):Math.pow(1.26,13*9/19)*Math.pow(1.07,n-14);   /* up to layer 14 as before (4.2 times his size there); past it each layer adds 7%, so layer 18 is 5.4 times and layer 20 is 6.2 (they were 6.4 and 8) */
 const HALF_TINT=[0,0x8a5a2b,0x6f8a7a,0x7a3b22,0x4f6fa8,0xe09a78,0x4a1f5a,0xcfc4a0,0xbfe0ea,0,0], halfMats={};
 const halfMat=(m,t0)=>{ const k=m.uuid+':'+t0; if(halfMats[k]) return halfMats[k]; const c=m.clone();
   if(m.transparent || !HALF_TINT[t0]){ if(c.color) c.color.offsetHSL(0.5,0,-0.05); if(c.emissive) c.emissive.offsetHSL(0.5,0,0); c.opacity=Math.min(1,(m.opacity||1)*0.8); }                       // the see-through suits: the opposite hue, a little fainter
@@ -3351,8 +3355,7 @@ function armorHud(){ const el=$('armorH'); if(!el) return; const top=armor.reduc
 // reaching all twenty a third of the way into level 3. Whatever he earns beyond the ceiling (a jackpot box, a long streak) is not lost: it goes in the
 // bank, shown beside the armor count, and comes out a plate or two at a time as the ceiling rises.
 let armorBank=0, bankT=0;
-function armorCap(){ const L=levels[level]; if(!L || !L.goal || window.__nocap) return 20; const u=Math.max(0,Math.min(1,(T.body.translation().x-L.x0)/(L.goal.x-L.x0))), g=(level+u)/levels.length, g0=1/9, g1=7/9;   /* how far through the whole game he is */
-  return g<g0?0:Math.min(20,2+Math.ceil(18*(g-g0)/(g1-g0))); }
+function armorCap(){ return 20; }   /* no ceiling any more, so nothing is ever held back: a plate earned is a plate worn, at once, anywhere on the course (the bank is gone) */
 function bankTick(){ if(armorBank<=0 || dead || goreClock<bankT) return; bankT=goreClock+0.35; const g=giveArmor(Math.min(armorBank,2),true); armorBank-=g; if(g) armorHud(); }
 function giveArmor(n,fromBank){ let got=0, held=0; const cap=armorCap();
   for(const [name,pn,make] of ARMOR){ if(got>=n) break; if(armor.some(a=>a.name===name)) continue; if(+name.match(/\d+$/)[0]>cap){ held=1; break; } const part=B.parts[pn], jr=jointOf(part); if(part.mincedStep!=null || (jr && jr.broken) || part.grate>0.3) continue;
@@ -3505,7 +3508,7 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
 // green name down the frame (an invented one, HOPPER). It is one rigid model that is put under him every step: on the ground it sits on its two wheels and
 // takes the slope of the track between them; in the air it stays with him and noses up or down with his flight. The wheels turn with the ground covered and
 // the cranks turn with his legs.
-const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.13, rider:-0.25, K:1.27, up:0.16};   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
+const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.105, rider:-0.06, K:1.27, up:0.02, grip:[0.165,1.07,0.29]};   /* the bars rake back toward him and he rides well forward: his arms are short, and this is what lets his hands actually reach the grips */   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
 function bikeModel(){ if(bikeModel.g) return bikeModel.g.clone(true);
   const chrome=new THREE.MeshStandardMaterial({color:0xf2f5f8,metalness:1,roughness:0.07,envMap:metalEnv,envMapIntensity:2.2}), tire=new THREE.MeshStandardMaterial({color:0x17181b,roughness:0.85,metalness:0}),
     neon=new THREE.MeshStandardMaterial({color:0x4dff3a,roughness:0.5,metalness:0,emissive:0x2bd61c,emissiveIntensity:0.55}), dark=new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:0.5,metalness:0.6,envMap:metalEnv});
@@ -3516,9 +3519,9 @@ function bikeModel(){ if(bikeModel.g) return bikeModel.g.clone(true);
   for(const z of [-0.055,0.055]){ tube(V3(st.x,st.y,z*0.4),V3(ra.x,ra.y,z),0.012); tube(V3(bb.x,bb.y,z*0.5),V3(ra.x,ra.y,z),0.014); tube(V3(hb.x,hb.y-0.02,z),V3(fa.x,fa.y,z),0.016); }   // seat stays, chain stays, fork
   tube(st,V3(-0.19,BK.seat-0.03),0.014); { const sd=new THREE.Mesh(new THREE.CapsuleGeometry(0.05,0.16,4,10),neon); sd.rotation.z=Math.PI/2-0.08; sd.scale.set(1,1,1.35); sd.position.set(-0.2,BK.seat,0); sd.castShadow=true; g.add(sd); }   // seat post and seat
   // bars: a stem, two risers, the grips' cross tube and a brace, with a padded brace and green grips
-  const bx=0.335, by0=0.76, by1=1.06; tube(V3(ht.x-0.01,ht.y+0.02),V3(bx,by0),0.02); tube(V3(bx,by0,-0.09),V3(bx,by0,0.09),0.016);
-  for(const z of [-1,1]){ tube(V3(bx,by0,0.09*z),V3(bx-0.02,by1,0.2*z),0.013); tube(V3(bx-0.02,by1,0.2*z),V3(bx-0.045,by1+0.012,0.34*z),0.013); tube(V3(bx-0.035,by1+0.008,0.25*z),V3(bx-0.045,by1+0.012,0.34*z),0.02,neon); }
-  tube(V3(bx-0.012,0.93,-0.15),V3(bx-0.012,0.93,0.15),0.011); tube(V3(bx-0.012,0.93,-0.1),V3(bx-0.012,0.93,0.1),0.03,neon); tube(V3(-0.06,0.628),V3(0.26,0.693),0.034,neon);   // brace, its pad, and the top tube pad
+  const bars=new THREE.Group(); bars.name='bars'; g.add(bars); const tubeG=tube, bx=0.295, by0=0.76, by1=1.06; { const tube=(a,b,r,m)=>tubeG(a,b,r,m,bars); tube(V3(ht.x-0.01,ht.y+0.02),V3(bx,by0),0.02); tube(V3(bx,by0,-0.09),V3(bx,by0,0.09),0.016);
+  for(const z of [-1,1]){ tube(V3(bx,by0,0.09*z),V3(bx-0.115,by1,0.2*z),0.013); tube(V3(bx-0.115,by1,0.2*z),V3(bx-0.14,by1+0.012,0.34*z),0.013); tube(V3(bx-0.13,by1+0.008,0.25*z),V3(bx-0.14,by1+0.012,0.34*z),0.02,neon); }
+  tube(V3(bx-0.066,0.93,-0.15),V3(bx-0.066,0.93,0.15),0.011); tube(V3(bx-0.066,0.93,-0.1),V3(bx-0.066,0.93,0.1),0.03,neon); } tube(V3(-0.06,0.628),V3(0.26,0.693),0.034,neon);   // brace, its pad, and the top tube pad
   // the name down the frame, both sides
   { const cv=document.createElement('canvas'); cv.width=512; cv.height=96; const c=cv.getContext('2d'); c.fillStyle='#4dff3a'; c.font='italic 900 78px "Arial Black",Impact,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('HOPPER',256,52,490);
     const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; const dm=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,color:new THREE.Color(1.5,1.5,1.5)}), d=hb.clone().sub(bb), ang=Math.atan2(d.y,d.x);
@@ -3542,31 +3545,57 @@ function makeBikeBox([x,y,z]){ const h=0.9, rb=dynBox(x,y,z,h,h,h,M.crate,0.12),
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=makeBikeBox.m;
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
   const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,bike:true}; props.push(pr); propByCol.set(col.handle,pr); }
-function bikeMount(){ if(bike || dead) return; const g=bikeModel(), t=T.body.translation(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(t.x,t.y-1.2,t.z));
-  scene.add(g); links.push({body:rb,mesh:g}); const ws=g.children[0].children.filter(o=>o.name==='wheel'); ws.crank=g.children[0].children.find(o=>o.name==='crank'); ws.pedals=ws.crank.children.filter(o=>o.name==='pedal');
-  const rack=bikeRacks.filter(x=>x>t.x).sort((a,b)=>a-b)[0]; bike={g,rb,wheels:ws,crank:ws.crank,pedals:ws.pedals,endX:rack===undefined?Infinity:rack,roll:0}; biking=true; bikePitch=0; bikeYaw=Math.PI/2; runT=Math.max(runT,2.5);
-  hype('BMX!'); tone(0.3,330,660,0.12,'square'); tone(0.3,660,990,0.12,'square',0.1); sparks(V(t),50,1); bikeTick(); }
-// off the bike: it becomes a loose thing and tumbles on by itself
-function bikeDrop(gone){ if(!bike) return; const b=bike; bike=null; biking=false; const i=links.findIndex(l=>l.body===b.rb); if(i>=0) links.splice(i,1); const p=b.rb.translation(), q=b.rb.rotation(); world.removeRigidBody(b.rb);
-  if(gone){ scene.remove(b.g); return; }
-  const tv=T.body.linvel(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y+0.35,p.z).setRotation(q).setLinvel(tv.x*0.8,Math.max(1.5,tv.y),tv.z+rnd(-1.5,1.5)).setAngvel({x:rnd(-2,2),y:rnd(-3,3),z:rnd(-2,2)}));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(0.55,0.3,0.12).setTranslation(0.05,0.1,0).setDensity(0.5).setFriction(0.7).setRestitution(0.3).setCollisionGroups(G_DEBRIS),rb);
-  b.g.children.forEach(o=>{ o.position.y-=0.35; }); links.push({body:rb,mesh:b.g}); debris.push({body:rb,mesh:b.g}); gsnd('thud',0.3,0.9); }
+function bikeMount(){ if(dead) return; if(bike){ bike.hp=BIKE_HP; hype('BIKE FIXED!'); return; }   // a second box mends the one he has
+  const g=bikeModel(), t=T.body.translation(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(t.x,t.y-1.2,t.z));
+  scene.add(g); links.push({body:rb,mesh:g}); const inner=g.children[0], ws=inner.children.filter(o=>o.name==='wheel'), crank=inner.children.find(o=>o.name==='crank');
+  bike={g,rb,inner,wheels:ws,crank,pedals:crank.children.filter(o=>o.name==='pedal'),roll:0,hp:BIKE_HP,pins:[]}; biking=true; bikePitch=0; bikeYaw=Math.PI/2; runT=Math.max(runT,2.5);
+  hype('BMX!'); tone(0.3,330,660,0.12,'square'); tone(0.3,660,990,0.12,'square',0.1); sparks(V(t),50,1); bikeTick(); bikePins(); }
+// His feet are held to the pedals and his hands to the grips by stiff springs, so they go where the bike's parts go: round with the cranks, and wherever
+// the bars are. Each spring pulls on his body as hard as it pulls on the limb (the bike moves with his body, so it is in effect part of him): a rigid joint
+// to the bike instead made the pair pull themselves along the track without limit. A limb he has lost lets go.
+const BIKE_HP=4;
+const bikePedalAt=sd=>{ const a=bikeCrank+(sd>0?0:Math.PI), K=BK.K; return {x:(BK.bb[0]+BK.crank*Math.cos(a))*K,y:(BK.bb[1]+BK.crank*Math.sin(a)+0.035)*K,z:sd*0.15*K}; };
+const bikeGripAt=sd=>({x:BK.grip[0]*BK.K,y:BK.grip[1]*BK.K,z:sd*BK.grip[2]*BK.K});
+function bikePins(){ if(!bike) return; for(const [n,sd,at,loc] of [['footL',1,bikePedalAt,{x:0,y:-0.04,z:0}],['footR',-1,bikePedalAt,{x:0,y:-0.04,z:0}],['foreL',1,bikeGripAt,{x:0,y:-0.15,z:0}],['foreR',-1,bikeGripAt,{x:0,y:-0.15,z:0}]]){
+    const part=B.parts[n]; if(!part || part.mincedStep!=null) continue; const jr=jointOf(part); if(jr && jr.broken) continue;
+    bike.pins.push({part,sd,at,loc:new THREE.Vector3(loc.x,loc.y,loc.z)}); } }
+function bikeUnpin(){ if(bike) bike.pins.length=0; }
+// the bike takes the knocks he takes: every blow that costs him a plate or a limb costs it one of its four lives, and at the last it comes apart
+function bikeHit(n=1){ if(!bike) return; bike.hp-=n; const p=bike.rb.translation(); sparks(new THREE.Vector3(p.x,p.y+0.5,p.z),24,0.9); tone(0.16,880,330,0.1,'square'); if(bike.hp<=0) bikeCrumble(); }
+function bikeDrop(gone){ if(!bike) return; bikeUnpin(); const b=bike; bike=null; biking=false; const i=links.findIndex(l=>l.body===b.rb); if(i>=0) links.splice(i,1); world.removeRigidBody(b.rb); if(gone) scene.remove(b.g); return b; }
+// it crumbles into its parts: two wheels, the bars, the cranks and the frame, each thrown its own way
+function bikeCrumble(){ if(!bike) return; const b=bike; { const p=b.rb.translation(), q=b.rb.rotation(); b.g.position.set(p.x,p.y,p.z); b.g.quaternion.set(q.x,q.y,q.z,q.w); } b.g.updateWorldMatrix(true,true); const tv=T.body.linvel(), parts=[...b.wheels,b.crank,b.inner.children.find(o=>o.name==='bars')].filter(Boolean);
+  bikeDrop(false); const wp=new THREE.Vector3(), wq=new THREE.Quaternion(), wsc=new THREE.Vector3();
+  const loose=(o,rad,off)=>{ scene.attach(o); o.matrixWorld.decompose(wp,wq,wsc); if(off) wp.add(off);
+    const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(wp.x,wp.y,wp.z).setRotation(wq).setLinvel(tv.x*0.7+rnd(-3,3),Math.max(2,tv.y)+rnd(1,5),tv.z+rnd(-3,3)).setAngvel({x:rnd(-8,8),y:rnd(-8,8),z:rnd(-8,8)}));
+    world.createCollider(RAPIER.ColliderDesc.ball(rad).setDensity(0.6).setFriction(0.7).setRestitution(0.45).setCollisionGroups(G_DEBRIS),rb); links.push({body:rb,mesh:o}); debris.push({body:rb,mesh:o}); };
+  for(const o of parts) loose(o,o.name==='wheel'?BK.r*BK.K*0.85:o.name==='bars'?0.16:0.12);
+  { const o=b.g; o.matrixWorld.decompose(wp,wq,wsc); const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(wp.x,wp.y,wp.z).setRotation(wq).setLinvel(tv.x*0.7,Math.max(2,tv.y)+2,tv.z).setAngvel({x:rnd(-4,4),y:rnd(-4,4),z:rnd(-6,6)}));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.4,0.22,0.06).setTranslation(0,0.55,0).setDensity(0.6).setFriction(0.7).setRestitution(0.3).setCollisionGroups(G_DEBRIS),rb); links.push({body:rb,mesh:o}); debris.push({body:rb,mesh:o}); }
+  sparks(V(T.body.translation()),70,1.2); gsnd('thud',0.4,0.8); tone(0.3,520,90,0.16,'sawtooth'); shake=Math.max(shake,0.3); if(!dead) hype('BIKE WRECKED!'); }
 function bikeTick(){ if(!bike) return; const t=T.body.translation(), tv=T.body.linvel();
-  if(dead || dizzy>0 || inp.flop || legsLeft()<2 || armsLeft()<2 || climbing || sliding || anyGrab() || inPit || t.x>bike.endX){ const ret=t.x>bike.endX && !dead; bikeDrop(); if(ret) hype('NICE RIDE!'); return; }
+  if(dead || legsLeft()<1 || armsLeft()<1){ bikeCrumble(); return; }
+  for(let i=bike.pins.length-1;i>=0;i--){ const p=bike.pins[i], jr=jointOf(p.part); if(p.part.mincedStep!=null || (jr && jr.broken) || p.part.impaled) bike.pins.splice(i,1); }
   const hs=Math.hypot(tv.x,tv.z); if(hs>1.2){ let d=Math.atan2(tv.x,tv.z)-bikeYaw; d=Math.atan2(Math.sin(d),Math.cos(d)); bikeYaw+=d*Math.min(1,DT*8); }
+  // a wall in the way: the bike hops it (he cannot climb with his hands on the bars)
+  if(grounded && jumpCD<=0 && hs>1.5){ const wl=WALLS.find(w=>t.x>w.x-2.4 && t.x<w.x+0.2 && t.y<w.top+1.2); if(wl){ launch(Math.sqrt(2*P.gravity*(wl.top+1.9-(t.y-1.2)))); jumpCD=0.5; gsnd('thud',0.2,1.4); } }
   const fx=Math.sin(bikeYaw), fz=Math.cos(bikeYaw), K=BK.K, ox=t.x-BK.rider*K*fx, oz=t.z-BK.rider*K*fz, xr=ox+BK.wb[0]*K*fx, xf=ox+BK.wb[1]*K*fx, gr=gy(xr), gf=gy(xf);
   const gmid=gr+(gf-gr)*(-BK.wb[0]/(BK.wb[1]-BK.wb[0])), ride=t.y-1.24-BK.up, air=ride-gmid>0.22 || !isFinite(gmid);   // the track under the two wheels, and whether he is off it
   const want=air? Math.max(-0.7,Math.min(0.7,Math.atan2(tv.y,Math.max(3,hs))*0.5)) : Math.atan2(gf-gr,Math.max(0.2,Math.abs(xf-xr)))*(fx>=0?1:-1);
   bikePitch+=(want-bikePitch)*Math.min(1,DT*(air?5:16)); const y=air?ride:Math.max(gmid,ride-0.06);
-  bike.rb.setNextKinematicTranslation({x:ox,y,z:oz}); bike.rb.setNextKinematicRotation(tmpQ.setFromAxisAngle(Y,bikeYaw-Math.PI/2).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),bikePitch)));
-  // his body is held to the bike: square to it, leaning over the bars, and tipping with the frame as it noses up or down. Left to the balance that keeps him
-  // on his feet, the weight of two legs working out in front threw him over backwards or forwards within a second; a rider is steadied by seat and bars.
-  { const qt=tmpQ.setFromAxisAngle(Y,bikeYaw).multiply(new THREE.Quaternion().setFromAxisAngle(X,0.28-bikePitch*0.3)), qe=qt.multiply(Q(T.body.rotation()).invert()); if(qe.w<0){ qe.x=-qe.x; qe.y=-qe.y; qe.z=-qe.z; qe.w=-qe.w; }
-    const sn=Math.hypot(qe.x,qe.y,qe.z), ang=2*Math.atan2(sn,qe.w), k=sn>1e-5?Math.min(22,ang*24)/sn:0; T.body.setAngvel({x:qe.x*k,y:qe.y*k,z:qe.z*k},true); }   /* turned toward that pose at a speed set by how far off he is: firm, but it does not wrench the limbs joined to him */
+  const qb=new THREE.Quaternion().setFromAxisAngle(Y,bikeYaw-Math.PI/2).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),bikePitch));
+  bike.rb.setNextKinematicTranslation({x:ox,y,z:oz}); bike.rb.setNextKinematicRotation(qb);
+  // his body is held to the bike: square to it, leaning over the bars, and tipping with the frame as it noses up or down
+  { const qt=tmpQ.setFromAxisAngle(Y,bikeYaw).multiply(new THREE.Quaternion().setFromAxisAngle(X,0.3-Math.max(-0.12,Math.min(0.2,bikePitch*0.3)))), qe=qt.multiply(Q(T.body.rotation()).invert()); if(qe.w<0){ qe.x=-qe.x; qe.y=-qe.y; qe.z=-qe.z; qe.w=-qe.w; }
+    const sn=Math.hypot(qe.x,qe.y,qe.z), ang=2*Math.atan2(sn,qe.w), k=sn>1e-5?Math.min(22,ang*24)/sn:0; T.body.setAngvel({x:qe.x*k,y:qe.y*k,z:qe.z*k},true); }
   // cranks: turning while he pedals (stick pushed, wheels down), easing to level when he coasts or flies, as a rider stands level on the pedals
-  const pedal=!air && Math.hypot(inp.x,inp.z)>0.15; if(pedal) bikeCrank-=DT*Math.min(9.5,2.5+hs*0.5);   /* up to a turn and a half of the cranks a second */ else { const lv=Math.round(bikeCrank/Math.PI)*Math.PI; bikeCrank+=(lv-bikeCrank)*Math.min(1,DT*6); }
-  bike.roll-=hs*DT/(BK.r*BK.K); for(const w of bike.wheels) w.rotation.z=bike.roll; if(bike.crank){ bike.crank.rotation.z=bikeCrank; for(const pd of bike.pedals) pd.rotation.z=-bikeCrank-bikePitch; } }
+  const pedal=!air && Math.hypot(inp.x,inp.z)>0.15; if(pedal) bikeCrank-=DT*Math.min(9.5,2.5+hs*0.5); else { const lv=Math.round(bikeCrank/Math.PI)*Math.PI; bikeCrank+=(lv-bikeCrank)*Math.min(1,DT*6); }
+  bike.roll-=hs*DT/(BK.r*BK.K); for(const w of bike.wheels) w.rotation.z=bike.roll; bike.crank.rotation.z=bikeCrank; for(const pd of bike.pedals) pd.rotation.z=-bikeCrank-bikePitch;
+  for(const p of bike.pins){ const a=p.at(p.sd), aw=new THREE.Vector3(a.x,a.y,a.z).applyQuaternion(qb); aw.x+=ox; aw.y+=y; aw.z+=oz;
+    const pb=p.part.body, pt=pb.translation(), hp=p.loc.clone().applyQuaternion(Q(pb.rotation())); hp.x+=pt.x; hp.y+=pt.y; hp.z+=pt.z; const pv=pb.linvel(), m=pb.mass();
+    p.err=Math.hypot(aw.x-hp.x,aw.y-hp.y,aw.z-hp.z);
+    const J={x:(1700*(aw.x-hp.x)-58*(pv.x-tv.x))*m*DT, y:(1700*(aw.y-hp.y)-58*(pv.y-tv.y))*m*DT, z:(1700*(aw.z-hp.z)-58*(pv.z-tv.z))*m*DT}; const jl=Math.hypot(J.x,J.y,J.z), cap=m*22; if(jl>cap){ J.x*=cap/jl; J.y*=cap/jl; J.z*=cap/jl; }
+    pb.applyImpulseAtPoint(J,hp,true); T.body.applyImpulse({x:-J.x,y:-J.y,z:-J.z},true); } }
 function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
   for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
   if(near && armor.length<ARMOR.length){ // you never know what is in the box: usually one layer, sometimes more, now and then the lot
@@ -4042,7 +4071,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get bike(){return bike}, bikeMount, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
