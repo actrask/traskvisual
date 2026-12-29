@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-1519'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-1751'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1426,6 +1426,11 @@ const ray = new RAPIER.Ray({x:0,y:0,z:0},{x:0,y:-1,z:0});
 const notBunny = c => !B.colliders.has(c.handle);
 
 // boost: light parts that hang far from their joint (ears) need extra torque to hold themselves up
+// A joint turned straight to its target at a set rate, instead of pushed toward it by a spring. The spring way is right for a ragdoll that should give
+// when it is hit, but for the legs under a running body it let every knock from the floor, every landing and every change of direction throw the stride
+// about. This way the leg goes where the stride says on every step; a knock moves it for one step and it is put back on the next.
+function servoJoint(j,rate){ const err=Q(j.parent.body.rotation()).multiply(j.target).multiply(Q(j.child.body.rotation()).invert()); if(err.w<0){ err.x=-err.x; err.y=-err.y; err.z=-err.z; err.w=-err.w; }
+  const s=Math.hypot(err.x,err.y,err.z), ang=2*Math.atan2(s,err.w), k=s>1e-5?Math.min(20,ang*rate)/s:0, pa=j.parent.body.angvel(); j.child.body.setAngvel({x:pa.x+err.x*k,y:pa.y+err.y*k,z:pa.z+err.z*k},true); }
 function pdJoint(j,k,d,boost=1){
   const pq=Q(j.parent.body.rotation()), cq=Q(j.child.body.rotation());
   const goal = pq.clone().multiply(j.target);
@@ -1488,7 +1493,7 @@ function control(){
   // ground probe
   ray.origin={x:tp.x,y:tp.y,z:tp.z};
   const hit = world.castRay(ray,1.6,true,undefined,undefined,undefined,undefined,notBunny);
-  grounded = !!hit && hit.timeOfImpact<1.25+(biking?BK.up:0); groundCol = hit?hit.collider:null;
+  grounded = !!hit && hit.timeOfImpact<(biking?1.25+BK.up:1.45); groundCol = hit?hit.collider:null;
   const h = hit?hit.timeOfImpact:9;
   sliding = grounded && !!groundCol && slideCols.has(groundCol.handle) && legs>0 && !flop;
   if(sliding) slideMom=0.5; else slideMom-=DT;
@@ -1543,7 +1548,7 @@ function control(){
       case 'knee': if(gliding){ j.target.identity(); k*=2; break; }
         { const sw=Math.max(0,-s*Math.cos(phase)), st=Math.max(0,s*Math.cos(phase));   // sw: this leg is swinging forward; st: it is on the ground
           // knee: folds as the leg comes through (60° at a walk, 115° at a sprint, heel to haunch), is nearly straight at heel strike, then gives a little as it takes his weight
-          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (0.6+0.4*Math.min(1.15,runK))*Math.pow(sw,0.8)+0.42+(0.1+0.1*Math.min(1.15,runK))*Math.sin(Math.PI*st) :   /* (a smaller stride than before: at the slower cadence the legs had time to reach the full swing, and a full swing put his heels up by his ears) */ grounded? 0.1 : 1.0); }   /* standing: knees soft, not locked */ if(gait){ k*=4; d*=3.2; boost=4; } break;
+          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (0.6+0.4*Math.min(1.15,runK))*Math.pow(sw,0.8)+0.12+(0.1+0.1*Math.min(1.15,runK))*Math.sin(Math.PI*st) :   /* (a smaller stride than before: at the slower cadence the legs had time to reach the full swing, and a full swing put his heels up by his ears) */ grounded? 0.1 : 1.0); }   /* standing: knees soft, not locked */ if(gait){ k*=4; d*=3.2; boost=4; } break;
       case 'ankle': j.target.setFromAxisAngle(X, gait? -(0.28+0.2*runK)*s*Math.sin(phase)-0.25*Math.max(0,-s*Math.cos(phase))+slopeLean : 0); if(gait){ k*=3; boost=2; } else k*=0.8; break;   /* heel first as the foot lands, toe pointed as it pushes off, toe lifted clear as it swings through */
       case 'arm':
         if(gliding){ j.target.setFromAxisAngle(Zax,1.45*s); k*=2.2; break; }
@@ -1563,6 +1568,7 @@ function control(){
     }
     if(j.loose){ k*=0.12; d*=0.4; }
     if(flop){ k*=0.04; d*=0.3; }
+    if(grounded && !flop && !j.loose && !sliding && !climbing && !gliding && (j.kind==='leg' || j.kind==='knee' || j.kind==='ankle')){ servoJoint(j,gait?24:14); continue; }   /* on his feet, walking or standing: legs follow the stride exactly */
     pdJoint(j,k,d,boost);
   }
   if(flop){ climbing=false;
@@ -1608,7 +1614,7 @@ function control(){
   if(climbing) return;
   // hover spring (springy legs); sits low on slides
   if(grounded && P.hover>0){
-    const f = ((biking?1.1+LEG+BK.up:sliding?0.85:gait?1.2+LEG-(0.03+0.03*runK)*Math.abs(Math.sin(phase)):1.08+LEG)-h)*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
+    const f = ((biking?1.1+LEG+BK.up:sliding?0.85:gait?1.27+LEG-(0.03+0.03*runK)*Math.abs(Math.sin(phase)):1.26+LEG)-h)   /* He now rides 17 cm higher on his feet. The spring that holds him up always sagged that much under his weight, which left his hips lower than his legs are long: the legs could never straighten, so they were forever folded, jammed against the floor and thrown about. */*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
   if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
