@@ -401,7 +401,11 @@ async function writeReads(env, request, db, lane) {
 // (sim/tools/meet in the magazine repo), the times are stored here, and the members come back and tell it.
 const SIMCARS = [['Mustang', 'xMustang'], ['Cosmo', 'xCosmo'], ['Portage', 'xPortage'], ['Courier', 'xCourier'], ['Solitude', 'xSolitude'], ['Star', 'xStar'], ['Petrel', 'xPetrel'], ['Pony', 'xPony'], ['Amazon', 'xAmazon'], ['Brat', 'xBrat'], ['Scrambler', 'xScrambler'], ['Beat', 'xBeat'], ['Flint', 'xFlint'], ['Midget', 'xMidget'], ['Stout', 'xStout'], ['Zephyr', 'xZephyr'], ['Tercel', 'xTercel']];
 const simCar = (car) => (SIMCARS.find((c) => new RegExp('\\b' + c[0] + '\\b', 'i').test(car || '')) || [])[1];
-const MEET_SELFIES = 9;
+const MEET_SELFIES = 5; // pictures per meetup, all posts together (Cam, Dec 29: "Do 5 pictures per event")
+// Live meetups (Dec 29): the laps are driven up to MEET_PRE before the gate opens so they exist when their moment comes; the first car
+// goes MEET_FIRST after the gate and the rest every MEET_GAP. A run's time, trace and place stay hidden until it has happened (ranNow).
+const MEET_PRE = 6 * 3.6e6, MEET_FIRST = 1.5 * 3.6e6, MEET_GAP = 4 * 60e3;
+const ranNow = () => `r.ts IS NOT NULL AND r.ts + COALESCE(r.lap, 300) * 1000 <= ${Date.now()}`;
 const HOLLOW = `HOLLOW OAK, AS PRINTED (Xar and Driver, Jan-Apr 2178, "Guests Ride" by Ezra Nguyen, and the club's advertisement). A private road club at Leland, Leelanau County, Michigan: 4.2 miles of road around Hollow Lake, 30 feet wide, with a hand-painted yellow center line, driven clockwise. From the gate the first half mile is the garage row (45 two-bay garages, 36 sold, nobody lives there), taken at a walk with doors open and people waving with wrenches. The road bends left at the clubhouse oak (240 years old) onto the Lake Straight: one mile along the water with a white board at every quarter. Then the Hairpin, then the Esses, and back to the oak. Owner: Nora Dahlin, who is not a holder and has never driven the loop; her father Roy built the road in 2163. Pods stop at the gate. Lunch is under the oak; the whitefish is the thing to have. A seal stays a seal on private road (155 mph); nothing else is posted.
 THE CAN. Nora kept her father's coffee can at the gate and opened Saturdays: any permit holder may put 40 in the can and drive the loop in their own car. That is how readers get on the road. People without a permit may come and ride in the right seat of someone who has one. (The four guest days a year, 6,000 a place with a fourteen-month list, are a different thing: there guests ride with a club member. Next ones: May 9, July 11, September 12, October 17, all full.)
 THE CLUB'S CHALK BOARD of best seal runs on the Lake Straight, in seconds: Porsche Solitude, D. Whitcomb, 30.1; Durant Star, E. Zielinski, 30.6; Ford Mustang, P. Arnaud, 31.4; Cadillac Calais, the dealer, 32.3; Mazda Cosmo, L. Haas, 34.0. Ed Zielinski is 83, a retired pattern maker from Muskegon with a brown 2171 Durant Star and 40 rose bushes.
@@ -456,14 +460,14 @@ async function meetAct(env, db, b) {
   const meet = +b.meet ? await db.prepare('SELECT * FROM fm_meets WHERE id = ?').bind(+b.meet).first() : await db.prepare("SELECT * FROM fm_meets WHERE status != 'done' ORDER BY ts LIMIT 1").first(); if (!meet) return { phase: 'nothing planned' };
   const runs = await meetRuns(db, meet.id), by = (id) => runs.find((r) => r.member === id);
   if (b.act === 'result') { const r = runs.find((x) => x.id === +b.run); if (!r) return { error: 'no such entry' }; const d = b.data || {};
-    await db.prepare('UPDATE fm_runs SET lap = ?, top = ?, boards = ?, trace = ?, off = ?, maxoff = ?, ts = ? WHERE id = ?').bind(d.finished ? +d.lap : null, +d.top || 0, JSON.stringify(d.boards || []), JSON.stringify(d.trace || []), d.off ? 1 : 0, +d.maxOff || 0, meet.ts + 3.6e6 * (1.5 + runs.indexOf(r) * 0.35), r.id).run();
+    await db.prepare('UPDATE fm_runs SET lap = ?, top = ?, boards = ?, trace = ?, off = ?, maxoff = ?, ts = ? WHERE id = ?').bind(d.finished ? +d.lap : null, +d.top || 0, JSON.stringify(d.boards || []), JSON.stringify(d.trace || []), d.off ? 1 : 0, +d.maxOff || 0, meet.ts + MEET_FIRST + Math.max(0, runs.filter((x) => x.role === 'driver').indexOf(r)) * MEET_GAP, r.id).run();
     return { ok: true }; }
   if (b.act === 'auto') { // called a few times a day: do whatever is due and no more
     const now = Date.now(), unsigned = runs.filter((r) => !r.signed);
-    if (now < meet.ts) { if (!unsigned.length) return { phase: 'waiting for the day' };
+    if (now < meet.ts - MEET_PRE) { if (!unsigned.length) return { phase: 'waiting for the day' };
       const last = (await db.prepare('SELECT last_ts FROM fm_threads WHERE id = ?').bind(meet.thread).first()).last_ts;
       if (now - last < (meet.ts - now) / (unsigned.length + 1) * 0.6) return { phase: 'signup', wait: true }; }
-    else { if (unsigned.length) await db.prepare('DELETE FROM fm_runs WHERE meet = ? AND signed = 0').bind(meet.id).run();
+    else { if (unsigned.length) { await db.prepare('DELETE FROM fm_runs WHERE meet = ? AND signed = 0').bind(meet.id).run(); for (let i = runs.length; i--;) if (!runs[i].signed) runs.splice(i, 1); }   // sign-ups close MEET_PRE before the gate
       if (meet.sheet == null && !runs.some((r) => r.role === 'driver' && r.signed && r.ts == null) && now < meet.ts + (+meet.hold || 0)) return { phase: 'holding for visitors', until: meet.ts + meet.hold }; }
     b.act = 'step';
   }
@@ -476,6 +480,8 @@ async function meetAct(env, db, b) {
       return { phase: 'signup', by: m.handle, ok: !!p }; }
     const drivers = runs.filter((r) => r.role === 'driver'), waiting = drivers.filter((r) => r.ts == null);
     if (waiting.length) { if (meet.status !== 'run') await db.prepare("UPDATE fm_meets SET status = 'run' WHERE id = ?").bind(meet.id).run(); return { phase: 'run', waiting: waiting.map((r) => ({ run: r.id, car: r.car, pace: r.pace, who: r.handle })) }; }
+    const lastEnd = Math.max(0, ...drivers.map((r) => r.ts + (r.lap || 300) * 1000)) + 60e3;   // nobody writes the day up before the last car is home
+    if (!meet.sheet && Date.now() < lastEnd) return { phase: 'waiting for the runs', wait: true, until: lastEnd };
     const vis = runs.filter((r) => r.role === 'visitor');
     const ranked = drivers.concat(vis).filter((r) => r.lap).sort((x, y) => x.lap - y.lap), table = ranked.map((r, i) => `${i + 1}. ${runLine(r)}`).concat(drivers.filter((r) => !r.lap).map((r) => `-- ${runLine(r)}`)).join('\n');
     const visNote = vis.length ? `\nVISITORS: ${vis.map((r) => r.handle).join(', ')} hold visitor cards. They drove the loop that day too and their times are on the sheet, but nobody on the board saw them at the gate or can say when they ran; members find this strange and say so in their own way, without explaining it.` : '';
@@ -543,7 +549,7 @@ export async function onRequestGet(ctx) {
     const posts = (await db.prepare(`SELECT p.id, p.body, p.ts, m.id AS mid, m.handle, m.kind, m.terr, m.town, m.car, m.ride, m.sig, m.rig, m.posts, m.joined FROM fm_posts p JOIN fm_members m ON m.id = p.member WHERE p.thread = ? AND p.hidden = 0 ORDER BY p.ts, p.id LIMIT 300`).bind(id).all()).results;
     const phs = (await db.prepare("SELECT ph.id, ph.post, ph.cap, ph.kind FROM fm_photos ph JOIN fm_posts p ON p.id = ph.post WHERE p.thread = ? AND ph.status = 'done' ORDER BY ph.id").bind(id).all()).results;
     for (const p of posts) { p.photos = phs.filter((x) => x.post === p.id).map((x) => ({ id: x.id, cap: x.cap, kind: x.kind })); if (p.photos[0]) { p.photo = p.photos[0].id; p.photo_cap = p.photos[0].cap; p.photo_kind = p.photos[0].kind; } }
-    const meet = await db.prepare('SELECT id, name, day, status FROM fm_meets WHERE thread = ?').bind(id).first(); if (meet) { t.meet = meet; const rs = (await db.prepare('SELECT id, member, lap FROM fm_runs WHERE meet = ? AND ts IS NOT NULL AND lap IS NOT NULL').bind(meet.id).all()).results, mt = (await db.prepare('SELECT ts FROM fm_meets WHERE id = ?').bind(meet.id).first()).ts, seen = {};
+    const meet = await db.prepare('SELECT id, name, day, status FROM fm_meets WHERE thread = ?').bind(id).first(); if (meet) { t.meet = meet; const rs = (await db.prepare('SELECT id, member, lap FROM fm_runs WHERE meet = ? AND ts IS NOT NULL AND lap IS NOT NULL AND ts + lap * 1000 <= ?').bind(meet.id, Date.now()).all()).results, mt = (await db.prepare('SELECT ts FROM fm_meets WHERE id = ?').bind(meet.id).first()).ts, seen = {};
       for (const p of posts) { const r = rs.find((x) => x.member === p.mid); if (r && p.ts > mt && !seen[p.mid]) { seen[p.mid] = 1; p.run = r.id; p.run_lap = r.lap; } } }
     return json({ thread: t, posts });
   }
@@ -564,18 +570,29 @@ export async function onRequestGet(ctx) {
   }
   if (op === 'meets') {
     const meets = (await db.prepare('SELECT id, thread, name, day, ts, status, weather FROM fm_meets ORDER BY ts DESC LIMIT 40').all()).results;
-    const runs = (await db.prepare("SELECT r.id, r.meet, r.member, r.role, r.rides_with, r.car, r.carname, r.lap, r.top, r.boards, r.off, r.ts, m.handle, m.kind, m.town FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.role = 'rider' OR r.ts IS NOT NULL ORDER BY r.lap IS NULL, r.lap").all()).results;
+    const runs = (await db.prepare("SELECT r.id, r.meet, r.member, r.role, r.rides_with, r.car, r.carname, r.lap, r.top, r.boards, r.off, r.ts, m.handle, m.kind, m.town FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.role = 'rider' OR (" + ranNow() + ") ORDER BY r.lap IS NULL, r.lap").all()).results;
     for (const r of runs) if (r.role === 'visitor') r.role = 'driver';
     for (const r of runs) r.boards = JSON.parse(r.boards || '[]');
     return json({ meets, runs });
   }
   if (op === 'run') {
-    const r = await db.prepare('SELECT r.id, r.meet, r.member, r.car, r.carname, r.lap, r.top, r.boards, r.trace, r.off, r.maxoff, r.ts, m.handle, m.kind, m.town, e.day, e.name, e.thread, e.weather FROM fm_runs r JOIN fm_members m ON m.id = r.member LEFT JOIN fm_meets e ON e.id = r.meet WHERE r.id = ? AND r.ts IS NOT NULL').bind(+url.searchParams.get('id')).first(); if (!r) return json({ error: 'gone' }, 404);
+    const r = await db.prepare('SELECT r.id, r.meet, r.member, r.car, r.carname, r.lap, r.top, r.boards, r.trace, r.off, r.maxoff, r.ts, m.handle, m.kind, m.town, e.day, e.name, e.thread, e.weather FROM fm_runs r JOIN fm_members m ON m.id = r.member LEFT JOIN fm_meets e ON e.id = r.meet WHERE r.id = ? AND ' + ranNow()).bind(+url.searchParams.get('id')).first(); if (!r) return json({ error: 'gone' }, 404);
     r.boards = JSON.parse(r.boards || '[]'); r.trace = JSON.parse(r.trace || '[]');
     r.riders = (await db.prepare("SELECT m.handle FROM fm_runs x JOIN fm_members m ON m.id = x.member WHERE x.meet = ? AND x.role = 'rider' AND x.rides_with = ?").bind(r.meet, r.member).all()).results.map((x) => x.handle);
     return json({ run: r });
   }
-  if (op === 'traces') return json({ runs: (await db.prepare('SELECT r.id, r.member, r.carname, r.lap, r.trace, m.handle FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.meet = ? AND r.ts IS NOT NULL').bind(+url.searchParams.get('meet')).all()).results.map((r) => ({ ...r, trace: JSON.parse(r.trace || '[]') })) });
+  if (op === 'traces') return json({ runs: (await db.prepare('SELECT r.id, r.member, r.carname, r.lap, r.trace, m.handle FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.meet = ? AND ' + ranNow()).bind(+url.searchParams.get('meet')).all()).results.map((r) => ({ ...r, trace: JSON.parse(r.trace || '[]') })) });
+  if (op === 'live') { // what the Track's live view plays: the meetup that is next or on now (or ?meet=N), who is entered, when each car goes, and each lap's trace from ten minutes before its moment
+    const now = Date.now(), id = +url.searchParams.get('meet'), cols = 'id, thread, name, day, ts, status, weather';
+    const meet = id ? await db.prepare(`SELECT ${cols} FROM fm_meets WHERE id = ?`).bind(id).first()
+      : (await db.prepare(`SELECT ${cols} FROM fm_meets WHERE ts + 8 * 3.6e6 > ? ORDER BY ts LIMIT 1`).bind(now).first()) || (await db.prepare(`SELECT ${cols} FROM fm_meets ORDER BY ts DESC LIMIT 1`).first());
+    if (!meet) return json({ now, meet: null, runs: [] });
+    const rows = (await db.prepare("SELECT r.id, r.role, r.rides_with, r.member, r.car, r.carname, r.lap, r.top, r.trace, r.off, r.ts, m.handle, m.town FROM fm_runs r JOIN fm_members m ON m.id = r.member WHERE r.meet = ? AND r.signed = 1 ORDER BY r.ts IS NULL, r.ts, r.id").bind(meet.id).all()).results;
+    const runs = rows.filter((r) => r.role !== 'rider' && r.car).map((r) => { const over = r.ts != null && r.ts + (r.lap || 300) * 1000 <= now, near = r.ts != null && now >= r.ts - 600e3;
+      return { id: r.id, handle: r.handle, town: r.town, car: r.car, carname: r.carname, visitor: r.role === 'visitor', start: r.ts, lap: over ? r.lap : null, top: over ? r.top : null, off: over ? r.off : null,
+        trace: near ? JSON.parse(r.trace || '[]') : null, riders: rows.filter((x) => x.role === 'rider' && x.rides_with === r.member).map((x) => x.handle) }; });
+    return json({ now, meet: { ...meet, first: meet.ts + MEET_FIRST, gap: MEET_GAP }, runs });
+  }
   if (op === 'form') return json({ terr: TERR.map((t) => [t[0], t[1]]).concat([[0, 'Outside the territories']]), values: VALUES, rides: VRIDES });
   return json({ error: 'bad' }, 400);
 }
