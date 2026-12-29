@@ -1,6 +1,4 @@
-# Dec 28 2026: the home page lists Xar and Driver Track in ACTrack's place. /actrack still forwards for old links.
-/track https://claude.ai/artifact/LJjMnaTXCvJw4fKumxpeX9 302
-/track/ https://claude.ai/artifact/LJjMnaTXCvJw4fKumxpeX9 302
+# Dec 29 2026: Xar and Driver Track is hosted here at /track/ (site/track); it is listed in ACTrack's place. /actrack still forwards for old links.
 /actrack https://claude.ai/artifact/SLHaXkM9goxnqrtNfrTqmh 302
 /actrack/ https://claude.ai/artifact/SLHaXkM9goxnqrtNfrTqmh 302
 # redeploy: Web Analytics enabled 2026-12-13

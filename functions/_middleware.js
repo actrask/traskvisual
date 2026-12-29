@@ -32,7 +32,7 @@ async function log({ request, env }, res) {
   const last = path.split('/').pop();
   if (last.includes('.') && !last.endsWith('.html')) return;                                   // assets
   const html = res.status === 200 && (res.headers.get('content-type') || '').includes('text/html');
-  const forward = res.status >= 300 && res.status < 400 && (path.startsWith('/actrack') || path === '/track' || path === '/track/');   // the Track and ACTrack links count as views
+  const forward = res.status >= 300 && res.status < 400 && path.startsWith('/actrack');        // the ACTrack link counts as a view
   if (!html && !forward) return;
   const h = request.headers, ua = h.get('user-agent') || '';
   if (/prefetch|prerender/i.test(h.get('sec-purpose') || h.get('purpose') || '')) return;

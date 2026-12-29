@@ -19,7 +19,7 @@ Studio site for Trask Visual, live at https://traskvisual.art
 - New client viewers go in their own folder under `site/`, named after the property.
 
 ## Xar and Driver Track and The World
-- `/track` forwards (site/_redirects) to the Xar and Driver Track artifact, the driving sim; the home page lists it where ACTrack was (`/actrack` still forwards). The game itself is not in this repo.
+- `site/track/` is Xar and Driver Track, the driving sim, hosted here since Dec 29 2026 (Cam: "Host Xar and Driver track on traskvisual"). It is the built `sim/dist` of the xar-and-driver repo, copied whole: `npm run build` there, then replace `site/track/` with `dist/`. About 133 MB; its data folders are excluded from the Functions in `_routes.json`. It includes the donor chassis files (`track/beamng/`) and recorded sound sets the game needs to run. Outside Claude the shared leaderboard is absent (it uses the artifact's database). The home page lists it where ACTrack was (`/actrack` still forwards to ACTrack's artifact).
 - `site/xar-and-driver/the-world/` is "The World, 2178", one self-contained page. Rebuild it from the xar-and-driver repo: `python3 magazine/world/build.py site/xar-and-driver/the-world/index.html`.
 
 ## Ask Margin (Xar and Driver)
