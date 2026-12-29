@@ -18,6 +18,10 @@ Studio site for Trask Visual, live at https://traskvisual.art
 - Pushing `site/**` to `main` deploys in about a minute (`.github/workflows/deploy.yml`, repo secret `CLOUDFLARE_API_TOKEN` with Account > Cloudflare Pages > Edit).
 - New client viewers go in their own folder under `site/`, named after the property.
 
+## Xar and Driver Track and The World
+- `/track` forwards (site/_redirects) to the Xar and Driver Track artifact, the driving sim; the home page lists it where ACTrack was (`/actrack` still forwards). The game itself is not in this repo.
+- `site/xar-and-driver/the-world/` is "The World, 2178", one self-contained page. Rebuild it from the xar-and-driver repo: `python3 magazine/world/build.py site/xar-and-driver/the-world/index.html`.
+
 ## Ask Margin (Xar and Driver)
 `functions/api/margin.js` is the reader's question desk: Margin, the magazine's AI copy chief, in character. Each Xar and Driver issue page carries a small chat icon (added by `python3 margin.py index.html "<issue>"`, kept in the xar-and-driver repo under `magazine/tools/`) that sends the visible page's text and the question to `/api/margin`.
 It needs the Pages secret `ANTHROPIC_API_KEY` (Cloudflare dashboard > Workers & Pages > traskvisual > Settings > Variables and Secrets, Production, type Secret). Until that exists the icon stays hidden. Optional `MARGIN_MODEL` overrides the model.
