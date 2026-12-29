@@ -236,7 +236,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261227-1450'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-1442'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -673,7 +673,7 @@ const padTopM=rubber(0xff3f7f), padRimM=mat(0xffd166), padBaseM=mat(0x3a2a55), f
 const beltTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'); x.fillStyle='#241d38'; x.fillRect(0,0,64,64); x.strokeStyle='#7fd6c2'; x.lineWidth=7; x.lineJoin='miter';
   x.beginPath(); x.moveTo(14,6); x.lineTo(40,32); x.lineTo(14,58); x.stroke(); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; return t; })();
 const fanRotors=[];
-const pads=[], belts=[], fans=[], gusts=[], mysterySpots=[];
+const pads=[], belts=[], fans=[], gusts=[], mysterySpots=[], bikeSpots=[], bikeRacks=[];
 // teal candy shell: a hard, glassy sugar coat over solid color, like the outside of a coated chocolate
 const candy=hex=>new THREE.MeshPhysicalMaterial({color:hex,roughness:0.2,metalness:0,clearcoat:1,clearcoatRoughness:0.04,envMap:metalEnv,envMapIntensity:0.85});
 const springs=[], springCapM=candy(0x12c4b2), springRimM=candy(0x0a8f88), springCoilM=candy(0x8ff0e2), SPR_H=0.66;
@@ -689,6 +689,15 @@ const ledge=h=>{ at(x=>WALLS.push({x,top:gy(x+0.5)})); to(0,h); };              
 const chasm=len=>{ const a=lx, y=ly; to(0,-RAV); to(len,0,'v'); to(0,RAV); const R={a,b:lx,y}; ravines.push(R); later.push(()=>ravineBuild(R)); return R; };
 const boxesOn=(dx,n=3)=>{ const x=lx+dx; later.push(()=>{ for(let k=0;k<n;k++) crateSpots.push([x+k*1.3,gy(x+k*1.3)+0.5,(k%2?1:-1)*0.9,0.42]); }); };
 function mystery(x){ mysterySpots.push([x,gy(x)+0.66,0]); }
+function bikeBox(x){ bikeSpots.push([x,gy(x)+0.92,0]); }
+function bikeRack(x){ bikeRacks.push(x); }
+// The bike park. A big chrome and green box gives him a BMX bike, and the track that follows is built to be ridden: a tabletop to clear, a step-down,
+// three rollers to pump through, and a big kicker on to a long landing. The bike goes back at the end, so the rest of the course plays as before.
+const bikePark=()=>{ at(checkpoint,0.8); S(2,['BIKE BOX','SMASH IT']); flat(13); at(bikeBox,-6.5);
+  S(1.5,['PEDAL HARD','CLEAR THE TABLE']); flat(16); ramp(4.2,1.5); even(5); dip(6,2.4); flat(9);
+  S(0.5,['STEP DOWN']); ramp(3.6,1.25); to(0,-2.1); dip(8,2.2); flat(6);
+  S(0.5,['ROLLERS','STAY LOW']); hill(4.5,0.75); hill(4.5,0.75); hill(4.5,0.75); flat(9);
+  S(0.5,['BIG AIR']); ramp(5.2,2.3); to(0,-3.4); dip(16,4.6); flat(8); at(bikeRack,-2); S(-2,['BIKE RETURN']); flat(5); at(checkpoint,-2); };
 // the gauntlet: a suit of armor from the box, then a long grater you can only cross wearing it, with arrows and blades on the way. It takes most of the suit.
 // What follows is the same game with nothing between him and the blades.
 // The armor feast is one straight run, left to right, no doubling back: plow through a line of boxes on the ground, hit the spring at the end of it,
@@ -717,6 +726,7 @@ S(1.5,['CHEESE GRATER','BOUNCE IT']); flat(5); bpad(12); grate(6.2); even(1); fl
 S(1,['BOUNCE UP','OR CLIMB']); flat(5); bpad(13.5); even(2.5); ledge(3.6); flat(5); at(checkpoint,-3);
 S(1,['FLOP ON A PAD','SUPER BOUNCE']); flat(6); bpad(12); grate(10.5); even(1.5); flat(6); at(checkpoint,-4);
 S(1,['KEEP','BOUNCING']); flat(4); bpad(12); grate(6.3); bpad(12); grate(6.3); bpad(12); grate(6.3); even(2); flat(6); at(checkpoint,-4);
+bikePark();
 gauntlet();
 arrowRun(11); flat(2); S(1,['THE SLICER','TIME IT']); flat(11); at(slicer,-4.5,0); at(checkpoint,-1);
 S(1,['PIZZA CUTTER','PICK A SIDE']); flat(11); at(pizza,-4.5,0);
@@ -738,6 +748,7 @@ S(1,['KEEP YOUR','SPEED']); { const a=lx; dip(40,6); later.push(()=>{ spear(a+14
 chaseRun(56,'reel'); flat(4);
 triple();
 feast();
+bikePark();
 S(1,['FULL SPEED','THEN JUMP']); at(checkpoint,0.8); dip(38,6.5); at(ramWall,-17); even(1.2); chasm(9); even(6); at(checkpoint,-4.5); at(crateWall,-1.2); flat(8); finish();
 
 // Level 3: Windy Gap. One idea: wind, and flop is how you catch it. Jump, hold flop, float. Shown over a hole with stairs out, then over graters,
@@ -756,6 +767,7 @@ gustOn(-1); chaseRun(54,'reel'); gustOff(); flat(4);
 triple();
 S(1,['FLOAT OVER','THE GRATERS']); flat(4); even(1.2); fan(4); grate(6); fan(5); grate(6.5); fan(5); grate(5); even(2); flat(6); at(checkpoint,-4);
 feast();
+bikePark();
 S(1,['RIDE THE WIND']); dip(12,3); even(1.4); { const R=chasm(13); updraft(R.a,R.a+3.6,R.y-3,11); updraft(R.a+5.4,R.a+8.6,R.y-3,11); updraft(R.a+10,R.b,R.y-3,11); } even(6); at(checkpoint,-4.5); at(crateWall,-1.2); flat(8); finish();
 const X1=lx;
 
@@ -1440,6 +1452,7 @@ const SHORT_HOP=false; // tap = short hop. Off: in testing a quick tap then fell
 let gaitWas=false;
 let coyoteT=0, jumpBufT=0, jumpRise=0, stallT=0, stallN=0, stuckT=0, stuckX=0, boostN=0;
 function nudge(vx,vz){ for(const p of B.list){ if(p.impaled) continue; p.body.applyImpulse({x:vx*p.body.mass(),y:0,z:vz*p.body.mass()},true); } }
+let bike=null, biking=false, bikeYaw=Math.PI/2, bikePitch=0, bikeCrank=0;   // the bike he is on (if any), which way it points, its nose-up angle, and where the cranks are in their turn
 let jumpHold=0, sprintK=0;   // how long the jump button has been down, and how far into a sprint he is (0 to 1)
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 let runK=0, prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
@@ -1474,7 +1487,7 @@ function control(){
   // ground probe
   ray.origin={x:tp.x,y:tp.y,z:tp.z};
   const hit = world.castRay(ray,1.6,true,undefined,undefined,undefined,undefined,notBunny);
-  grounded = !!hit && hit.timeOfImpact<1.25; groundCol = hit?hit.collider:null;
+  grounded = !!hit && hit.timeOfImpact<1.25+(biking?BK.up:0); groundCol = hit?hit.collider:null;
   const h = hit?hit.timeOfImpact:9;
   sliding = grounded && !!groundCol && slideCols.has(groundCol.handle) && legs>0 && !flop;
   if(sliding) slideMom=0.5; else slideMom-=DT;
@@ -1509,6 +1522,18 @@ function control(){
   for(const j of B.joints){
     if(j.broken) continue;
     let k=P.limbK, d=P.limbD, boost=1; const s=-j.side; // s=+1 left, -1 right (matches the gait phase)
+    // On the bike his own joints are driven into a rider's shape. Seated and pedaling: thighs forward, each knee coming up as its pedal comes over the top and
+    // pushing down the front, ankles rocking with the stroke, arms out to the grips with the elbows a little bent. In the air or coasting the cranks sit
+    // level and he stands on the pedals, knees soft.
+    if(biking && !flop && !gliding){ const a=bikeCrank+(s>0?0:Math.PI), up=Math.sin(a), stand=grounded?0:1; let done=true;
+      switch(j.kind){
+        case 'leg': j.target.setFromAxisAngle(X,-(0.85-0.35*stand)-0.42*up); break;
+        case 'knee': j.target.setFromAxisAngle(X,(1.15-0.5*stand)+0.55*up); break;
+        case 'ankle': j.target.setFromAxisAngle(X,0.22*Math.cos(a)-0.1); break;
+        case 'arm': j.target.setFromAxisAngle(X,-1.15-0.2*stand).multiply(tmpQ.setFromAxisAngle(Zax,0.1*s)); break;
+        case 'elbow': j.target.setFromAxisAngle(X,-0.32+0.22*stand); break;
+        default: done=false; }
+      if(done){ if(j.loose){ k*=0.12; d*=0.4; } pdJoint(j,k*3,d*3.5,3); continue; } }
     switch(j.kind){
       case 'leg': if(gliding){ j.target.setFromAxisAngle(Zax,0.6*s).multiply(tmpQ.setFromAxisAngle(X,0.25)); k*=2; break; }
         j.target.setFromAxisAngle(X, sliding? -1.35 : gait? s*Math.sin(phase)*(0.5+0.42*runK)-(0.1+0.3*runK)-slopeLean : grounded? s*swing : -0.7); if(gait){ k*=5; d*=2; boost=8; } break;   /* thigh: a 29° swing either way at a walk, 53° at a sprint, centred a little ahead of the hips and further ahead the faster he goes (a runner's knee drive) */   /* walking: the swing is centred ahead of the hips, so a foot reaches forward and plants instead of both trailing behind */
@@ -1563,7 +1588,7 @@ function control(){
   // balance + facing
   const up = Y.clone().applyQuaternion(tq);
   const fwd = new THREE.Vector3(0,0,1).applyQuaternion(tq);
-  const lean = sliding ? new THREE.Vector3(-0.2,0,inp.z*0.2) : new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(moving?0.18+0.10*sprintK:0);   /* sprinting he pitches a little further forward into it */
+  const lean = sliding ? new THREE.Vector3(-0.2,0,inp.z*0.2) : new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(moving?0.18+0.10*sprintK:0); if(biking) lean.set(Math.sin(bikeYaw),0,Math.cos(bikeYaw)).multiplyScalar(0.2);   /* a little over the bars */   /* sprinting he pitches a little further forward into it */
   if(gait){ const sw=Math.sin(phase)*0.07; lean.x+=-inp.z*sw; lean.z+=inp.x*sw; } // hips sway side to side with each step
   let wantUp = Y.clone().add(lean).normalize();
   const gdir = gliding ? (Math.hypot(tv.x,tv.z)>1 ? new THREE.Vector3(tv.x,0,tv.z).normalize() : new THREE.Vector3(Math.sin(yawGoal),0,Math.cos(yawGoal))) : null;
@@ -1580,7 +1605,7 @@ function control(){
   if(climbing) return;
   // hover spring (springy legs); sits low on slides
   if(grounded && P.hover>0){
-    const f = ((sliding?0.85:gait?1.1+LEG-(0.05+0.07*runK)*Math.abs(Math.sin(phase)):1.08+LEG)-h)*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
+    const f = ((biking?1.1+LEG+BK.up:sliding?0.85:gait?1.1+LEG-(0.05+0.07*runK)*Math.abs(Math.sin(phase)):1.08+LEG)-h)*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
   if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
@@ -1599,17 +1624,17 @@ function control(){
     // Stopping, turning back or being slowed by something bleeds it off fast. In the air it is kept but doesn't grow.
     const RM=chaseZones.some(Z=>tp.x>Z.a-3 && tp.x<Z.b+2)?30:RUNMAX;   // on a chase run the pace keeps building, as in the first game
     const hs=Math.hypot(tv.x,tv.z), al0=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
-    const sprB=3.5*sprintK;
+    const sprB=3.5*sprintK+(biking?4.5:0);   /* the bike is worth 4.5 m/s over his run, before he sprints */
     if(moving && al0>0.7 && (sprintK<0.02 || jumpHold>0.25) && hs>P.speed+sprB+2*Math.max(0,runT-1)) runT=Math.min(RM,1+(hs-P.speed-sprB)/2); // arriving faster than his run (off a slide, down a hill): the run picks up from that speed
     const top=P.speed+sprB+2*Math.max(0,runT-1), along=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
-    if(!moving || along<-0.2) runT=0; else if(hs<top*0.55) runT=Math.max(0,runT-DT*6); else if(grounded && legs>0) runT=Math.min(RM,runT+DT*(1+sprintK));
+    if((!moving && !biking) || along<-0.2) runT=0; else if(hs<top*0.55) runT=Math.max(0,runT-DT*6); else if(grounded && legs>0) runT=Math.min(RM,runT+DT*(1+sprintK));
     const want = new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(legs>0?top:P.speed);
     want.z*=suitSteer();   // a big suit sidesteps faster: the camera is further back and the track looks narrower, so the same stick push has to cover more ground
     let carry = new THREE.Vector3();
     if(grounded && groundCol){ const gb=groundCol.parent(); if(gb && !gb.isFixed()) carry=V(gb.linvel()); carry.y=0; }
     if(grounded){ const bz=belts.find(b=>tp.x>b.a && tp.x<b.b); if(bz) carry.x+=bz.v; }   // a conveyor carries him as he walks
     const dv = want.add(carry).sub(new THREE.Vector3(tv.x,0,tv.z));
-    const gain = grounded?(slideMom>0?1.2:9):2.5;
+    const gain = grounded?(slideMom>0?1.2:9):2.5; if(biking && !moving && grounded) dv.multiplyScalar(0.05);   /* off the pedals the bike coasts: it rolls on instead of stopping dead */
     if(!grounded && moving){ const fwd=(dv.x*tv.x+dv.z*tv.z)/Math.max(0.1,hs); if(fwd<0 && al0>0){ dv.x-=fwd*tv.x/Math.max(0.1,hs); dv.z-=fwd*tv.z/Math.max(0.1,hs); } } // airborne and faster than a run: steer, don't brake
     if(grounded && padT<3.2) padAir=false; if(padAir && !grounded) dv.x=0;   /* off a bounce pad he keeps the pad's forward speed until he lands: steer, don't push */
     if(moving||grounded){ dv.multiplyScalar(Math.min(1,gain*DT)); if(!moving&&!grounded) dv.set(0,0,0);
@@ -2254,11 +2279,11 @@ function resetProps(){
   props.length=0;
   for(const d of debris) removeBody(d.body,d.mesh); debris.length=0;
   for(const e of eyeballs) removeBody(e.body,e.mesh); eyeballs.length=0;
-  clearBoulders(); clearArrows(); chaseReset(); if(keepArmor){ keepArmor=false; armorT=0; armorHud(); } else clearArmor(); inPit=false; pitR=null; pitEmpty=0; grindT=9; grFocusOn=false;
-  crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel); mysterySpots.forEach(makeMystery); ramSpots.forEach(makeBrick);
+  bikeDrop(true); clearBoulders(); clearArrows(); chaseReset(); if(keepArmor){ keepArmor=false; armorT=0; armorHud(); } else clearArmor(); inPit=false; pitR=null; pitEmpty=0; grindT=9; grFocusOn=false;
+  crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel); mysterySpots.forEach(makeMystery); bikeSpots.forEach(makeBikeBox); ramSpots.forEach(makeBrick);
 }
 function shatter(c){
-  if(!c.alive) return; c.alive=false; if(c.mystery) mysteryPop(V(c.body.translation()));
+  if(!c.alive) return; c.alive=false; if(c.bike){ sparks(V(c.body.translation()),40,1); bikeMount(); } else if(c.mystery) mysteryPop(V(c.body.translation()));
   else if(Math.abs(c.body.translation().x-T.body.translation().x)<14 && !dead){ const bp=c.body.translation(), tp2=T.body.translation();
     boxRun=goreClock<boxRunT?boxRun+1:1; boxRunT=goreClock+2.2; tone(0.08,700*Math.pow(1.122,Math.min(12,boxRun)),700*Math.pow(1.122,Math.min(12,boxRun)),0.09,'triangle');
     for(let k=0;k<7;k++){ const u=rnd(0.5,0.9); emit(bp.x,bp.y,bp.z,(tp2.x-bp.x)/u+rnd(-1,1),(tp2.y+0.3-bp.y)/u+3.5,(tp2.z-bp.z)/u+rnd(-1,1),0.045,u,2,pick([0xffe08a,0xffc04a,0xffffff])); }   // gold flies from the box to him
@@ -3474,6 +3499,74 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=qMat;
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
   const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,mystery:true}; props.push(pr); propByCol.set(col.handle,pr); }
+
+// ================= the BMX bike =================
+// A 90s freestyle BMX, built from tube and wheel: chrome frame, fork and bars, black tires on chrome rims, neon green grips, seat, pads and pegs, and a neon
+// green name down the frame (an invented one, HOPPER). It is one rigid model that is put under him every step: on the ground it sits on its two wheels and
+// takes the slope of the track between them; in the air it stays with him and noses up or down with his flight. The wheels turn with the ground covered and
+// the cranks turn with his legs.
+const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.13, rider:-0.25, K:1.27, up:0.16};   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
+function bikeModel(){ if(bikeModel.g) return bikeModel.g.clone(true);
+  const chrome=new THREE.MeshStandardMaterial({color:0xf2f5f8,metalness:1,roughness:0.07,envMap:metalEnv,envMapIntensity:2.2}), tire=new THREE.MeshStandardMaterial({color:0x17181b,roughness:0.85,metalness:0}),
+    neon=new THREE.MeshStandardMaterial({color:0x4dff3a,roughness:0.5,metalness:0,emissive:0x2bd61c,emissiveIntensity:0.55}), dark=new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:0.5,metalness:0.6,envMap:metalEnv});
+  const g=new THREE.Group(), V3=(x,y,z=0)=>new THREE.Vector3(x,y,z);
+  const tube=(a,b,r,m=chrome,par=g)=>{ const d=b.clone().sub(a), o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),m); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y,d.clone().normalize()); o.castShadow=true; par.add(o); return o; };
+  const [xr,xf]=BK.wb, R=BK.r, bb=V3(BK.bb[0],BK.bb[1]), st=V3(-0.17,0.6), ht=V3(0.37,0.71), hb=V3(0.405,0.56), ra=V3(xr,R), fa=V3(xf,R);
+  tube(bb,st,0.022); tube(st,ht,0.021); tube(bb,hb,0.026); tube(ht.clone().add(V3(-0.008,0.03)),hb.clone().add(V3(0.008,-0.03)),0.03);          // seat tube, top tube, down tube, head tube
+  for(const z of [-0.055,0.055]){ tube(V3(st.x,st.y,z*0.4),V3(ra.x,ra.y,z),0.012); tube(V3(bb.x,bb.y,z*0.5),V3(ra.x,ra.y,z),0.014); tube(V3(hb.x,hb.y-0.02,z),V3(fa.x,fa.y,z),0.016); }   // seat stays, chain stays, fork
+  tube(st,V3(-0.19,BK.seat-0.03),0.014); { const sd=new THREE.Mesh(new THREE.CapsuleGeometry(0.05,0.16,4,10),neon); sd.rotation.z=Math.PI/2-0.08; sd.scale.set(1,1,1.35); sd.position.set(-0.2,BK.seat,0); sd.castShadow=true; g.add(sd); }   // seat post and seat
+  // bars: a stem, two risers, the grips' cross tube and a brace, with a padded brace and green grips
+  const bx=0.335, by0=0.76, by1=1.06; tube(V3(ht.x-0.01,ht.y+0.02),V3(bx,by0),0.02); tube(V3(bx,by0,-0.09),V3(bx,by0,0.09),0.016);
+  for(const z of [-1,1]){ tube(V3(bx,by0,0.09*z),V3(bx-0.02,by1,0.2*z),0.013); tube(V3(bx-0.02,by1,0.2*z),V3(bx-0.045,by1+0.012,0.34*z),0.013); tube(V3(bx-0.035,by1+0.008,0.25*z),V3(bx-0.045,by1+0.012,0.34*z),0.02,neon); }
+  tube(V3(bx-0.012,0.93,-0.15),V3(bx-0.012,0.93,0.15),0.011); tube(V3(bx-0.012,0.93,-0.1),V3(bx-0.012,0.93,0.1),0.03,neon); tube(V3(-0.06,0.628),V3(0.26,0.693),0.034,neon);   // brace, its pad, and the top tube pad
+  // the name down the frame, both sides
+  { const cv=document.createElement('canvas'); cv.width=512; cv.height=96; const c=cv.getContext('2d'); c.fillStyle='#4dff3a'; c.font='italic 900 78px "Arial Black",Impact,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('HOPPER',256,52,490);
+    const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; const dm=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,color:new THREE.Color(1.5,1.5,1.5)}), d=hb.clone().sub(bb), ang=Math.atan2(d.y,d.x);
+    for(const sd of [1,-1]){ const o=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.056),dm); o.position.copy(bb).addScaledVector(d,0.52); o.position.z=sd*0.0275; o.rotation.set(0,sd>0?0:Math.PI,sd*ang); g.add(o); } }
+  // wheels: tire, rim, hub, spokes, and a peg either side of each axle
+  const wheels=[]; for(const ax of [ra,fa]){ const w=new THREE.Group(); w.name='wheel'; w.position.copy(ax); g.add(w); wheels.push(w);
+    const t=new THREE.Mesh(new THREE.TorusGeometry(R-0.042,0.042,10,30),tire); t.castShadow=true; w.add(t); w.add(new THREE.Mesh(new THREE.TorusGeometry(R-0.085,0.016,8,30),chrome));
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.026,0.1,10),chrome); hub.rotation.x=Math.PI/2; w.add(hub);
+    for(let i=0;i<16;i++){ const a=i/16*Math.PI*2, zz=(i%2?1:-1)*0.036; tube(V3(Math.cos(a+0.3)*0.02,Math.sin(a+0.3)*0.02,zz),V3(Math.cos(a)*(R-0.09),Math.sin(a)*(R-0.09),0),0.0035,chrome,w); }
+    for(const z of [-1,1]) tube(V3(ax.x,ax.y,0.06*z),V3(ax.x,ax.y,0.15*z),0.022,neon); }
+  // cranks, pedals and chainwheel turn together; a chain run along the top and bottom
+  const cr=new THREE.Group(); cr.name='crank'; cr.position.copy(bb); g.add(cr); tube(V3(0,0,-0.085),V3(0,0,0.085),0.016,chrome,cr);
+  for(const sd of [1,-1]){ const e=V3(sd*BK.crank,0,sd*0.085); tube(V3(0,0,sd*0.085),e,0.012,chrome,cr); const pd=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.022,0.1),dark); pd.position.set(e.x,0,sd*0.15); pd.castShadow=true; pd.name='pedal'; cr.add(pd); }
+  { const ch=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.085,0.008,24),chrome); ch.rotation.x=Math.PI/2; ch.position.z=-0.07; cr.add(ch); tube(V3(bb.x,bb.y+0.082,-0.07),V3(ra.x,ra.y+0.035,-0.07),0.006,dark); tube(V3(bb.x,bb.y-0.082,-0.07),V3(ra.x,ra.y-0.035,-0.07),0.006,dark); }
+  g.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; }); g.scale.setScalar(BK.K); const top=new THREE.Group(); top.add(g); bikeModel.g=top; return top.clone(true); }
+// the box it comes in: twice the size of a plain box, chrome banded, neon green, with BMX across it
+function makeBikeBox([x,y,z]){ const h=0.9, rb=dynBox(x,y,z,h,h,h,M.crate,0.12), col=rb.collider(0);
+  if(!makeBikeBox.m){ const cv=document.createElement('canvas'); cv.width=cv.height=256; const c=cv.getContext('2d'); c.fillStyle='#39e62c'; c.fillRect(0,0,256,256); c.fillStyle='#0c1410'; c.fillRect(0,92,256,72);
+    c.fillStyle='#eafff0'; c.font='italic 900 70px "Arial Black",Impact,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('BMX',128,131,230); c.strokeStyle='#dfe6ee'; c.lineWidth=22; c.strokeRect(11,11,234,234);
+    const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; makeBikeBox.m=new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.35,roughness:0.35,metalness:0.3,envMap:metalEnv,envMapIntensity:0.8}); }
+  const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=makeBikeBox.m;
+  col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
+  const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,bike:true}; props.push(pr); propByCol.set(col.handle,pr); }
+function bikeMount(){ if(bike || dead) return; const g=bikeModel(), t=T.body.translation(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(t.x,t.y-1.2,t.z));
+  scene.add(g); links.push({body:rb,mesh:g}); const ws=g.children[0].children.filter(o=>o.name==='wheel'); ws.crank=g.children[0].children.find(o=>o.name==='crank'); ws.pedals=ws.crank.children.filter(o=>o.name==='pedal');
+  const rack=bikeRacks.filter(x=>x>t.x).sort((a,b)=>a-b)[0]; bike={g,rb,wheels:ws,crank:ws.crank,pedals:ws.pedals,endX:rack===undefined?Infinity:rack,roll:0}; biking=true; bikePitch=0; bikeYaw=Math.PI/2; runT=Math.max(runT,2.5);
+  hype('BMX!'); tone(0.3,330,660,0.12,'square'); tone(0.3,660,990,0.12,'square',0.1); sparks(V(t),50,1); bikeTick(); }
+// off the bike: it becomes a loose thing and tumbles on by itself
+function bikeDrop(gone){ if(!bike) return; const b=bike; bike=null; biking=false; const i=links.findIndex(l=>l.body===b.rb); if(i>=0) links.splice(i,1); const p=b.rb.translation(), q=b.rb.rotation(); world.removeRigidBody(b.rb);
+  if(gone){ scene.remove(b.g); return; }
+  const tv=T.body.linvel(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y+0.35,p.z).setRotation(q).setLinvel(tv.x*0.8,Math.max(1.5,tv.y),tv.z+rnd(-1.5,1.5)).setAngvel({x:rnd(-2,2),y:rnd(-3,3),z:rnd(-2,2)}));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.55,0.3,0.12).setTranslation(0.05,0.1,0).setDensity(0.5).setFriction(0.7).setRestitution(0.3).setCollisionGroups(G_DEBRIS),rb);
+  b.g.children.forEach(o=>{ o.position.y-=0.35; }); links.push({body:rb,mesh:b.g}); debris.push({body:rb,mesh:b.g}); gsnd('thud',0.3,0.9); }
+function bikeTick(){ if(!bike) return; const t=T.body.translation(), tv=T.body.linvel();
+  if(dead || dizzy>0 || inp.flop || legsLeft()<2 || armsLeft()<2 || climbing || sliding || anyGrab() || inPit || t.x>bike.endX){ const ret=t.x>bike.endX && !dead; bikeDrop(); if(ret) hype('NICE RIDE!'); return; }
+  const hs=Math.hypot(tv.x,tv.z); if(hs>1.2){ let d=Math.atan2(tv.x,tv.z)-bikeYaw; d=Math.atan2(Math.sin(d),Math.cos(d)); bikeYaw+=d*Math.min(1,DT*8); }
+  const fx=Math.sin(bikeYaw), fz=Math.cos(bikeYaw), K=BK.K, ox=t.x-BK.rider*K*fx, oz=t.z-BK.rider*K*fz, xr=ox+BK.wb[0]*K*fx, xf=ox+BK.wb[1]*K*fx, gr=gy(xr), gf=gy(xf);
+  const gmid=gr+(gf-gr)*(-BK.wb[0]/(BK.wb[1]-BK.wb[0])), ride=t.y-1.24-BK.up, air=ride-gmid>0.22 || !isFinite(gmid);   // the track under the two wheels, and whether he is off it
+  const want=air? Math.max(-0.7,Math.min(0.7,Math.atan2(tv.y,Math.max(3,hs))*0.5)) : Math.atan2(gf-gr,Math.max(0.2,Math.abs(xf-xr)))*(fx>=0?1:-1);
+  bikePitch+=(want-bikePitch)*Math.min(1,DT*(air?5:16)); const y=air?ride:Math.max(gmid,ride-0.06);
+  bike.rb.setNextKinematicTranslation({x:ox,y,z:oz}); bike.rb.setNextKinematicRotation(tmpQ.setFromAxisAngle(Y,bikeYaw-Math.PI/2).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),bikePitch)));
+  // his body is held to the bike: square to it, leaning over the bars, and tipping with the frame as it noses up or down. Left to the balance that keeps him
+  // on his feet, the weight of two legs working out in front threw him over backwards or forwards within a second; a rider is steadied by seat and bars.
+  { const qt=tmpQ.setFromAxisAngle(Y,bikeYaw).multiply(new THREE.Quaternion().setFromAxisAngle(X,0.28-bikePitch*0.3)), qe=qt.multiply(Q(T.body.rotation()).invert()); if(qe.w<0){ qe.x=-qe.x; qe.y=-qe.y; qe.z=-qe.z; qe.w=-qe.w; }
+    const sn=Math.hypot(qe.x,qe.y,qe.z), ang=2*Math.atan2(sn,qe.w), k=sn>1e-5?Math.min(22,ang*24)/sn:0; T.body.setAngvel({x:qe.x*k,y:qe.y*k,z:qe.z*k},true); }   /* turned toward that pose at a speed set by how far off he is: firm, but it does not wrench the limbs joined to him */
+  // cranks: turning while he pedals (stick pushed, wheels down), easing to level when he coasts or flies, as a rider stands level on the pedals
+  const pedal=!air && Math.hypot(inp.x,inp.z)>0.15; if(pedal) bikeCrank-=DT*Math.min(9.5,2.5+hs*0.5);   /* up to a turn and a half of the cranks a second */ else { const lv=Math.round(bikeCrank/Math.PI)*Math.PI; bikeCrank+=(lv-bikeCrank)*Math.min(1,DT*6); }
+  bike.roll-=hs*DT/(BK.r*BK.K); for(const w of bike.wheels) w.rotation.z=bike.roll; if(bike.crank){ bike.crank.rotation.z=bikeCrank; for(const pd of bike.pedals) pd.rotation.z=-bikeCrank-bikePitch; } }
 function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
   for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
   if(near && armor.length<ARMOR.length){ // you never know what is in the box: usually one layer, sometimes more, now and then the lot
@@ -3502,7 +3595,7 @@ function physStep(){
   // and no limb that is still part of him moves more than 13 m/s faster than his body. The longer legs, driven hard by the walk cycle, could whip a foot to
   // 60 m/s for an instant as a stride began. Nothing showed it while he wore armor, but a bare foot arriving on a grater or a blade at that speed was treated as
   // a 60 m/s impact, and he was thrown. A real stride at a full sprint is well under this.
-  limbClamp();
+  limbClamp(); bikeTick();
   for(const p of B.list){ const v=p.body.linvel(); p.pv=[v.x,v.y,v.z]; }
   for(const l of links) if(l.c) l.p.set(l.c);
   world.step(eq); limbClamp();
@@ -3949,7 +4042,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get bike(){return bike}, bikeMount, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
