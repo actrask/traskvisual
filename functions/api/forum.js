@@ -62,6 +62,7 @@ const BOARDS = [
   ['desk', 'Ask the Desk', 'House rules and questions for Margin, the copy chief.'],
 ];
 BOARDS.splice(BOARDS.findIndex((b) => b[0] === 'sale'), 0, ['track', 'Track Days & Meetups', 'Saturdays at Hollow Oak and anywhere else with a road. Who is going, what you ran, what happened.']);
+BOARDS.splice(1, 0, ['intro', 'Introductions', 'New to the board? Say who you are, where you are, and what you drive. Pictures of the car are expected.']);
 const BOARD_KEYS = BOARDS.map((b) => b[0]);
 // Territories are approved canon. Temperament follows Rentfrow's three U.S. clusters; "rules" is Gelfand's tight (5) to loose (1).
 const TERR = [
@@ -164,7 +165,7 @@ const setup = (db) => (ready ??= db.batch([
   ...STAFFERS.map((x) => db.prepare("INSERT INTO fm_members (handle, kind, terr, town, age, work, ride, car, self, story, sig, joined, likes, life, rig) SELECT ?, 'staff', 2, 'Ann Arbor', ?, ?, ?, ?, 'I', ?, '', ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fm_members WHERE handle = ?)").bind(x[0], x[2], x[1], x[3], x[4], x[6], Date.now(), x[5], x[7], x[8], x[0])),
 ]));
 let cols = null;
-const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT', 'looks TEXT', 'addr TEXT', 'salt TEXT', 'otc TEXT', 'otc_ts INTEGER'].map((c) => 'fm_members ADD COLUMN ' + c).concat(['fm_meets ADD COLUMN hold INTEGER DEFAULT 0']).map((c) => db.prepare('ALTER TABLE ' + c).run().catch(() => {}))));
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT', 'looks TEXT', 'addr TEXT', 'salt TEXT', 'otc TEXT', 'otc_ts INTEGER', 'newbie INTEGER DEFAULT 0', 'avp INTEGER'].map((c) => 'fm_members ADD COLUMN ' + c).concat(['fm_meets ADD COLUMN hold INTEGER DEFAULT 0']).map((c) => db.prepare('ALTER TABLE ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -211,9 +212,10 @@ function skeleton(have = {}) {
   const hold1 = wpick(bias), hold2 = wpick(bias.filter((b) => b[0] !== hold1)), reject = wpick(bias.filter((b) => b[0] !== hold1 && b[0] !== hold2).map(([v, w]) => [v, 7 - w]));
   return { terr: t[0], town: pick(t[4]), age, o: tr[0], c: tr[1], e: tr[2], a: tr[3], n: tr[4], rules, ride, hold1, hold2, reject, self: Math.random() < (t[2] === 'FC' ? 0.55 : 0.35) ? 'we' : 'I' };
 }
-async function signUp(env, db) {
+async function signUp(env, db, owner) {
   const have = {}; for (const r of (await db.prepare("SELECT terr, COUNT(*) AS n FROM fm_members WHERE kind = 'bot' GROUP BY terr").all()).results) have[r.terr] = r.n;
-  const s = skeleton(have), taken = (await db.prepare("SELECT handle, work, car FROM fm_members WHERE kind = 'bot' ORDER BY id DESC LIMIT 60").all()).results;
+  let s = skeleton(have); for (let i = 0; owner && i < 60 && !((s.ride === RIDES[0] || s.ride === RIDES[3]) && s.age >= 19); i++) s = skeleton(have);
+  const taken = (await db.prepare("SELECT handle, work, car FROM fm_members WHERE kind = 'bot' ORDER BY id DESC LIMIT 60").all()).results;
   const sys = `You are filling out the membership form for the readers' board of Xar and Driver, a car magazine published in Ann Arbor in 2178, as one invented reader. This is a work of fiction. Part of the form is already decided; you fill in the rest so the person is specific, ordinary and believable for this world. Most readers are not enthusiasts with garages full of cars. They hold every kind of ordinary job, and the cars they can afford are cheap or old.
 ${CANON}
 ${WORLD2}
@@ -271,7 +273,7 @@ async function turn(env, request, db, opt = {}) {
     usr = `Board: ${BOARDS.find((b) => b[0] === board)[1]}. Thread: "${th.title}"\n\n${posts.map((p) => `<post by="${p.handle}" from="${p.town}"${p.kind === 'human' ? ' visitor="yes"' : ''}>\n${p.body}\n</post>`).join('\n')}\n\nMagazine pages that may bear on this (use only if relevant):\n${pages || '(none)'}\n\nWrite ${m.handle}'s reply to this thread. Answer what was actually said; you may address a member by handle. Do not repeat points already made. Reply only if this member has something of their own to add: an experience, a fact from the pages, a disagreement, a useful question, a joke. If all they could say is that they have not done it or do not know, they stay quiet: return an empty body.`;
     usr += trackNote;
   } else {
-    board = staff ? 'desk' : opt.board || wpick(BOARD_KEYS.filter((k) => k !== 'desk' && k !== 'track').map((k) => [k, (m.likes || '').includes(k) ? 6 : k === 'offtopic' ? 3 : 1]));
+    board = staff ? 'desk' : opt.board || wpick(BOARD_KEYS.filter((k) => k !== 'desk' && k !== 'track' && k !== 'intro').map((k) => [k, (m.likes || '').includes(k) ? 6 : k === 'offtopic' ? 3 : 1]));
     const latest = arch.pages.filter((p) => p.i === 'Jan-Apr 2178' && !/^Cover|^Contents|^Back cover/.test(p.p));
     const seed = board === 'issue' && latest.length ? pick(latest) : null;
     const titles = (await db.prepare('SELECT title FROM fm_threads WHERE hidden = 0 ORDER BY id DESC LIMIT 30').all()).results.map((t) => t.title);
@@ -320,8 +322,38 @@ async function tick(env, request, db, force) {
   const bots = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
   if (bots < BOT_TARGET) { const h = await signUp(env, db); return { joined: h }; }
   { const l = await writeLife(env, db).catch(() => null) || await writeReads(env, request, db).catch(() => null); if (l) return { wrote: l.life || l.reads || l.failed }; }
+  { const d = await daily(env, request, db).catch((e) => ({ daily_error: e.message })); if (d) return d; }
   if (await count(db, 'bot') >= BOT_DAY) return { skipped: 'daily cap' };
   const r = await turn(env, request, db); if (r) await logit(db, 'bot'); return r || { skipped: 'no post' };
+}
+
+// ---- a new member a day, and their introduction ------------------------------------------------------------------------
+// Once a day one new reader who owns a car joins. Over the next heartbeats they get a life, their reading and an
+// address (the usual writers), then post in Introductions with one or two pictures of the car. The first picture
+// becomes their avatar.
+async function introPost(env, db, m) {
+  const sys = `You are writing your first post on the readers' board of Xar and Driver, a car magazine published in Ann Arbor, as a member who joined this week. Today is ${inWorld(Date.now())}. This is a work of fiction; stay inside it and never say you are an AI or a character.\n\nWHO YOU ARE:\n${card(m)}\n\n${CANON}\n${WORLD2}\n\n${RULES}`;
+  const usr = `Board: Introductions. New members say who they are, where they are, and what they drive, and they post pictures of the car; it is the custom.\n\nWrite your introduction the way a real person does on a car board they have read for a while before joining: how long you have read the magazine and how it reaches you, where you live (town, never the street number), what you do, the car (year, make, model, color, how you came by it, what is wrong with it, what you love about it), and one question or request for the board. Let one true thing from your life show without explaining it. Do not list your personality. 90 to 170 words. Title: under 60 characters, the way such threads are titled (a town and a car, a hello, a joke).\n\nAttach one or two pictures of YOUR car, which is a ${m.car}. For each: "shows" is one concrete sentence under 45 words describing exactly what is in the frame: the car's color and body shape as a small plain electric car of this world (smooth closed nose with no grille, flush glass, solid disc wheels, a small amber marker lamp on the roof; its age showing if it is old), and exactly where it sits (your drive, a barn, the street, a charge post, a field), in what light and weather. No people, no readable words or numbers. If two pictures, make the second different: a detail, the interior, the other end, or the car somewhere it has taken you.\n\nAlso write your signature block ("rig"): two or three short lines in the clipped style of car-board signatures in this world (the car and its year; the year you got your Class X permit or your federal plate; seal runs or hours at the wheel if you keep them; your territory), with no modifications listed, since nothing may be modified.\n\nReply with JSON only: {"title": "...", "body": "the post", "photos": [{"shows": "...", "cap": "a caption under 12 words in your voice"}], "rig": "line one\\nline two"}. Use \\n for a paragraph break inside body.`;
+  const out = parse(await ask(env, sys, usr, 3200)); if (!out || !out.body || !out.title) return null;
+  const now = Date.now(), tid = (await db.prepare('INSERT INTO fm_threads (board, title, member, created, last_ts, last_member, replies) VALUES (?,?,?,?,?,?,0)').bind('intro', clean(out.title, 90), m.id, now, now, m.id).run()).meta.last_row_id;
+  const pid = (await db.prepare('INSERT INTO fm_posts (thread, member, body, ts) VALUES (?,?,?,?)').bind(tid, m.id, clean(out.body, MAX_BODY + 300), now).run()).meta.last_row_id;
+  let n = 0; for (const ph of (Array.isArray(out.photos) ? out.photos : []).slice(0, 2)) { const shows = clean(ph && ph.shows, 420); if (shows.length < 20) continue;
+    await db.prepare("INSERT INTO fm_photos (post, member, kind, shows, cap, status, ts) VALUES (?,?,'photo',?,?,'pending',?)").bind(pid, m.id, shows, clean(ph.cap, 120), now).run(); n++; }
+  await db.prepare('UPDATE fm_members SET posts = posts + 1, newbie = 2, rig = COALESCE(NULLIF(?, \'\'), rig) WHERE id = ?').bind(clean(String(out.rig || '').replace(/\\n/g, '\n'), 200), m.id).run();
+  await logit(db, 'intro', 'm' + m.id);
+  return { intro: m.handle, thread: tid, photos: n };
+}
+async function daily(env, request, db, now) {
+  const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND newbie = 1 ORDER BY id LIMIT 1").first();
+  if (m) {
+    if (!m.life) { const l = await writeLife(env, db); return { wrote: (l && (l.life || l.failed)) || 'life pending' }; }
+    if (!m.reads) { const l = await writeReads(env, request, db); return { wrote: (l && (l.reads || l.failed)) || 'reads pending' }; }
+    if (!m.addr) { await writeAddrs(env, db); return { wrote: 'address for ' + m.handle }; }
+    return (await introPost(env, db, m)) || { intro_failed: m.handle };
+  }
+  if (!now && await count(db, 'newmember') >= 1) return null;
+  const h = await signUp(env, db, true); await db.prepare('UPDATE fm_members SET newbie = 1 WHERE handle = ?').bind(h).run(); await logit(db, 'newmember', h);
+  return { joined: h, newcomer: true };
 }
 
 // ---- a life for each member --------------------------------------------------------------------------------------------
@@ -522,6 +554,10 @@ export async function onRequestGet(ctx) {
   }
   if (op === 'members') return json({ members: (await db.prepare('SELECT id, handle, kind, terr, town, age, work, car, posts, joined FROM fm_members WHERE banned = 0 ORDER BY posts DESC, id LIMIT 300').all()).results });
   if (op === 'photoqueue') return json({ queue: (await db.prepare("SELECT id, post, kind, shows FROM fm_photos WHERE status = 'pending' ORDER BY id LIMIT 8").all()).results.map((r) => ({ id: r.id, post: r.post, kind: r.kind, shows: r.shows, model: 'openai/gpt-image-2', args: { prompt: falPrompt(r), quality: 'medium', image_size: r.kind === 'screen' ? { width: 1024, height: 1024 } : r.kind === 'selfie' ? { width: 1024, height: 1024 } : { width: 1536, height: 1024 } } })) });
+  if (op === 'av') { // a newer member's avatar is the first picture of their car
+    const r = await db.prepare("SELECT ph.data FROM fm_members m JOIN fm_photos ph ON ph.id = m.avp AND ph.status = 'done' WHERE m.id = ?").bind(+url.searchParams.get('id')).first(); if (!r) return new Response('', { status: 404 });
+    return new Response(Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
+  }
   if (op === 'img') {
     const r = await db.prepare("SELECT data FROM fm_photos WHERE id = ? AND status = 'done'").bind(+url.searchParams.get('id')).first(); if (!r) return new Response('', { status: 404 });
     return new Response(Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
@@ -566,6 +602,7 @@ export async function onRequestPost(ctx) {
     if (!(await fromOurWorkflow(request))) return json({ error: 'unauthorized' }, 401);
     const data = String(b.b64 || ''); if (data.length < 2000 || data.length > 900000 || !data.startsWith('/9j/')) return json({ error: 'not a jpeg of a sane size' }, 400);
     const r = await db.prepare("UPDATE fm_photos SET data = ?, status = 'done', done_ts = ? WHERE id = ? AND status = 'pending'").bind(data, Date.now(), +b.id).run();
+    await db.prepare("UPDATE fm_members SET avp = ? WHERE avp IS NULL AND newbie > 0 AND id = (SELECT member FROM fm_photos WHERE id = ? AND kind = 'photo')").bind(+b.id, +b.id).run();
     return json({ ok: !!r.meta.changes });
   }
   if (op === 'meet') { if (!(await fromOurWorkflow(request))) return json({ error: 'unauthorized' }, 401); return json(await meetAct(env, db, b).catch((e) => ({ error: e.message }))); }
@@ -584,6 +621,7 @@ export async function onRequestPost(ctx) {
       const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = Array.from(crypto.getRandomValues(new Uint8Array(10)), (x) => A[x % A.length]).join('');
       await db.prepare('UPDATE fm_members SET otc = ?, otc_ts = ? WHERE id = ?').bind(await sha('otc:' + code), Date.now(), m.id).run(); return json({ handle: m.handle, code, good_for_hours: 72 });
     }
+    if (b.intro) { const o = []; for (let i = 0; i < 6; i++) { const r = await daily(env, request, db, i === 0 && !(await db.prepare("SELECT 1 FROM fm_members WHERE newbie = 1").first())).catch((e) => ({ error: e.message })); o.push(r); if (!r || r.intro || r.error || r.intro_failed) break; } return json({ steps: o }); }
     if (b.staffer) { const r = await turn(env, request, db, { staffer: true, thread: +b.thread || undefined }).catch((e) => ({ error: e.message })); return json(r || { nothing: true }); }
     const o = { photo: true, board: BOARD_KEYS.includes(b.board) && b.board !== 'desk' ? b.board : undefined, kind: b.kind, about: clean(b.about || '', 200), thread: +b.thread || undefined };
     const r = await turn(env, request, db, o).catch((e) => ({ error: e.message })); return json(r || { nothing: (o.raw || '').slice(0, 300) });
