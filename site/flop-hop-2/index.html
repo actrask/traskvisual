@@ -86,7 +86,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 @media (hover:none){#keys{display:none}}
 @media (hover:hover) and (pointer:fine){#pad,#btns{display:none}}
 </style>
-<div id="vhs"></div>
+<div id="vhs"></div><div id="vhs2"></div>
 <div id="pad"><div id="joy"><div id="knob"></div></div></div>
 <div id="btns">
   <button class="big" id="grabB"><span>GRAB</span><small>hold = climb</small></button>
@@ -101,6 +101,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
   /* the tube look is at full strength at the edges and corners and fades toward the middle, where it is 15% as strong */
   -webkit-mask-image:radial-gradient(ellipse farthest-corner at center,rgba(0,0,0,.15) 20%,#000 85%);mask-image:radial-gradient(ellipse farthest-corner at center,rgba(0,0,0,.15) 20%,#000 85%);}
 body.edgy #vhs{display:block}
+#vhs2{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;mix-blend-mode:color-dodge;image-rendering:pixelated;background-repeat:repeat;-webkit-mask-image:radial-gradient(ellipse farthest-corner at center,rgba(0,0,0,.4) 20%,#000 85%);mask-image:radial-gradient(ellipse farthest-corner at center,rgba(0,0,0,.4) 20%,#000 85%)}
+body.edgy #vhs2{display:block}
 #vcr{position:fixed;left:14px;top:max(110px,calc(env(safe-area-inset-top) + 102px));font:22px/1 'VT323',monospace;color:#e8f6ff;text-shadow:2px 0 #ff2a6d,-2px 0 #05d9e8;z-index:9;pointer-events:none;display:none}
 body.edgy #vcr{display:block}
 @keyframes flick{50%{opacity:.85}}
@@ -237,7 +239,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-2236'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-2247'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1174,7 +1176,7 @@ const scoopM=worn(new THREE.MeshStandardMaterial({color:0xe2e7ec,metalness:1,rou
 const brushTex=(()=>{ const cv=document.createElement('canvas'); cv.width=64; cv.height=512; const c=cv.getContext('2d'), im=c.createImageData(64,512), d=im.data; let v=128;
   for(let y=0;y<512;y++){ v=Math.max(60,Math.min(200,v+(Math.random()-0.5)*90)); const row=Math.random()<0.06?v+50*(Math.random()-0.5):v; for(let x=0;x<64;x++){ const i=(y*64+x)*4, n=row+(Math.random()-0.5)*14; d[i]=d[i+1]=d[i+2]=n; d[i+3]=255; } }
   c.putImageData(im,0,0); const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t; })();
-const graterM=worn(new THREE.MeshStandardMaterial({color:0xcfd5dc,metalness:1,roughness:0.62,roughnessMap:brushTex,bumpMap:brushTex,bumpScale:0.6,envMap:metalEnv,envMapIntensity:1.7}),{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const graterM=worn(new THREE.MeshStandardMaterial({color:0xaeb6bf,metalness:1,roughness:0.66,roughnessMap:brushTex,bumpMap:brushTex,bumpScale:0.6,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,opacity:0.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
@@ -1459,7 +1461,7 @@ function pdJoint(j,k,d,boost=1){
 }
 
 let inPit=false, pitFocus=new THREE.Vector3();
-let lastX=0, camChase=0, gliding=false, wings=null, btnState=-1, lurchCD=0, lastTripX=0;
+let camPan=0, lastX=0, camChase=0, gliding=false, wings=null, btnState=-1, lurchCD=0, lastTripX=0;
 let camV=0, camGy=0;
 let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open side of a spike wall
 // forgiveness, all on the unseen controller rather than the limbs: a jump still works just after the ground has gone (coyote), a jump pressed just
@@ -1925,7 +1927,7 @@ pMesh.geometry.setAttribute('aBlood',aBlood);
 const hideU={value:0};
 pMesh.material.onBeforeCompile=sh=>{ sh.uniforms.uHide=hideU;
   sh.vertexShader='attribute float aBlood; uniform float uHide;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n if(aBlood*uHide>0.5) gl_Position=vec4(2.,2.,2.,1.);'); };
-let blobOK=false, rtScene, rtBlob, blobScene, postScene, postCam, blobMat, postMat;
+let trail=null, blobOK=false, rtScene, rtBlob, blobScene, postScene, postCam, blobMat, postMat;
 try{
   const gl=renderer.getContext();
   if(renderer.capabilities.isWebGL2!==false && (gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))){
@@ -1944,10 +1946,10 @@ try{
     const bm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,PN); bm.instanceMatrix=pMesh.instanceMatrix; bm.geometry.setAttribute('aBlood',aBlood); bm.frustumCulled=false;
     blobScene=new THREE.Scene(); blobScene.add(bm);
     postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
-      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},halK:{value:0},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},dofF:{value:10},dofK:{value:0},dofB:{value:1},bloomK:{value:0.4},
+      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},halK:{value:0},trK:{value:0},tTrail:{value:null},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},dofF:{value:10},dofK:{value:0},dofB:{value:1},bloomK:{value:0.4},
         flP:{value:[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]},flC:{value:[new THREE.Color(),new THREE.Color(),new THREE.Color()]},flash:{value:0}},
       vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-      fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash,dofF,dofK,dofB,bloomK,halK; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
+      fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash,dofF,dofK,dofB,bloomK,halK,trK; uniform sampler2D tTrail; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
         float lz(float d){ return camN*camF/(camF-d*(camF-camN)); }
         // Shading in the corners. For each point, pairs of points either side of it are looked at. On a flat surface the point lies exactly on the line between
         // its two neighbours; in a corner, a crease, or where something stands on something else, it lies behind that line, and by how much is how shut in it
@@ -1991,8 +1993,8 @@ try{
           for(int i=0;i<8;i++){ float fi=float(i)+1.+j, d=fi*fi*1.1, w=1./(1.+fi*0.8);   /* each sample counts for a limited amount however bright it is, so the glow comes from the size of a bright area and a single glinting speck does not throw dotted streaks */
             a+=(min(max(texture2D(tScene,uv+vec2(d*px.x,0.)).rgb-0.9,0.),vec3(0.45))+min(max(texture2D(tScene,uv-vec2(d*px.x,0.)).rgb-0.9,0.),vec3(0.45)))*w;
             if(i<4) a+=(min(max(texture2D(tScene,uv+vec2(0.,d*0.6*px.y)).rgb-0.9,0.),vec3(0.45))+min(max(texture2D(tScene,uv-vec2(0.,d*0.6*px.y)).rgb-0.9,0.),vec3(0.45)))*w*0.6; }
-          return min(a*0.2,vec3(1.2)); }
-        void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; if(dofK>0.01) c=lens(vUv,c); if(bloomK>0.) c+=min(bloom(vUv)*1.7*bloomK,vec3(2.5)); if(halK>0.) c+=halo(vUv)*halK; float f=min(texture2D(tBlob,vUv).r,1.), bR=0.;
+          return min(a*0.1,vec3(0.6)); }   /* half what it was */
+        void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; if(dofK>0.01) c=lens(vUv,c); if(bloomK>0.) c+=min(bloom(vUv)*1.7*bloomK,vec3(2.5)); if(halK>0.) c+=halo(vUv)*halK; if(trK>0.) c+=max(texture2D(tTrail,vUv).rgb-max(c4.rgb-2.6,0.),0.)*trK; float f=min(texture2D(tBlob,vUv).r,1.), bR=0.;
           // Blood is drawn after the lens, so on its own it would stay pin sharp in a replay. Here it gets the same blur as everything else: first find how far
           // away the blood around this point is (looking a little way round, since a blurred drop spreads past its own outline), then spread it by the blur
           // that distance earns. A drop in focus is untouched.
@@ -2017,9 +2019,19 @@ try{
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
+    // Tracers: a phosphor goes on glowing for a moment after the beam has left it, so a very bright point that moves leaves a short fading tail. A small
+    // picture of only the brightest specks is kept from frame to frame, each frame fading what was there and adding what is bright now; the part of it that
+    // is no longer under a bright speck is the tail, and that is added to the picture.
+    { const mk=()=>new THREE.WebGLRenderTarget(Math.max(8,sz.x>>2),Math.max(8,sz.y>>2),{type:THREE.HalfFloatType,depthBuffer:false}); trail={a:mk(),b:mk(),
+        mat:new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tScene:{value:rtScene.texture},tPrev:{value:null},decay:{value:0.86},px:{value:new THREE.Vector2(1/sz.x,1/sz.y)}},
+          vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+          fragmentShader:`uniform sampler2D tScene,tPrev; uniform float decay; uniform vec2 px; varying vec2 vUv;
+            void main(){ vec3 b=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(mod(float(i),2.)-0.5,floor(float(i)/2.)-0.5)*2.*px; b=max(b,texture2D(tScene,vUv+o).rgb); }
+              b=min(max(b-2.6,0.),vec3(2.5)); gl_FragColor=vec4(max(b,texture2D(tPrev,vUv).rgb*decay),1.); }`})};
+      trail.scene=new THREE.Scene(); trail.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),trail.mat)); }
     postScene=new THREE.Scene(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat)); postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
     blobOK=true; hideU.value=1;
-    addEventListener('resize',()=>{ const z=renderer.getDrawingBufferSize(new THREE.Vector2()); rtScene.setSize(z.x,z.y); rtBlob.setSize(Math.ceil(z.x/2),Math.ceil(z.y/2));
+    addEventListener('resize',()=>{ const z=renderer.getDrawingBufferSize(new THREE.Vector2()); rtScene.setSize(z.x,z.y); rtBlob.setSize(Math.ceil(z.x/2),Math.ceil(z.y/2)); if(trail){ trail.a.setSize(Math.max(8,z.x>>2),Math.max(8,z.y>>2)); trail.b.setSize(Math.max(8,z.x>>2),Math.max(8,z.y>>2)); trail.mat.uniforms.px.value.set(1/z.x,1/z.y); }
       blobMat.uniforms.uRes.value.set(rtBlob.width,rtBlob.height); postMat.uniforms.px.value.set(1/rtBlob.width,1/rtBlob.height); });
   }
 }catch(e){ blobOK=false; hideU.value=0; }
@@ -2046,7 +2058,14 @@ function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,win
   g.putImageData(im,0,0);
   el.style.backgroundImage='radial-gradient(ellipse 106% 106% at center,transparent 52%,rgba(0,0,0,.63)),url('+cv.toDataURL()+')';
   el.style.backgroundSize='100% 100%,'+(TW/dpr)+'px '+(TH/dpr)+'px';
-  crtGain=1/(((1+2*keep)/3)*(lit+(1-lit)*gap))*0.96; }   // the average light the tile lets through, undone
+  // The second layer: what each phosphor adds. On a tube nothing is ever taken away from a picture; each red, green and blue stripe gives out its own light,
+  // and the more it is driven the more it gives, until it can give no more. This layer does that: over every stripe it multiplies up that stripe's own color
+  // (by 1.5 at the centre of a stripe, on the lit rows), and whatever passes full brightness stops there. So in the middle tones each stripe glows in its own
+  // color more strongly than its neighbours, and in the highlights all three reach full and run together into white.
+  let T=0; { const el2=$('vhs2'), DG=0.34, c2=document.createElement('canvas'); c2.width=TW; c2.height=TH; const g2=c2.getContext('2d'), im2=g2.createImageData(TW,TH), d2=im2.data;
+    for(let y=0;y<TH;y++){ const rl=(row[y]-gap)/(1-gap); for(let x=0;x<TW;x++){ const i=(y*TW+x)*4; for(let ch=0;ch<3;ch++){ const own=(col[x][ch]-keep)/(1-keep), dg=DG*own*own*rl; d2[i+ch]=255*dg; T+=row[y]*col[x][ch]/(1-dg); } d2[i+3]=255; } }
+    g2.putImageData(im2,0,0); if(el2){ el2.style.backgroundImage='url('+c2.toDataURL()+')'; el2.style.backgroundSize=(TW/dpr)+'px '+(TH/dpr)+'px'; } T/=TW*TH*3; }
+  crtGain=1/T*0.96; }   // the average light the two layers let through, undone
 crtBuild(); addEventListener('resize',crtBuild); try{ let mq=null; const watch=()=>{ mq=matchMedia('(resolution: '+(window.devicePixelRatio||1)+'dppx)'); mq.addEventListener('change',()=>{ crtBuild(); watch(); },{once:true}); }; watch(); }catch(_){}
 function flareFrame(u){ megaUniforms(u); }
 function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/1000); draw.t=n; megaFrame(dt); }
@@ -2058,7 +2077,7 @@ function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/10
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
     renderer.setRenderTarget(rtBlob); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(blobScene,cam);
-    { const u=postMat.uniforms; u.gain.value=crtGain; u.halK.value=document.body.classList.contains('edgy')?1:0; u.camN.value=cam.near; u.camF.value=cam.far; u.projY.value=0.5/Math.tan(cam.fov*Math.PI/360); u.asp.value=cam.aspect; { const on=replay&&replay.focus?1:0; draw.dof=(draw.dof||0)+(on-(draw.dof||0))*0.08; u.dofK.value=draw.dof<0.02?0:draw.dof; if(on){ const fp=(T&&T.mesh&&T.mesh.visible)?T.mesh.getWorldPosition(draw.fp||(draw.fp=new THREE.Vector3())):replay.focus; u.dofF.value=cam.position.distanceTo(fp); u.dofB.value=0.75*(typeof armorBig==='number'?Math.max(1,armorBig):1)+0.25; } }   /* focus is pulled to where his body actually is this frame, and the sharp slab grows with his suit */ flareFrame(u); } renderer.setRenderTarget(null); renderer.render(postScene,postCam);
+    { const u=postMat.uniforms; u.gain.value=crtGain; u.halK.value=document.body.classList.contains('edgy')?1:0; u.camN.value=cam.near; u.camF.value=cam.far; u.projY.value=0.5/Math.tan(cam.fov*Math.PI/360); u.asp.value=cam.aspect; { const on=replay&&replay.focus?1:0; draw.dof=(draw.dof||0)+(on-(draw.dof||0))*0.08; u.dofK.value=draw.dof<0.02?0:draw.dof; if(on){ const fp=(T&&T.mesh&&T.mesh.visible)?T.mesh.getWorldPosition(draw.fp||(draw.fp=new THREE.Vector3())):replay.focus; u.dofF.value=cam.position.distanceTo(fp); u.dofB.value=0.75*(typeof armorBig==='number'?Math.max(1,armorBig):1)+0.25; } }   /* focus is pulled to where his body actually is this frame, and the sharp slab grows with his suit */ flareFrame(u); if(trail){ const on=u.halK.value>0 && !paused; if(on){ const t=trail.a; trail.a=trail.b; trail.b=t; trail.mat.uniforms.tPrev.value=trail.a.texture; renderer.setRenderTarget(trail.b); renderer.render(trail.scene,postCam); } u.tTrail.value=trail.b.texture; u.trK.value=(u.halK.value>0 && !window.__notrail)?0.55:0; } } renderer.setRenderTarget(null); renderer.render(postScene,postCam);
   }catch(e){ blobOK=false; hideU.value=0; renderer.setRenderTarget(null); renderer.render(scene,cam); }
 }
 // fire and haze from explosions: flat unlit color, added onto the picture (no highlights, overlaps build toward white), with a soft glow where the fire is thickest
@@ -3069,6 +3088,15 @@ function arrowHit(a,p,hitPos){
   const m=p.body.mass();
   p.body.applyImpulse({x:-a.v*0.12*Math.max(m,0.02),y:0.5*m,z:0},true); T.body.applyImpulse({x:-a.v*0.05*B.mass,y:0,z:0},true);
   if(pg()){ stickIn(p,a,hitPos); bonk(hitPos,a.fast); return true; }
+  // An arrow that meets a solid plate (leather, steel, gold: anything that is not one of the see-through suits) goes into it and stays there, standing out of
+  // the armor. A plate holds two; the third breaks it, and the arrows in it go with it. The see-through suits are not solid enough to hold one: there the arrow
+  // glances off and the plate goes, as before.
+  if(armor.length && armorT<=0 && !dead && crushT<=0){ const up=q=>{ const j=jointOf(q); return j?j.parent:null; }, SLOT={torso:1,head:1,armL:1,armR:1,legL:1,legR:1}; let reg=p; while(reg && !SLOT[reg.name]) reg=up(reg); if(!reg) reg=T;
+    const e=armor.filter(x=>x.part===reg && x.mesh.visible).sort((x,y)=>tierOf(y)-tierOf(x))[0]; let solid=!!e; if(e) e.mesh.traverse(o=>{ if(o.isMesh && o.material && o.material.transparent) solid=false; });
+    if(solid && (e.arrows||0)<2){ e.arrows=(e.arrows||0)+1; const am=arrowMesh(a.fast), c=reg.body.translation(), r=(e.mesh.userData.rad||0.3)*0.7;
+      const wp=new THREE.Vector3(c.x+Math.sqrt(Math.max(0.01,r*r-Math.min(r*r*0.8,(hitPos.y-c.y)**2+(hitPos.z-c.z)**2)))+0.36,hitPos.y,hitPos.z);
+      { const bq=Q(reg.body.rotation()).invert(), sc=e.mesh.scale.x||1; am.position.copy(wp).sub(V(c)).applyQuaternion(bq).sub(e.mesh.position).divideScalar(sc); am.quaternion.copy(bq); am.scale.setScalar(1/sc); }   /* placed from where his body is this instant (the drawn mesh is a frame behind) */ am.rotateZ(rnd(-0.12,0.12)); am.rotateY(rnd(-0.12,0.12)); e.mesh.add(am);
+      sparks(wp,8,0.5); gsnd('stab',0.5,1.5); gsnd('metal',0.3,2.2); shake=Math.max(shake,0.1); armorT=0.12; return true; } }
   if(armorSave(p)) return true;   // the arrow glances off a plate
   const jr=jointOf(p), key=keyOf(p.name);
   if(!a.fast){ // lodges: a sharp spurt, a slow bleed, and the joint gives (a second hit on a dangling limb takes it off)
@@ -3322,7 +3350,9 @@ function leatherPiece(slot){ const V2=(x,y)=>new THREE.Vector2(x,y), ring=(par,r
     return m; }
   if(slot==='helm'){ const R=0.345, m=armorPiece(leatherM,new THREE.SphereGeometry(R,24,12,0,Math.PI*2,0,Math.PI*0.47),0,0.035,0); ring(m,R-0.002,0.04,0.013);                    // cap and rolled brim
     for(const ry of [0,Math.PI/2]){ const o=armorPiece(leatherDk,new THREE.TorusGeometry(R+0.001,0.006,6,24,Math.PI),0,0.035,0,m); o.rotation.y=ry; }                              // seams over the crown
-    armorPiece(brassM,new THREE.SphereGeometry(0.03,10,8),0,R+0.035,0,m); return m; }
+    armorPiece(brassM,new THREE.SphereGeometry(0.03,10,8),0,R+0.035,0,m);
+    for(const sx of [-1,1]){ const o=armorPiece(leatherDk,new THREE.TorusGeometry(0.085,0.014,7,18),sx*0.13,0.035+Math.sqrt(R*R-0.13*0.13)+0.004,0,m); o.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(sx*0.13,Math.sqrt(R*R-0.13*0.13),0).normalize()); }   /* a stitched opening for each ear, so the ears come out through the cap by design */
+    return m; }
   if(slot==='guardL' || slot==='guardR'){ const m=armorPiece(leatherM,new THREE.SphereGeometry(0.158,16,10,0,Math.PI*2,0,Math.PI*0.6),0,0.05,0); m.scale.set(1,0.9,1); ring(m,0.15,-0.048,0.009); return m; }
   const R=0.152, H=0.11, m=armorPiece(leatherM,new THREE.LatheGeometry([V2(R-0.008,-H),V2(R+0.006,0),V2(R-0.008,H)],18),0,0,0); ring(m,R-0.008,H,0.009); ring(m,R-0.008,-H,0.009);
   for(const y of [-0.045,0.045]){ armorPiece(leatherDk,new THREE.CylinderGeometry(R+0.01,R+0.01,0.028,18,1,true),0,y,0,m); armorPiece(brassM,new THREE.BoxGeometry(0.03,0.026,0.012),0,y,R+0.014,m); } return m; }
@@ -3650,7 +3680,7 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
 // green name down the frame (an invented one, HOPPER). It is one rigid model that is put under him every step: on the ground it sits on its two wheels and
 // takes the slope of the track between them; in the air it stays with him and noses up or down with his flight. The wheels turn with the ground covered and
 // the cranks turn with his legs.
-const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.105, rider:-0.06, K:1.46, up:0.15,   /* 15% bigger than it was (K 1.27); he rides 13 cm higher to suit */ grip:[0.165,1.07,0.29]};   /* the bars rake back toward him and he rides well forward: his arms are short, and this is what lets his hands actually reach the grips */   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
+const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.105, rider:-0.06, K:1.68, up:0.36,   /* 15% bigger than it was (K 1.27); he rides 13 cm higher to suit */ grip:[0.165,1.07,0.29]};   /* the bars rake back toward him and he rides well forward: his arms are short, and this is what lets his hands actually reach the grips */   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
 function bikeModel(){ if(bikeModel.g) return bikeModel.g.clone(true);
   const chrome=new THREE.MeshStandardMaterial({color:0xf2f5f8,metalness:1,roughness:0.07,envMap:metalEnv,envMapIntensity:2.2}), tire=new THREE.MeshStandardMaterial({color:0x17181b,roughness:0.85,metalness:0}),
     neon=new THREE.MeshStandardMaterial({color:0x4dff3a,roughness:0.5,metalness:0,emissive:0x2bd61c,emissiveIntensity:0.55}), dark=new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:0.5,metalness:0.6,envMap:metalEnv});
@@ -4154,10 +4184,13 @@ function frameBody(now){
   // so when a magnet takes the lot the camera glides in over about two seconds and never snaps.
   { const top=armor.reduce((m,e)=>Math.max(m,tierOf(e)),0), S=top?tierScale(top):1, k=1-Math.exp(-dt*1.7); armorAim+=(S-armorAim)*k; armorBig+=(armorAim-armorBig)*k;
     if(!inPit){ const base=portrait?11:10; want.z+=(base-1.3)*Math.pow(armorBig,0.62)-base; want.y+=(Math.pow(armorBig,0.6)-1)*2.2-0.25; } }
-  { const ZO=0.15; want.x+=(tp.x+lead*0.8-want.x)*ZO; want.y+=(tp.y+0.6-want.y)*ZO; want.z+=(tp.z*0.5-want.z)*ZO; }   /* 15% closer to him, along the line of sight */
+  // At speed the whole view slides ahead of him, so he sits off to one side and more of what is coming is on screen: nothing below 8 m/s, then steadily
+  // more, up to a third of the way from the centre of the screen to its edge at 18 m/s and over. (This is on top of the lead the camera always had.)
+  { const k=inPit||dead?0:Math.max(0,Math.min(1,(Math.abs(camV)-8)/10)), halfW=Math.max(4,want.z-tp.z*0.5)*Math.tan(cam.fov*Math.PI/360)*cam.aspect; camPan+=(Math.sign(camV)*k*0.33*halfW-camPan)*(1-Math.exp(-dt*1.8)); want.x+=camPan; }
+  { const ZO=0.15; want.x+=(tp.x+camPan+lead*0.8-want.x)*ZO; want.y+=(tp.y+0.6-want.y)*ZO; want.z+=(tp.z*0.5-want.z)*ZO; }   /* 15% closer to him, along the line of sight */
   camPos.lerp(want,1-Math.exp(-dt*(4+Math.min(5,Math.abs(camV)*0.25)))); cam.position.copy(camPos);
   if(shake>0){ cam.position.x+=(Math.random()-.5)*shake; cam.position.y+=(Math.random()-.5)*shake; shake=Math.max(0,shake-dt*2.2); }
-  look.lerp(new THREE.Vector3(tp.x+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
+  look.lerp(new THREE.Vector3(tp.x+camPan+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
   sun.shadow.intensity+=((inPit?0:1)-sun.shadow.intensity)*(1-Math.exp(-dt*4));   // no shadows down in the pit: they only smear across the walls
   sun.position.set(tp.x+KEY[0],tp.y+KEY[1],tp.z+KEY[2]); sun.target.position.copy(tp);
   moon.visible=!xr.on; moon.position.set(cam.position.x+46,cam.position.y+9,cam.position.z-150);
