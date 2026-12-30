@@ -237,7 +237,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-2152'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-2216'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1127,11 +1127,16 @@ function pizza(x,ph){ tallX.push(x); const y0=gy(x), R=2.3, cy=y0+0.84, TH=0.24,
   for(const sx of [-1,1]){ car(new THREE.BoxGeometry(0.09,cy-y0+0.05,0.3),M.side,sx*(TH/2+0.3),-(cy-y0)/2,0); car(new THREE.CylinderGeometry(0.19,0.19,0.1,14),steelM,sx*(TH/2+0.3),0,0).rotation.z=Math.PI/2; }
   const fm=new THREE.Mesh(new THREE.SphereGeometry(R,18,12),padM); fm.scale.x=0.16; g.add(fm); soft.push(fm);
   g.position.set(x,cy,0); scene.add(g);
+  // The flat of the blade is solid: a steel plate nearly 5 m across that he runs into and stops against, like a wall that travels. Only the toothed rim cuts,
+  // and it cuts what it rolls into from the side. (The whole disc used to be a cutting zone with nothing solid in it: he ran through the face of it and came
+  // apart in the middle of a plate of steel.) The solid part stops short of the teeth, so the rim reaches him before the plate can shove him aside.
+  const RS=R*0.84, wall=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,cy,0));
+  world.createCollider(RAPIER.ColliderDesc.cylinder(TH/2+0.02,RS).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2)).setCollisionGroups(G_WORLD).setFriction(0.15),wall);
   const o={id:'p'+blades.length,x,axis:'x',cz:0,cy,R,
-    update(){ const w=simT*1.25+ph; o.cz=Math.sin(w)*(W-0.95-R*0.35); g.position.z=o.cz; const vz=Math.cos(w); disc.rotation.x=-simT*5.5; spin.rotation.x=-simT*5.5; screw.rotation.z+=vz*0.5;
+    update(){ const w=simT*1.25+ph; o.cz=Math.sin(w)*(W-0.95-R*0.35); g.position.z=o.cz; wall.setNextKinematicTranslation({x,y:cy,z:o.cz}); const vz=Math.cos(w); disc.rotation.x=-simT*5.5; spin.rotation.x=-simT*5.5; screw.rotation.z+=vz*0.5;
       const bl=(Math.sin(simT*7)>0)?2.2:0.25; for(const bc of beacons) bc.material.emissiveIntensity=bl;
       if(!pg() && Math.random()<0.25 && Math.abs(T.body.translation().x-x)<30) emit(x+rnd(-0.1,0.1),y0+0.08,o.cz+rnd(-1.4,1.4),rnd(-1.5,1.5),rnd(1,3.5),rnd(-2,2)-vz*2,0.03,rnd(0.15,0.35),1,0xffd98a); },   // grit and sparks where the teeth pass the lip
-    test(t,rad,ext=rad){ return Math.abs(t.x-x)<ext+TH/2+0.02 && Math.hypot(t.y-cy,t.z-o.cz)<R-rad*0.15; } };   /* a part comes apart once the rim is past its middle, not as the teeth first touch it: the plates over it go first */
+    test(t,rad,ext=rad){ const dx=Math.abs(t.x-x), rr=Math.hypot(t.y-cy,t.z-o.cz); return dx<ext+TH/2+0.02 && rr<R-rad*0.15 && (rr>RS-0.08 || dx<TH/2+0.04); } };   /* cut by the rim (outside the solid plate), or caught with its middle inside the plate's thickness; something only pressed against the face is not cut */   /* a part comes apart once the rim is past its middle, not as the teeth first touch it: the plates over it go first */
   blades.push(o); }
 function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), HD=-4.6;
   const add=(geo,m,px,py,pz,par=g)=>{ const o=new THREE.Mesh(geo,m); o.position.set(px,py,pz); o.castShadow=true; par.add(o); return o; }, lay=o=>{ o.rotation.z=Math.PI/2; return o; };
@@ -1924,10 +1929,10 @@ try{
     const bm=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,PN); bm.instanceMatrix=pMesh.instanceMatrix; bm.geometry.setAttribute('aBlood',aBlood); bm.frustumCulled=false;
     blobScene=new THREE.Scene(); blobScene.add(bm);
     postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
-      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},dofF:{value:10},dofK:{value:0},dofB:{value:1},bloomK:{value:0.4},
+      uniforms:{tScene:{value:rtScene.texture},tBlob:{value:rtBlob.texture},tDepth:{value:rtScene.depthTexture},px:{value:new THREE.Vector2(1/rtBlob.width,1/rtBlob.height)},gain:{value:1},halK:{value:0},camN:{value:0.1},camF:{value:1000},projY:{value:1},asp:{value:1},aoK:{value:1},dofF:{value:10},dofK:{value:0},dofB:{value:1},bloomK:{value:0.4},
         flP:{value:[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]},flC:{value:[new THREE.Color(),new THREE.Color(),new THREE.Color()]},flash:{value:0}},
       vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-      fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash,dofF,dofK,dofB,bloomK; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
+      fragmentShader:`uniform sampler2D tScene,tBlob,tDepth; uniform vec2 px; uniform float gain,camN,camF,projY,asp,aoK,flash,dofF,dofK,dofB,bloomK,halK; uniform vec3 flP[3]; uniform vec3 flC[3]; varying vec2 vUv;
         float lz(float d){ return camN*camF/(camF-d*(camF-camN)); }
         // Shading in the corners. For each point, pairs of points either side of it are looked at. On a flat surface the point lies exactly on the line between
         // its two neighbours; in a corner, a crease, or where something stands on something else, it lies behind that line, and by how much is how shut in it
@@ -1965,7 +1970,14 @@ try{
         vec3 bloom(vec2 uv){ float rot=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))*6.2831853; vec3 a=vec3(0.);   /* a turn that changes smoothly from pixel to pixel in a fine weave: far less speckle than a random one */
           for(int i=0;i<24;i++){ float fi=float(i)+0.5, an=fi*2.39996+rot, rd=sqrt(fi/24.)*12.; vec3 sc=texture2D(tScene,uv+vec2(cos(an),sin(an))*rd*px).rgb; a+=min(max(sc-2.3,0.),vec3(2.2))*(1.-0.05*rd); }
           return a/24.; }
-        void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; if(dofK>0.01) c=lens(vUv,c); if(bloomK>0.) c+=min(bloom(vUv)*1.7*bloomK,vec3(2.5)); float f=min(texture2D(tBlob,vUv).r,1.), bR=0.;
+        // Halation: on a tube, light from a bright spot scatters inside the thick glass in front of the phosphor and comes back as a soft glow around it, wider
+        // sideways than up and down (the beam is sweeping sideways). It is light added on top of the picture, so it shows most over dark surroundings.
+        vec3 halo(vec2 uv){ vec3 a=vec3(0.); float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))-0.5;
+          for(int i=0;i<8;i++){ float fi=float(i)+1.+j, d=fi*fi*1.1, w=1./(1.+fi*0.8);   /* each sample counts for a limited amount however bright it is, so the glow comes from the size of a bright area and a single glinting speck does not throw dotted streaks */
+            a+=(min(max(texture2D(tScene,uv+vec2(d*px.x,0.)).rgb-0.9,0.),vec3(0.45))+min(max(texture2D(tScene,uv-vec2(d*px.x,0.)).rgb-0.9,0.),vec3(0.45)))*w;
+            if(i<4) a+=(min(max(texture2D(tScene,uv+vec2(0.,d*0.6*px.y)).rgb-0.9,0.),vec3(0.45))+min(max(texture2D(tScene,uv-vec2(0.,d*0.6*px.y)).rgb-0.9,0.),vec3(0.45)))*w*0.6; }
+          return min(a*0.2,vec3(1.2)); }
+        void main(){ vec4 c4=texture2D(tScene,vUv); vec3 c=c4.rgb; if(dofK>0.01) c=lens(vUv,c); if(bloomK>0.) c+=min(bloom(vUv)*1.7*bloomK,vec3(2.5)); if(halK>0.) c+=halo(vUv)*halK; float f=min(texture2D(tBlob,vUv).r,1.), bR=0.;
           // Blood is drawn after the lens, so on its own it would stay pin sharp in a replay. Here it gets the same blur as everything else: first find how far
           // away the blood around this point is (looking a little way round, since a blurred drop spreads past its own outline), then spread it by the blur
           // that distance earns. A drop in focus is untouched.
@@ -2007,7 +2019,7 @@ let crtGain=1, crtFilt='';
 const CRT_SCALE=1.76;   /* a third larger again (it was 1.15) */   // the pattern is 15% larger than one-stripe-per-pixel. A stripe is then 1.15 screen pixels wide, which no screen can show as is, so the tile
 // is worked out pixel by pixel: each screen pixel gets exactly the share of red, green and blue stripe that falls inside it. Twenty triads (and twenty scan
 // lines) fit a whole number of pixels, so the tile still repeats exactly on the pixel grid and nothing is resampled by the browser.
-function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.54, gap=0.908, N=20;   /* 15% stronger than 0.60 and 0.92 */   /* a third weaker than it was (0.40 and 0.88): the stripes and lines take a third less light */   /* the dark lines between scan lines are much fainter now (they took 39% of the light, now 20%); the color stripes are a little purer, so edges fringe red and blue more, as phosphors do   /* the stripes and scan lines bite 15% deeper than they did (0.60 and 0.66) */
+function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,window.devicePixelRatio||1), sw=Math.max(1,Math.round(dpr/1.5)), P0=Math.max(3,Math.round(3*dpr)), keep=0.45, gap=0.86, N=20;   /* deeper again (they were 0.54 and 0.908): the dark half of the picture is ruled harder, which is what makes the clean highlights stand out from it */   /* 15% stronger than 0.60 and 0.92 */   /* a third weaker than it was (0.40 and 0.88): the stripes and lines take a third less light */   /* the dark lines between scan lines are much fainter now (they took 39% of the light, now 20%); the color stripes are a little purer, so edges fringe red and blue more, as phosphors do   /* the stripes and scan lines bite 15% deeper than they did (0.60 and 0.66) */
   const TW=Math.round(3*sw*CRT_SCALE*N), TH=Math.round(P0*CRT_SCALE*N), px=TW/N, py=TH/N, lit=2/3;   // px: one triad in screen pixels; py: one scan line
   const cv=document.createElement('canvas'); cv.width=TW; cv.height=TH; const g=cv.getContext('2d'), im=g.createImageData(TW,TH), d=im.data;
   const share=(a,b,per,lo,hi)=>{ let t=0; for(let k=Math.floor(a/per)-1;k<=Math.floor(b/per)+1;k++){ const s0=Math.max(a,k*per+lo*per), s1=Math.min(b,k*per+hi*per); if(s1>s0) t+=s1-s0; } return t/(b-a); };   // how much of [a,b] lies in the band lo..hi of each period
@@ -2031,7 +2043,7 @@ function draw(){ { const n=performance.now(), dt=Math.min(0.1,(n-(draw.t||n))/10
   try{
     renderer.setRenderTarget(rtScene); renderer.render(scene,cam);
     renderer.setRenderTarget(rtBlob); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(blobScene,cam);
-    { const u=postMat.uniforms; u.gain.value=crtGain; u.camN.value=cam.near; u.camF.value=cam.far; u.projY.value=0.5/Math.tan(cam.fov*Math.PI/360); u.asp.value=cam.aspect; { const on=replay&&replay.focus?1:0; draw.dof=(draw.dof||0)+(on-(draw.dof||0))*0.08; u.dofK.value=draw.dof<0.02?0:draw.dof; if(on){ const fp=(T&&T.mesh&&T.mesh.visible)?T.mesh.getWorldPosition(draw.fp||(draw.fp=new THREE.Vector3())):replay.focus; u.dofF.value=cam.position.distanceTo(fp); u.dofB.value=0.75*(typeof armorBig==='number'?Math.max(1,armorBig):1)+0.25; } }   /* focus is pulled to where his body actually is this frame, and the sharp slab grows with his suit */ flareFrame(u); } renderer.setRenderTarget(null); renderer.render(postScene,postCam);
+    { const u=postMat.uniforms; u.gain.value=crtGain; u.halK.value=document.body.classList.contains('edgy')?1:0; u.camN.value=cam.near; u.camF.value=cam.far; u.projY.value=0.5/Math.tan(cam.fov*Math.PI/360); u.asp.value=cam.aspect; { const on=replay&&replay.focus?1:0; draw.dof=(draw.dof||0)+(on-(draw.dof||0))*0.08; u.dofK.value=draw.dof<0.02?0:draw.dof; if(on){ const fp=(T&&T.mesh&&T.mesh.visible)?T.mesh.getWorldPosition(draw.fp||(draw.fp=new THREE.Vector3())):replay.focus; u.dofF.value=cam.position.distanceTo(fp); u.dofB.value=0.75*(typeof armorBig==='number'?Math.max(1,armorBig):1)+0.25; } }   /* focus is pulled to where his body actually is this frame, and the sharp slab grows with his suit */ flareFrame(u); } renderer.setRenderTarget(null); renderer.render(postScene,postCam);
   }catch(e){ blobOK=false; hideU.value=0; renderer.setRenderTarget(null); renderer.render(scene,cam); }
 }
 // fire and haze from explosions: flat unlit color, added onto the picture (no highlights, overlaps build toward white), with a soft glow where the fire is thickest
@@ -2363,11 +2375,18 @@ function explode(pos,power=1){
 
 // --- chaos meter and instant replay ---
 // Big moments only: points for each limb torn off, explosion or gib inside 1.2 s. Past 4 points, one big word and a slow-motion replay.
-const REC=180, MAXL=280, rec=[]; let recN=0, stepN=0;
+const REC=180, MAXL=280, rec=[]; let recN=0, stepN=0; const recPick=[];
 for(let i=0;i<REC;i++) rec.push({step:-1,n:0,meshes:new Array(MAXL),d:new Float32Array(MAXL*7),p:new Float32Array(PN*8),k:new Uint8Array(PN),g:new Float32Array(24)});
 function record(){
-  const f=rec[recN++%REC]; f.step=stepN; const n=Math.min(MAXL,links.length); f.n=n;
-  for(let i=0;i<n;i++){ const l=links[i], o=i*7; f.meshes[i]=l.mesh; if(l.c) f.d.set(l.c,o);
+  // There is room for 280 moving things in a frame, and a level can hold more than that (every piece of every broken box is one). They used to be taken in
+  // the order they were made, so whatever was made last, the bike for one, was left out and vanished in the replay. Now the things near him are taken first:
+  // everything within 40 m, then the rest for as long as there is room.
+  const f=rec[recN++%REC]; f.step=stepN; let n=0; { const tx=T.body.translation().x; recPick.length=0;
+    if(links.length<=MAXL) for(const l of links) recPick.push(l);
+    else { for(const l of links){ const lx=l.c?l.c[0]:l.body.translation().x; if(Math.abs(lx-tx)<40 || l.mesh===T.mesh || (bike && l.body===bike.rb)){ if(recPick.length<MAXL) recPick.push(l); } }
+      if(recPick.length<MAXL) for(const l of links){ if(recPick.length>=MAXL) break; const lx=l.c?l.c[0]:l.body.translation().x; if(Math.abs(lx-tx)>=40 && l.mesh!==T.mesh && !(bike && l.body===bike.rb)) recPick.push(l); } }
+    n=recPick.length; } f.n=n;
+  for(let i=0;i<n;i++){ const l=recPick[i], o=i*7; f.meshes[i]=l.mesh; if(l.c) f.d.set(l.c,o);
     else { const t=l.body.translation(), q=l.body.rotation(); f.d[o]=t.x; f.d[o+1]=t.y; f.d[o+2]=t.z; f.d[o+3]=q.x; f.d[o+4]=q.y; f.d[o+5]=q.z; f.d[o+6]=q.w; } }
   for(let i=0;i<B.list.length;i++) f.g[i]=B.list[i].grate;
   // particles: place, size as drawn, heat and color, plus the kind. Slots get reused, so a replay can't trust the live arrays for any of these
@@ -2714,23 +2733,41 @@ function fireArrow(Z,z,h,fast){
 function clearArrows(){ for(const a of arrows) removeBody(a.body,a.mesh); arrows.length=0; for(const Z of arrowZones){ Z.n=0; Z.last=-9; } }
 const partRad = p => p===T?0.34 : p.name==='head'?0.33 : 0.14;
 // --- the big spike: hit it fast and whatever part meets it is run through and held there by a real joint, the rest of him swinging from it ---
-const impaled=[]; let pokeCD=0, tearT=0, impaleStep=-1e9;
-function freeImpaled(){ for(const im of impaled){ try{ world.removeImpulseJoint(im.joint,true); }catch(e){} im.part.impaled=false; } impaled.length=0; tearT=0; }
+const impaled=[], impaleAnim=[]; let pokeCD=0, tearT=0, impaleStep=-1e9;
+function freeImpaled(){ for(const a of impaleAnim) a.p.impaled=false; impaleAnim.length=0; for(const im of impaled){ try{ world.removeImpulseJoint(im.joint,true); }catch(e){} im.part.impaled=false; } impaled.length=0; tearT=0; }
 function impaleTick(){
   pokeCD-=DT; if(pg()) return;
   const tx=T.body.translation().x;
-  for(const S of impalers){ if(Math.abs(S.x-tx)>5) continue;
-    for(const p of B.list){ if(p.impaled) continue; const t=p.body.translation(), d=S.x-t.x; if(d<0.05 || d>S.L) continue;   // d: how far in front of the wall, 0 at the base
-      const pr=p===T?0.2:0.1, lat=Math.hypot(t.y-S.y,t.z-S.z); if(lat>S.R*(1-d/S.L)+pr) continue;
+  // the slide on to the spike, played out over a fifth of a second: the part is carried down the spike to where it will stop, slowing as the spike widens, and
+  // only then locked there with a joint. (It used to jump to the end of the slide in a single step.)
+  for(let i=impaleAnim.length-1;i>=0;i--){ const a=impaleAnim[i]; a.t+=DT/0.2; const u=Math.min(1,a.t), e=1-(1-u)*(1-u), pos={x:a.from.x+(a.to.x-a.from.x)*e,y:a.from.y+(a.to.y-a.from.y)*e,z:a.from.z+(a.to.z-a.from.z)*e};
+    a.p.body.setTranslation(pos,true); a.p.body.setLinvel({x:0,y:0,z:0},true); a.p.body.setAngvel({x:0,y:0,z:0},true);
+    if(Math.random()<0.6) blood(new THREE.Vector3(pos.x,pos.y,pos.z),5,3,new THREE.Vector3(-1,0.4,0));
+    if(u>=1){ impaleAnim.splice(i,1); const q=a.p.body.rotation(), jd=RAPIER.JointData.fixed(pos,{x:0,y:0,z:0,w:1},{x:0,y:0,z:0},{x:-q.x,y:-q.y,z:-q.z,w:q.w});
+      impaled.push({part:a.p,joint:world.createImpulseJoint(jd,groundBody,a.p.body,true)}); blood(new THREE.Vector3(pos.x,pos.y,pos.z),30,5,new THREE.Vector3(-1,0.2,0)); gsnd('thud',0.5,0.7); shake=Math.max(shake,0.45); } }
+  for(const S of impalers){ if(Math.abs(S.x-tx)>7) continue;
+    // The pull. A spike is a thin target, and a body in a hurry that is nearly lined up with one used to slip past its point by a hand's width and bounce off
+    // the wall. Now, when he is coming at a spike fast and is already close to its line, he is drawn the rest of the way on to it: gently from 2 m out,
+    // harder as he closes. It only finishes what he started: it does not reach him from the next lane, or at a walk, or when a plate will turn the point.
+    if(!dead && !biking){ const t=T.body.translation(), v=T.body.linvel(), d=S.x-t.x, ly=S.y-t.y, lz=S.z-t.z, lat=Math.hypot(ly,lz);
+      if(d>0.3 && d<S.L+3 && v.x>4.2 && Math.abs(lz)<0.9 && Math.abs(ly)<1.8 && lat>0.02){ const k=Math.min(1,(S.L+3-d)/2.5), az=(lz*7-v.z)*0.4*k, ay=grounded?0:(ly*5-v.y)*0.2*k;   /* sideways he is steered on to the line (his own steering would cancel a plain push); up and down only in the air, where nothing is holding him at running height */
+        for(const p of B.list){ if(p.impaled) continue; const lv=p.body.linvel(); p.body.setLinvel({x:lv.x,y:lv.y+ay,z:lv.z+az},true); } } }
+    if(!dead && armor.length && armorT<=0) for(const rg of suitRegions()){ const t=rg.part.body.translation(), d=S.x-t.x; if(d<0.05 || d>S.L+rg.r || Math.hypot(t.y-S.y,t.z-S.z)>S.R*Math.max(0,1-d/S.L)+rg.r) continue; const v=rg.part.body.linvel(); if(v.x<2) continue;
+        if(armorSave(rg.part,2)){ for(const q2 of B.list){ const lv=q2.body.linvel(); q2.body.setLinvel({x:-4.5,y:Math.max(lv.y,2.5),z:lv.z+(t.z>S.z?2.5:-2.5)},true); } } break; }   /* the point meets the outside of the suit first: two plates go and he is thrown back */
+    // when his body is coming on to this spike, it is his body the spike takes: an arm or a foot out in front no longer catches on the point first and holds him off it
+    let bodyOn=false; { const t=T.body.translation(), d=S.x-t.x; bodyOn=!dead && !T.impaled && d>0.05 && d<S.L+1.6 && Math.abs(t.z-S.z)<0.6 && Math.abs(t.y-S.y)<1.2 && T.body.linvel().x>=4.5; }
+    for(const p of B.list){ if(p.impaled || (bodyOn && p!==T && p.name!=='head')) continue; const t=p.body.translation(), d=S.x-t.x; if(d<0.05 || d>S.L) continue;   // d: how far in front of the wall, 0 at the base
+      const pr=p===T?0.42:p.name==='head'?0.3:0.13, lat=Math.hypot(t.y-S.y,t.z-S.z);   /* how far from the spike's line a part's middle can be and still be on the point: his body is 0.34 across at its narrowest, and it used to have to be within 0.2 */ if(lat>S.R*(1-d/S.L)+pr) continue;
       const v=p.body.linvel();
-      if(v.x<6){ if(v.x>0.4 && pokeCD<=0 && !dead){ pokeCD=0.35; hitPart(p,7); const m=p.body.mass(); p.body.applyImpulse({x:-3*m,y:0,z:0},true); T.body.applyImpulse({x:-2.5*B.mass,y:0,z:0},true); } continue; } // slow: a jab and a shove back
+      if(v.x<4.5){ if(v.x>0.4 && pokeCD<=0 && !dead){ pokeCD=0.35; hitPart(p,7); const m=p.body.mass(); p.body.applyImpulse({x:-3*m,y:0,z:0},true); T.body.applyImpulse({x:-2.5*B.mass,y:0,z:0},true); } continue; } // slow: a jab and a shove back
       if(armorSave(p,3)){ for(const q2 of B.list){ const lv=q2.body.linvel(); q2.body.setLinvel({x:-4.5,y:Math.max(lv.y,2.5),z:lv.z+(t.z>S.z?2.5:-2.5)},true); } continue; }   // a plate turns the point: he is thrown back and aside
       // fast: slide on to the spike, deeper the faster he was going, and lock there
       const nx=Math.min(S.x-(p===T?0.3:0.16),t.x+Math.max(0.3,Math.min(1.6,v.x*0.09))), pos={x:nx,y:S.y+(t.y-S.y)*0.25,z:S.z+(t.z-S.z)*0.25};
-      p.body.setTranslation(pos,true); p.body.setLinvel({x:0,y:0,z:0},true); p.body.setAngvel({x:0,y:0,z:0},true);
-      const q=p.body.rotation(), jd=RAPIER.JointData.fixed(pos,{x:0,y:0,z:0,w:1},{x:0,y:0,z:0},{x:-q.x,y:-q.y,z:-q.z,w:q.w});
-      impaleStep=stepN; p.impaled=true; impaled.push({part:p,joint:world.createImpulseJoint(jd,groundBody,p.body,true)});
-      const at=new THREE.Vector3(pos.x,pos.y,pos.z), pq=Q(q).invert();
+      // it is caught at the point where it met the spike, on the spike's own line, and slides from there (see the top of this function)
+      const q=p.body.rotation(), u0=Math.max(0,Math.min(1,(S.L-d)/S.L)), from={x:t.x,y:S.y+(t.y-S.y)*0.5,z:S.z+(t.z-S.z)*0.5};
+      p.body.setTranslation(from,true); p.body.setLinvel({x:0,y:0,z:0},true); p.body.setAngvel({x:0,y:0,z:0},true);
+      impaleStep=stepN; p.impaled=true; impaleAnim.push({p,from,to:pos,t:0});
+      const at=new THREE.Vector3(from.x,from.y,from.z), pq=Q(q).invert();
       blood(at,46,6,new THREE.Vector3(1,0.3,0)); blood(at,30,5,new THREE.Vector3(-1,0.2,0));
       gush.push({jr:null,part:p,local:new THREE.Vector3(-0.12,0,0).applyQuaternion(pq),dirL:new THREE.Vector3(-1,0.3,0).applyQuaternion(pq),t:3.4,tt:0,big:true,far:true}, // out along the spike, back down the track
         {jr:null,part:p,local:new THREE.Vector3(0.12,0,0).applyQuaternion(pq),dirL:new THREE.Vector3(1,0.2,0).applyQuaternion(pq),t:2,tt:0});                           // the wall side only runs
@@ -2980,6 +3017,8 @@ function bladeTick(){
       return b.test(t,rad,ext)?t:null; };
     // the big saw works its way through the suit plate by plate: every step, any plate its disc has now reached is sawn where the disc's plane crosses it
     if(b.id[0]==='p' && !pg() && armor.length && bd<5){ if(!b.reachF) b.reachF=(c,sz)=>Math.hypot(c.y-b.cy,c.z-b.cz)<b.R+Math.min(sz.y,sz.z)*0.2; bladePlane(b,T.body.translation()); sawAll(bladeP,b.reachF); }
+    // every other blade: one that reaches the outer surface of the suit cuts the plate it has reached, where it has reached it (see suitRegions)
+    if(!b.R && !pg() && armor.length && armorT<=0 && !dead){ for(const rg of suitRegions()){ const t=rg.part.body.translation(); if(!b.test(t,rg.r,rg.r)) continue; bladePlane(b,t); if(armorSave(rg.part,1,bladeP)) break; } }
     for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
       if(!p.hb){ p.mesh.geometry.computeBoundingBox(); p.hb=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5); }
       const t=hit(p,p.rad,p.hb); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
@@ -3515,7 +3554,23 @@ function armorSave(p,n=1,wp=null){ if(sawNow) return false; if(dead || crushT>0)
   plateBreak(a,wp); for(let k=1;k<n;k++){ const b2=here(); if(!b2) break; plateBreak(b2,wp,1); }   /* a heavy blow takes several layers off that region */
   armorT=0.35; armorAt(1e12);
   gsnd('metal',0.75,1.9); gsnd('metalH',0.4,1.5,0.03); tone(0.22,1900,1300,0.1,'triangle'); shake=Math.max(shake,0.22); armorHud(); return true; }
-function armorTick(){ armorT-=DT; crushT-=DT; sparkBudget=20; armorBitsTick(); { const pu=0.5+0.5*Math.sin(simT*4.2); crystalM.emissiveIntensity=0.8+0.9*pu; shardM.emissiveIntensity=1.3+1.4*pu; eyeM.emissiveIntensity=2.2+1.6*Math.abs(Math.sin(simT*2.3)); for(const o of orbits){ o.rotation.y=simT*2.6*(o.userData.dir||1); o.rotation.z=o.userData.tilt||0; } if(orbits.length>80) orbits.splice(0,orbits.length-80);
+// ---- the suit is hit where the suit is ----
+// What a hazard can hit used to be the small bunny inside, however big the suit had grown: a blade could pass a metre deep into a plate and nothing happened
+// until it reached him. Now each armored region (body, head, each arm, each leg) is as big, to a hazard, as the outermost plate on it. A blade or a moving
+// hazard that reaches that surface breaks that plate there and then, and he is knocked back from a blunt one. What is NOT changed is what he stands on and
+// squeezes through: the floor, walls and gaps still meet the bunny inside. A solid suit 6 m across could not be walked down a 7 m track at all.
+const suitRegs=[], suitBall={r:0,shape:null}; let suitRegStep=-1;
+function suitRegions(){ if(suitRegStep===stepN) return suitRegs; suitRegStep=stepN; suitRegs.length=0; const best=new Map();
+  for(const e of armor){ if(!e.mesh.visible || e.sawn || (e.mesh.userData.g!==undefined && e.mesh.userData.g<1)) continue; const b=best.get(e.part); if(!b || tierOf(e)>tierOf(b)) best.set(e.part,e); }
+  for(const [part,e] of best){ const r=(e.mesh.userData.rad||0)*0.8; if(r>partRad(part)*1.5+0.1) suitRegs.push({part,e,r}); } return suitRegs; }
+function suitHazards(){ if(pg() || dead || !armor.length || armorT>0 || crushT>0 || (stepN&1)) return;
+  for(const rg of suitRegions()){ const t=rg.part.body.translation(); if(suitBall.r!==rg.r){ suitBall.r=rg.r; suitBall.shape=new RAPIER.Ball(rg.r); } let hitC=null;
+    world.intersectionsWithShape(t,{x:0,y:0,z:0,w:1},suitBall.shape,c=>{ const hz=hazard.get(c.handle); if(hz && (hz.mul>1 || hz.min) && !hz.none){ hitC=c; return false; } return true; });
+    if(!hitC) continue; const hb=hitC.parent(), hp=hb?hb.translation():hitC.translation();
+    if(armorSave(rg.part,1)){ let dx=t.x-hp.x, dz=t.z-hp.z; const dl=Math.hypot(dx,dz)||1; dx/=dl; dz/=dl; sparks(new THREE.Vector3(t.x-dx*rg.r*0.8,t.y,t.z-dz*rg.r*0.8),18,0.9);
+      for(const q of B.list){ if(q.impaled) continue; const lv=q.body.linvel(); q.body.setLinvel({x:lv.x*0.4+dx*5,y:Math.max(lv.y,2),z:lv.z*0.4+dz*5},true); } }
+    return; } }
+function armorTick(){ armorT-=DT; crushT-=DT; sparkBudget=20; suitHazards(); armorBitsTick(); { const pu=0.5+0.5*Math.sin(simT*4.2); crystalM.emissiveIntensity=0.8+0.9*pu; shardM.emissiveIntensity=1.3+1.4*pu; eyeM.emissiveIntensity=2.2+1.6*Math.abs(Math.sin(simT*2.3)); for(const o of orbits){ o.rotation.y=simT*2.6*(o.userData.dir||1); o.rotation.z=o.userData.tilt||0; } if(orbits.length>80) orbits.splice(0,orbits.length-80);
     for(const t in tierMats){ const m=tierMats[t], pu2=0.5+0.5*Math.sin(simT*(3+m.k*0.7)+m.k); m.shell.emissiveIntensity=(0.18+0.05*m.k)*(0.6+0.8*pu2); m.spike.emissiveIntensity=(0.35+0.06*m.k)*(0.6+0.8*pu2); if(m.t>=8){ const h=(TIERH[m.t]+simT*0.25*(m.t-7))%1; m.shell.color.setHSL(h,0.95,0.58); m.shell.emissive.setHSL(h,0.95,0.5); m.spike.color.setHSL(h,0.95,0.62); m.spike.emissive.setHSL(h,0.95,0.5); } } } for(let i=armorBits.length-1;i>=0;i--){ const b=armorBits[i]; if(goreClock<b.t) continue; const k=links.findIndex(l=>l.body===b.body); if(k>=0) links.splice(k,1); removeBody(b.body,b.mesh); armorBits.splice(i,1); } }
 // the mystery box: nobody knows what is in it until it is broken
 const qTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#7a4a00'; x.font='900 104px system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('?',64,70);
@@ -3537,7 +3592,7 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
 // green name down the frame (an invented one, HOPPER). It is one rigid model that is put under him every step: on the ground it sits on its two wheels and
 // takes the slope of the track between them; in the air it stays with him and noses up or down with his flight. The wheels turn with the ground covered and
 // the cranks turn with his legs.
-const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.105, rider:-0.06, K:1.27, up:0.02, grip:[0.165,1.07,0.29]};   /* the bars rake back toward him and he rides well forward: his arms are short, and this is what lets his hands actually reach the grips */   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
+const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.105, rider:-0.06, K:1.46, up:0.15,   /* 15% bigger than it was (K 1.27); he rides 13 cm higher to suit */ grip:[0.165,1.07,0.29]};   /* the bars rake back toward him and he rides well forward: his arms are short, and this is what lets his hands actually reach the grips */   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
 function bikeModel(){ if(bikeModel.g) return bikeModel.g.clone(true);
   const chrome=new THREE.MeshStandardMaterial({color:0xf2f5f8,metalness:1,roughness:0.07,envMap:metalEnv,envMapIntensity:2.2}), tire=new THREE.MeshStandardMaterial({color:0x17181b,roughness:0.85,metalness:0}),
     neon=new THREE.MeshStandardMaterial({color:0x4dff3a,roughness:0.5,metalness:0,emissive:0x2bd61c,emissiveIntensity:0.55}), dark=new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:0.5,metalness:0.6,envMap:metalEnv});
@@ -4111,7 +4166,7 @@ let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
   $('fails').textContent=failWord()+'0'; $('time').textContent='0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get bikeRec(){ const f=rec[(recN-1+REC)%REC]; return !!bike && f.meshes.slice(0,f.n).includes(bike.g); }, get nLinks(){return links.length}, impalers, get impaledN(){return impaled.length+impaleAnim.length}, suitRegions, get blades(){return blades}, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
