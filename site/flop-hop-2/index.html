@@ -239,7 +239,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-2254'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-2312'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -803,23 +803,31 @@ const slideCols = new Set();
 { const c=new THREE.Color(), BOT=Math.min(-75,...segs.map(s=>Math.min(s.ay,s.by)))-30;
   // each level keeps its pastel, now as the tint of its marble: mint, lilac, peach. g: walls, r: risers, deep: the tall drops, a shade darker
   const PAL=[{g:0x3596f2,r:0x2a84e0,deep:0x1f72cc},   /* level one's stucco is turquoise now (it was mint, which the warm key turned olive) */ {g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
-  const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},stoneF:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
+  const B3={wood:{pos:[],uv:[],nrm:[]},stone:{pos:[],uv:[],col:[]},stoneF:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
   // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
   const quad=(a,b,cc,d,kind,hex,flat,uo=0,vo=0,tr=null)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); if(tr) o.uv.push(v[2]/9+uo,vo+(v[0]-tr[0])/tr[1]*0.05); else o.uv.push(v[0]/9+uo,v[2]/9+vo);   /* tr: a stair tread. Its boards run across the stair, the way real treads are laid, and the tread is exactly one board deep, front edge to back, so no joint runs along the middle of a step */   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
-  for(const {ax,ay,bx,by,kind,lv} of segs){ const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
+  // The floor of a hill is a run of short straight boards-on-a-slope. Shaded each by its own tilt, every one catches the light differently and the hill
+  // shows as a row of flat facets. So where two stretches of floor meet at a gentle angle (under about 30 degrees) the light is worked out for the tilt
+  // halfway between them at the join, and blends along each stretch: the hill is shaded as the curve it stands for. Steps and sharp corners stay crisp.
+  const segN=segs.map(({ax,ay,bx,by,kind})=>{ const dx=bx-ax, dy=by-ay, L=Math.hypot(dx,dy); return (L<1e-4 || dx<1e-6 || kind==='s' || kind==='v')?null:[-dy/L,dx/L]; });
+  const joinN=(i,k)=>{ const a=segN[i], b=segN[k]; if(!a) return null; if(!b || k<0 || k>=segs.length) return a; const A=segs[Math.min(i,k)], Bq=segs[Math.max(i,k)]; if(Math.abs(A.bx-Bq.ax)>1e-3 || Math.abs(A.by-Bq.ay)>1e-3 || A.lv!==Bq.lv) return a;
+    if(a[0]*b[0]+a[1]*b[1]<0.86) return a; const nx=a[0]+b[0], ny=a[1]+b[1], l=Math.hypot(nx,ny); return [nx/l,ny/l]; };
+  let segI=-1;
+  for(const {ax,ay,bx,by,kind,lv} of segs){ segI++; const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
     const riser=dx<1e-6;
     if(kind==='s') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'brass');                                    // slides: a sheet of polished brass
     else if(kind==='v') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',0x2a2c33,!riser);                 // the dark strips: black marble
     else if(riser) quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',Math.abs(dy)>5?p.deep:p.r);            // risers and drops: the level's marble, a shade down
     else { const tread=dx<1.6 && Math.abs(dy)<1e-3, h1=Math.abs(Math.sin(ax*12.9898+ay*78.233)*43758.5453)%1, h2=Math.abs(Math.sin(ax*39.346+ay*11.135)*24634.6345)%1;   /* a stair tread: a short level strip. Left as it was, every tread is the next 80 cm of the same dozen boards, so all the treads of a flight look alike. Each tread now takes its boards from somewhere else in the floor: slid a random way along their length and over by a whole number of boards */
-      quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true,tread?h1:0,tread?Math.floor(h2*20)*0.05:0,tread?[ax,dx]:null); }                                  // everything he walks on: blond boards
+      quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true,tread?h1:0,tread?Math.floor(h2*20)*0.05:0,tread?[ax,dx]:null);
+      { const na=joinN(segI,segI-1)||[0,1], nb=joinN(segI,segI+1)||[0,1]; for(const n of [na,nb,nb,na,nb,na]) B3.wood.nrm.push(n[0],n[1],0); } }   /* the quad's corners in order: a, b, b, a, b, a */                                  // everything he walks on: blond boards
     if(!riser){ // the walls are built of slabs, 4 m wide and 5 m deep
       const nx=Math.max(1,Math.ceil(dx/4)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
         for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stoneF',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
       quad([ax,ay+0.03,W+0.002],[ax,ay-0.13,W+0.002],[bx,by-0.13,W+0.002],[bx,by+0.03,W+0.002],'brass'); }      // a brass nosing along the edge of the floor
   }
   for(const [k,mt] of [['wood',FIN.wood],['stone',FIN.marble],['stoneF',FIN.marble],['brass',FIN.brass]]){ const o=B3[k]; if(!o.pos.length) continue; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));
-    if(o.col) g.setAttribute('color',new THREE.Float32BufferAttribute(o.col,3)); g.computeVertexNormals(); const m=new THREE.Mesh(g,mt); m.receiveShadow=true; m.castShadow=true; scene.add(m); if(k==='stoneF') frontSide.push(m); }
+    if(o.col) g.setAttribute('color',new THREE.Float32BufferAttribute(o.col,3)); if(o.nrm && o.nrm.length===o.pos.length) g.setAttribute('normal',new THREE.Float32BufferAttribute(o.nrm,3)); else g.computeVertexNormals(); const m=new THREE.Mesh(g,mt); m.receiveShadow=true; m.castShadow=true; scene.add(m); if(k==='stoneF') frontSide.push(m); }
   // the posts down each side are two sets, so the headset can leave out the set on the player's side (and the wall under it): there the player
   // sits just outside the near edge of the track, and anything standing on that edge would be in the way
   for(const z of [-W,W]){ const posts=new THREE.InstancedMesh(fencePostGeo(),M.pole,Math.ceil((X1-X0)/1.6)+2); let n=0;
@@ -1444,7 +1452,7 @@ const notBunny = c => !B.colliders.has(c.handle);
 // when it is hit, but for the legs under a running body it let every knock from the floor, every landing and every change of direction throw the stride
 // about. This way the leg goes where the stride says on every step; a knock moves it for one step and it is put back on the next.
 function servoJoint(j,rate){ const err=Q(j.parent.body.rotation()).multiply(j.target).multiply(Q(j.child.body.rotation()).invert()); if(err.w<0){ err.x=-err.x; err.y=-err.y; err.z=-err.z; err.w=-err.w; }
-  const s=Math.hypot(err.x,err.y,err.z), ang=2*Math.atan2(s,err.w), k=s>1e-5?Math.min(20,ang*rate)/s:0, pa=j.parent.body.angvel(); j.child.body.setAngvel({x:pa.x+err.x*k,y:pa.y+err.y*k,z:pa.z+err.z*k},true); }
+  const s=Math.hypot(err.x,err.y,err.z), ang=2*Math.atan2(s,err.w), k=s>1e-5?Math.min(rate>50?30:20,ang*rate)/s:0, pa=j.parent.body.angvel(); j.child.body.setAngvel({x:pa.x+err.x*k,y:pa.y+err.y*k,z:pa.z+err.z*k},true); }
 function pdJoint(j,k,d,boost=1){
   const pq=Q(j.parent.body.rotation()), cq=Q(j.child.body.rotation());
   const goal = pq.clone().multiply(j.target);
@@ -1477,7 +1485,18 @@ let jumpHold=0, sprintK=0;   // how long the jump button has been down, and how 
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
 const stride={A:0.3,sg:0.5,off:0.08,rk:0};
 // where one leg is in its step: th is how far forward the thigh is (radians, + ahead of the hip), dn is 1 while the foot is down, w runs 0..1 through whichever part it is in
-function legAt(s){ let u=phase/(Math.PI*2)+(s>0?0.25:0.75); u-=Math.floor(u); const A=stride.A, sg=stride.sg; if(u<sg){ const w=u/sg; return {th:A*(1-2*w),dn:1,w}; } const w=(u-sg)/(1-sg), e=w*w*(3-2*w); return {th:-A+2*A*e,dn:0,w}; }
+// In the air the thigh does not simply ease from back to front. It leaves the ground still travelling backward (the follow-through), swings through, reaches a
+// little past where it will land, and is already coming back toward him when the foot touches (a runner paws the ground, so the foot meets the floor moving
+// with it and not skidding forward into it).
+function legAt(s){ let u=phase/(Math.PI*2)+(s>0?0.25:0.75); u-=Math.floor(u); const A=stride.A, sg=stride.sg; if(u<sg){ const w=u/sg; return {th:A*(1-2*w),dn:1,w}; }
+  const w=(u-sg)/(1-sg), w2=w*w, w3=w2*w, m=-1.5*A; return {th:(2*w3-3*w2+1)*-A+(w3-2*w2+w)*m+(-2*w3+3*w2)*A+(w3-w2)*m,dn:0,w}; }
+// While a foot is down it is held to the spot on the floor where it landed. Every step the thigh and knee are worked out afresh from where his hip now is
+// and where that spot is, so the foot cannot slide however his speed changes mid-stride: the leg simply sweeps back as fast as he passes over it.
+const plantS={'1':{dn:0,x:0,y:0,z:0,th:0,kn:0},'-1':{dn:0,x:0,y:0,z:0,th:0,kn:0}}, plantV=new THREE.Vector3(), plantQ=new THREE.Quaternion();
+function legPlant(j,s,c,tv,gspd){ const st=plantS[s>0?1:-1], tq=T.body.rotation(), tt=T.body.translation(); plantQ.set(tq.x,tq.y,tq.z,tq.w);
+  if(!st.dn){ st.dn=1; const hp=plantV.set(j.la.x,j.la.y,j.la.z).applyQuaternion(plantQ), reach=0.79*Math.sin(stride.A+stride.off*0.6), dx=tv.x/gspd, dz=tv.z/gspd; st.x=tt.x+hp.x+dx*reach; st.z=tt.z+hp.z+dz*reach; const g0=gy(st.x); st.y=(isFinite(g0)?g0:tt.y-1.4)+0.115; }   /* the spot is where his ankle goes: the foot hangs just under it */
+  const pl=plantV.set(st.x-tt.x,st.y-tt.y,st.z-tt.z).applyQuaternion(plantQ.invert()), dy=pl.y-j.la.y, dz=pl.z-j.la.z, L1=0.42, L2=0.38, dd=Math.max(0.2,Math.min(L1+L2-0.004,Math.hypot(dy,dz)));
+  const beta=Math.atan2(dz,-dy), alpha=Math.acos(Math.max(-1,Math.min(1,(L1*L1+dd*dd-L2*L2)/(2*L1*dd)))); st.th=-(beta+alpha); st.kn=Math.PI-Math.acos(Math.max(-1,Math.min(1,(L1*L1+L2*L2-dd*dd)/(2*L1*L2)))); return st; }
 let runK=0, prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
 const grabT={armL:null,armR:null};
 function releaseGrabs(){ for(const n in grabs) if(grabs[n]){ world.removeImpulseJoint(grabs[n],true); grabs[n]=null; grabT[n]=null; } }
@@ -1510,7 +1529,7 @@ function control(){
   // ground probe
   ray.origin={x:tp.x,y:tp.y,z:tp.z};
   const hit = world.castRay(ray,1.6,true,undefined,undefined,undefined,undefined,notBunny);
-  grounded = !!hit && hit.timeOfImpact<(biking?1.25+BK.up:1.45); groundCol = hit?hit.collider:null;
+  grounded = !!hit && hit.timeOfImpact<(biking?1.25+BK.up:1.58);   /* he rides at 1.43 to 1.49 above the floor; the limit was 1.45, right in the middle of that, so 'on the ground' flickered off and on through every stride */ groundCol = hit?hit.collider:null;
   const h = hit?hit.timeOfImpact:9;
   sliding = grounded && !!groundCol && slideCols.has(groundCol.handle) && legs>0 && !flop;
   if(sliding) slideMom=0.5; else slideMom-=DT;
@@ -1573,11 +1592,12 @@ function control(){
     switch(j.kind){
       case 'leg': if(gliding){ j.target.setFromAxisAngle(Zax,0.6*s).multiply(tmpQ.setFromAxisAngle(X,0.25)); k*=2; break; }
         if(grounded && !moving && !sliding){ j.target.setFromAxisAngle(Zax,0.03*s); k*=1.6; break; }   /* standing: feet a little apart, a touch ahead of the hips, held there firmly */
-        j.target.setFromAxisAngle(X, sliding? -1.35 : gait? -legAt(s).th-stride.off-slopeLean : grounded? s*swing : -0.7); if(gait){ k*=5; d*=2; boost=8; } break;   /* thigh: a 29° swing either way at a walk, 53° at a sprint, centred a little ahead of the hips and further ahead the faster he goes (a runner's knee drive) */   /* walking: the swing is centred ahead of the hips, so a foot reaches forward and plants instead of both trailing behind */
+        j.target.setFromAxisAngle(X, sliding? -1.35 : gait? (()=>{ const c=legAt(s); if(c.dn && gspd>0.8) return legPlant(j,s,c,tv,gspd).th; plantS[s>0?1:-1].dn=0; return -c.th-stride.off-slopeLean; })() : grounded? s*swing : -0.7); if(!gait){ plantS[1].dn=0; plantS[-1].dn=0; } if(gait){ k*=5; d*=2; boost=8; } break;   /* thigh: a 29° swing either way at a walk, 53° at a sprint, centred a little ahead of the hips and further ahead the faster he goes (a runner's knee drive) */   /* walking: the swing is centred ahead of the hips, so a foot reaches forward and plants instead of both trailing behind */
       case 'knee': if(gliding){ j.target.identity(); k*=2; break; }
         { const sw=Math.max(0,-s*Math.cos(phase)), st=Math.max(0,s*Math.cos(phase));   // sw: this leg is swinging forward; st: it is on the ground
           // knee: folds as the leg comes through (60° at a walk, 115° at a sprint, heel to haunch), is nearly straight at heel strike, then gives a little as it takes his weight
-          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (()=>{ const c=legAt(s); return c.dn? 0.1+0.16*Math.sin(Math.PI*c.w) : 0.1+(1.25+0.5*stride.rk)*Math.pow(Math.sin(Math.PI*c.w),0.7); })()   /* down: nearly straight, giving a little under his weight; in the air: folded right up as it comes through (heel toward haunch), so the foot clears the floor, and straight again to land */ :   /* (a smaller stride than before: at the slower cadence the legs had time to reach the full swing, and a full swing put his heels up by his ears) */ grounded? 0.1 : 1.0); }   /* standing: knees soft, not locked */ if(gait){ k*=4; d*=3.2; boost=4; } break;
+          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (()=>{ const c=legAt(s), st=plantS[s>0?1:-1]; if(st.dn) return st.kn; const K=1.12+0.3*stride.rk, w=c.w; const whip=(w>0.38 && w<0.9)?0.75*Math.sin(Math.PI*(w-0.38)/0.52):0;   /* as the thigh whips forward the shin is flung open, like the tail of a whip, faster than the joint is put right; so through that part of the swing more fold is asked for than is wanted, and what is left after the fling is about right */
+          return (w<0.45? 0.12+(K-0.12)*Math.pow(Math.sin(Math.PI*w/0.9),0.75) : w<0.9? K+(1.1-K)*(w-0.45)/0.45 : 1.1+(0.22-1.1)*(w-0.9)/0.1)+whip; })()   /* in the air: folds up fast as the foot leaves the floor, stays folded all the way through (so the foot is carried forward well clear of the floor), and only opens in the last tenth of the swing, to set the foot down on its spot */   /* down: nearly straight, giving a little under his weight; in the air: folded right up as it comes through (heel toward haunch), so the foot clears the floor, and straight again to land */ :   /* (a smaller stride than before: at the slower cadence the legs had time to reach the full swing, and a full swing put his heels up by his ears) */ grounded? 0.1 : 1.0); }   /* standing: knees soft, not locked */ if(gait){ k*=4; d*=3.2; boost=4; } break;
       case 'ankle': j.target.setFromAxisAngle(X, gait? (()=>{ const c=legAt(s); return (0.28+0.2*stride.rk)*c.th/stride.A-(c.dn?0:0.3*Math.sin(Math.PI*c.w))+slopeLean; })() : 0); if(gait){ k*=3; boost=2; } else k*=0.8; break;   /* heel first as the foot lands, toe pointed as it pushes off, toe lifted clear as it swings through */
       case 'arm':
         if(gliding){ j.target.setFromAxisAngle(Zax,1.45*s); k*=2.2; break; }
@@ -1597,7 +1617,7 @@ function control(){
     }
     if(j.loose){ k*=0.12; d*=0.4; }
     if(flop){ k*=0.04; d*=0.3; }
-    if(grounded && !flop && !j.loose && !sliding && !climbing && !gliding && (j.kind==='leg' || j.kind==='knee' || j.kind==='ankle')){ servoJoint(j,gait?38:14); continue; }   /* on his feet, walking or standing: legs follow the stride exactly */
+    if(grounded && !flop && !j.loose && !sliding && !climbing && !gliding && (j.kind==='leg' || j.kind==='knee' || j.kind==='ankle')){ servoJoint(j,gait?60:14); continue; }   /* on his feet, walking or standing: legs follow the stride exactly */
     pdJoint(j,k,d,boost);
   }
   if(flop){ climbing=false;
