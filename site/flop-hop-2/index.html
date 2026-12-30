@@ -265,7 +265,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261230-1740'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261230-1746'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1205,13 +1205,13 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 // spikes: anything low over a zone gets hit (see spikeCheck)
 // the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
 // lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
-const scoopM=worn(new THREE.MeshStandardMaterial({color:0xe2e7ec,metalness:1,roughness:0.16,envMap:metalEnv,envMapIntensity:1.8}),{grime:0.3,scratch:0.5,scale:30,dome:true});   /* the raised scoops are pressed from the same sheet and polished brighter by use */
+const scoopM=worn(new THREE.MeshStandardMaterial({color:0xd3d9df,metalness:1,roughness:0.24,envMap:metalEnv,envMapIntensity:1.05}),{grime:0.3,scratch:0.5,scale:30,dome:true});   /* the raised scoops are pressed from the same sheet and polished brighter by use */
 // The plate is brushed stainless sheet, as a kitchen grater is: bright, satin rather than mirror, with a fine straight grain running the length of it from
 // the brushing, which is what stretches every reflection into a soft streak. It is clean steel with a little wear, not the stained plate it was.
 const brushTex=(()=>{ const cv=document.createElement('canvas'); cv.width=64; cv.height=512; const c=cv.getContext('2d'), im=c.createImageData(64,512), d=im.data; let v=128;
   for(let y=0;y<512;y++){ v=Math.max(60,Math.min(200,v+(Math.random()-0.5)*90)); const row=Math.random()<0.06?v+50*(Math.random()-0.5):v; for(let x=0;x<64;x++){ const i=(y*64+x)*4, n=row+(Math.random()-0.5)*14; d[i]=d[i+1]=d[i+2]=n; d[i+3]=255; } }
   c.putImageData(im,0,0); const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t; })();
-const graterM=worn(new THREE.MeshStandardMaterial({color:0xaeb6bf,metalness:1,roughness:0.66,roughnessMap:brushTex,bumpMap:brushTex,bumpScale:0.6,envMap:metalEnv,envMapIntensity:1.25}),{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const graterM=worn(new THREE.MeshStandardMaterial({color:0xaeb6bf,metalness:1,roughness:0.66,roughnessMap:brushTex,bumpMap:brushTex,bumpScale:0.6,envMap:metalEnv,envMapIntensity:0.7}),{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,opacity:0.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
@@ -1617,8 +1617,8 @@ function control(){
             const beta=Math.atan2(dz,-dy), alpha=Math.acos(Math.max(-1,Math.min(1,(L1*L1+dd*dd-L2*L2)/(2*L1*dd)))); ik[sd]={th:-(beta+alpha), kn:Math.PI-Math.acos(Math.max(-1,Math.min(1,(L1*L1+L2*L2-dd*dd)/(2*L1*L2))))}; }
           const r=ik[sd]; if(!r){ done=false; break; } j.target.setFromAxisAngle(X,j.kind==='leg'?r.th:r.kn); if(!j.loose){ servoJoint(j,22); continue; } break; }
         case 'ankle': j.target.setFromAxisAngle(X,0.22*Math.cos(a)-0.1); break;
-        case 'arm': j.target.setFromAxisAngle(X,-1.15-0.2*stand).multiply(tmpQ.setFromAxisAngle(Zax,0.1*s)); break;
-        case 'elbow': j.target.setFromAxisAngle(X,-0.32+0.22*stand); break;
+        case 'arm': if(bike.chair) j.target.setFromAxisAngle(X,-0.3-0.35*Math.sin(bikeCrank)).multiply(tmpQ.setFromAxisAngle(Zax,0.28*s)); else j.target.setFromAxisAngle(X,-1.15-0.2*stand).multiply(tmpQ.setFromAxisAngle(Zax,0.1*s)); break;   /* in the chair: arms down at his sides to the rims, stroking forward and back */
+        case 'elbow': j.target.setFromAxisAngle(X,bike.chair?-0.55:-0.32+0.22*stand); break;
         default: done=false; }
       if(done){ if(j.loose){ k*=0.12; d*=0.4; } pdJoint(j,k*0.45,d*1.5,1); continue; } }
     switch(j.kind){
@@ -1667,7 +1667,7 @@ function control(){
     T.body.applyImpulse({x:(1.7-tv.x)*0.3*B.mass, y:(3.2-tv.y)*0.35*B.mass, z:-tv.z*0.1*B.mass},true); }
   // tap jump while holding on to something solid to launch upward, then grab again higher up
   if(!climbing && jp && jumpCD<=0 && solidGrab()){ releaseGrabs(); grabCD=0.3; launch(P.jump*jumpArmor()); jumpCD=0.35; return; }
-  if(legs===0 && !climbing){ // no legs: drag yourself along with whatever arms are left
+  if(legs===0 && !climbing && !biking){ // no legs: drag yourself along with whatever arms are left (in the wheelchair he moves as on the bike)
     if(armsLeft()>0 && moving && grounded){
       const c=new THREE.Vector3(inp.x,0,inp.z*suitSteer()).multiplyScalar(P.speed*0.4).sub(new THREE.Vector3(tv.x,0,tv.z)).multiplyScalar(Math.min(1,4*DT));
       T.body.applyImpulse({x:c.x*B.mass,y:Math.max(0,Math.sin(phase))*0.06*B.mass,z:c.z*B.mass},true); }
@@ -1731,7 +1731,7 @@ function control(){
     const sprB=3.5*sprintK+(biking?4.5:0);   /* the bike is worth 4.5 m/s over his run, before he sprints */
     if(moving && al0>0.7 && (sprintK<0.02 || jumpHold>0.25) && hs>P.speed+sprB+2.6*Math.max(0,runT-0.4)) runT=Math.min(RM,0.4+(hs-P.speed-sprB)/2.6); // arriving faster than his run (off a slide, down a hill): the run picks up from that speed
     const top=P.speed+sprB+2.6*Math.max(0,runT-0.4),   /* the run starts to build after 0.4 s (it was a full second) and gains 2.6 m/s every second (it was 2) */ along=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
-    if((!moving && !biking) || along<-0.2) runT=0; else if(hs<top*0.55) runT=Math.max(0,runT-DT*6); else if(grounded && legs>0) runT=Math.min(RM,runT+DT*(1+sprintK));
+    if((!moving && !biking) || along<-0.2) runT=0; else if(hs<top*0.55) runT=Math.max(0,runT-DT*6); else if(grounded && (legs>0 || biking)) runT=Math.min(RM,runT+DT*(1+sprintK));
     const want = new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(legs>0?top:P.speed);
     want.z*=suitSteer();   // a big suit sidesteps faster: the camera is further back and the track looks narrower, so the same stick push has to cover more ground
     let carry = new THREE.Vector3();
@@ -3738,8 +3738,8 @@ function makeMystery([x,y,z]){ const h=0.62, rb=dynBox(x,y,z,h,h,h,M.crate,0.2),
 // the cranks turn with his legs.
 const BK={seat:0.69, wb:[-0.43,0.55], r:0.3, bb:[0.05,0.33], crank:0.105, rider:-0.06, K:1.68, up:0.36,   /* 15% bigger than it was (K 1.27); he rides 13 cm higher to suit */ grip:[0.165,1.07,0.29]};   /* the bars rake back toward him and he rides well forward: his arms are short, and this is what lets his hands actually reach the grips */   /* K: the whole bike is built at this scale, to suit a rider with a body this big; up: how much higher he rides than he stands */   // metres: seat height, rear and front axle, wheel radius, bottom bracket, crank length, where his body sits along the frame
 function bikeModel(){ if(bikeModel.g) return bikeModel.g.clone(true);
-  const chrome=new THREE.MeshStandardMaterial({color:0xf2f5f8,metalness:1,roughness:0.07,envMap:metalEnv,envMapIntensity:2.2}), tire=new THREE.MeshStandardMaterial({color:0x17181b,roughness:0.85,metalness:0}),
-    neon=new THREE.MeshStandardMaterial({color:0x4dff3a,roughness:0.5,metalness:0,emissive:0x2bd61c,emissiveIntensity:0.55}), dark=new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:0.5,metalness:0.6,envMap:metalEnv});
+  const chrome=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:0.015,envMap:metalEnv,envMapIntensity:3.6,emissive:0x3a4654,emissiveIntensity:0.35}),   /* mirror chrome: no roughness to speak of, the surroundings reflected at well over full strength, and a little light of its own so it never reads as grey steel when it is reflecting the night sky */ tire=new THREE.MeshStandardMaterial({color:0x17181b,roughness:0.85,metalness:0}),
+    neon=new THREE.MeshStandardMaterial({color:0x4dff3a,roughness:0.5,metalness:0,emissive:0x2bd61c,emissiveIntensity:0.55}), dark=new THREE.MeshStandardMaterial({color:0xdfe5ec,roughness:0.12,metalness:1,envMap:metalEnv,envMapIntensity:2.6});   /* pedals and chain are bright metal too now */
   const g=new THREE.Group(), V3=(x,y,z=0)=>new THREE.Vector3(x,y,z);
   const tube=(a,b,r,m=chrome,par=g)=>{ const d=b.clone().sub(a), o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),m); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y,d.clone().normalize()); o.castShadow=true; par.add(o); return o; };
   const [xr,xf]=BK.wb, R=BK.r, bb=V3(BK.bb[0],BK.bb[1]), st=V3(-0.17,0.6), ht=V3(0.37,0.71), hb=V3(0.405,0.56), ra=V3(xr,R), fa=V3(xf,R);
@@ -3765,6 +3765,32 @@ function bikeModel(){ if(bikeModel.g) return bikeModel.g.clone(true);
   for(const sd of [1,-1]){ const e=V3(sd*BK.crank,0,sd*0.085); tube(V3(0,0,sd*0.085),e,0.012,chrome,cr); const pd=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.022,0.1),dark); pd.position.set(e.x,0,sd*0.15); pd.castShadow=true; pd.name='pedal'; cr.add(pd); }
   { const ch=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.085,0.008,24),chrome); ch.rotation.x=Math.PI/2; ch.position.z=-0.07; cr.add(ch); tube(V3(bb.x,bb.y+0.082,-0.07),V3(ra.x,ra.y+0.035,-0.07),0.006,dark); tube(V3(bb.x,bb.y-0.082,-0.07),V3(ra.x,ra.y-0.035,-0.07),0.006,dark); }
   g.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; }); g.scale.setScalar(BK.K); const top=new THREE.Group(); top.add(g); bikeModel.g=top; return top.clone(true); }
+// ---- the wheelchair ----
+// If he has no legs when he breaks the BMX box, what comes out of it is a wheelchair. It is the same kind of thing to the game as the bike (it goes where
+// he goes, takes four knocks, comes apart at the last, and can be flipped and spun in the air), but he sits in it, and it is his hands on the push rims
+// that drive it. Chrome frame, neon green seat and back, big spoked wheels.
+function chairModel(){ if(chairModel.g) return chairModel.g.clone(true); const src=bikeModel(), mats={}; src.traverse(o=>{ if(o.isMesh && o.material && o.material.isMeshStandardMaterial){ const c=o.material.color.getHex(); mats[c]=o.material; } });
+  const chrome=mats[0xffffff], tire=mats[0x17181b], neon=mats[0x4dff3a], g=new THREE.Group(), V3=(x,y,z=0)=>new THREE.Vector3(x,y,z), R=BK.r, AX=-0.1, ZW=0.215;
+  const tube=(a,b,r,m=chrome,par=g)=>{ const d=b.clone().sub(a), o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),m); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y,d.clone().normalize()); o.castShadow=true; par.add(o); return o; };
+  for(const z of [-ZW,ZW]){ const w=new THREE.Group(); w.name='wheel'; w.position.set(AX,R,z); g.add(w);
+    const t=new THREE.Mesh(new THREE.TorusGeometry(R-0.022,0.022,10,36),tire); t.castShadow=true; w.add(t); w.add(new THREE.Mesh(new THREE.TorusGeometry(R-0.05,0.011,8,36),chrome));
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(R-0.07,0.009,8,36),chrome); rim.position.z=Math.sign(z)*0.035; w.add(rim);                                   // the push rim, standing out from the wheel
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.024,0.024,0.07,10),chrome); hub.rotation.x=Math.PI/2; w.add(hub);
+    for(let i=0;i<20;i++){ const a=i/20*Math.PI*2; tube(V3(Math.cos(a+0.25)*0.02,Math.sin(a+0.25)*0.02,(i%2?1:-1)*0.02),V3(Math.cos(a)*(R-0.055),Math.sin(a)*(R-0.055),0),0.003,chrome,w); } }
+  tube(V3(AX,R,-ZW),V3(AX,R,ZW),0.014);                                                                                                                            // axle
+  const SY=0.3, sx0=-0.2, sx1=0.14, sz=0.17;
+  for(const z of [-sz,sz]){ tube(V3(sx0,SY-0.03,z),V3(sx1,SY-0.03,z),0.014); tube(V3(sx0,SY-0.03,z),V3(sx0-0.05,SY+0.42,z),0.014); tube(V3(sx0-0.05,SY+0.42,z),V3(sx0-0.14,SY+0.44,z),0.013); tube(V3(sx0-0.1,SY+0.44,z),V3(sx0-0.16,SY+0.44,z),0.019,neon);   // seat rail, back post, push handle and its grip
+    tube(V3(sx0,SY-0.03,z),V3(AX,R,z),0.012); tube(V3(sx1,SY-0.03,z),V3(sx1+0.14,0.14,z*0.9),0.013); tube(V3(sx1+0.14,0.14,z*0.9),V3(sx1+0.17,0.075,z*0.9),0.012);                                               // down to the axle, and the front leg to its caster
+    const c=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.022,8,16),tire); c.position.set(sx1+0.17,0.067,z*0.9); c.castShadow=true; g.add(c); tube(V3(sx1+0.17,0.067,z*0.9-0.02),V3(sx1+0.17,0.067,z*0.9+0.02),0.016).castShadow=false;
+    tube(V3(sx0+0.02,SY+0.13,z),V3(sx1-0.06,SY+0.13,z),0.011); tube(V3(sx1-0.06,SY+0.13,z),V3(sx1-0.06,SY-0.03,z),0.011); }                                                                                       // arm rests
+  tube(V3(sx1,SY-0.03,-sz),V3(sx1,SY-0.03,sz),0.012); tube(V3(sx1+0.14,0.14,-sz*0.9),V3(sx1+0.14,0.14,sz*0.9),0.011);
+  { const seat=new THREE.Mesh(new THREE.BoxGeometry(sx1-sx0,0.035,2*sz),neon); seat.position.set((sx0+sx1)/2,SY-0.012,0); seat.castShadow=true; g.add(seat);
+    const back=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.3,2*sz),neon); back.position.set(sx0-0.03,SY+0.25,0); back.rotation.z=0.12; back.castShadow=true; g.add(back);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.014,2*sz*0.8),chrome); foot.position.set(sx1+0.1,0.13,0); g.add(foot); }
+  const cr=new THREE.Group(); cr.name='crank'; g.add(cr);   // it has no cranks; the name is kept so the rest of the bike's code finds what it expects
+  g.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; }); g.scale.setScalar(BK.K); const top=new THREE.Group(); top.add(g); chairModel.g=top; return top.clone(true); }
+// where his hand is on the push rim: over the top of the wheel, going forward with each push and coming back for the next
+const chairRimAt=sd=>{ const th=0.1+0.42*Math.sin(bikeCrank), R=BK.r-0.07, K=BK.K; return {x:(-0.1+R*Math.sin(th))*K,y:(BK.r+R*Math.cos(th))*K,z:sd*0.25*K}; };
 // the box it comes in: twice the size of a plain box, chrome banded, neon green, with BMX across it
 function makeBikeBox([x,y,z]){ const h=0.9, rb=dynBox(x,y,z,h,h,h,M.crate,0.12), col=rb.collider(0);
   if(!makeBikeBox.m){ const cv=document.createElement('canvas'); cv.width=cv.height=256; const c=cv.getContext('2d'); c.fillStyle='#39e62c'; c.fillRect(0,0,256,256); c.fillStyle='#0c1410'; c.fillRect(0,92,256,72);
@@ -3773,18 +3799,19 @@ function makeBikeBox([x,y,z]){ const h=0.9, rb=dynBox(x,y,z,h,h,h,M.crate,0.12),
   const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=makeBikeBox.m;
   col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
   const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,bike:true}; props.push(pr); propByCol.set(col.handle,pr); }
-function bikeMount(){ if(dead) return; if(bike){ bike.hp=BIKE_HP; hype('BIKE FIXED!'); return; }   // a second box mends the one he has
-  const g=bikeModel(), t=T.body.translation(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(t.x,t.y-1.2,t.z));
+function bikeMount(){ if(dead) return; if(bike){ bike.hp=BIKE_HP; hype(bike.chair?'CHAIR FIXED!':'BIKE FIXED!'); return; }   // a second box mends the one he has
+  const chair=legsLeft()<1; BK.up=chair?-0.2:0.36;   /* in the chair he sits low, his body on the seat; on the bike he stands tall on the pedals */
+  const g=chair?chairModel():bikeModel(), t=T.body.translation(), rb=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(t.x,t.y-1.2,t.z));
   scene.add(g); links.push({body:rb,mesh:g}); const inner=g.children[0], ws=inner.children.filter(o=>o.name==='wheel'), crank=inner.children.find(o=>o.name==='crank');
-  bike={g,rb,inner,wheels:ws,crank,pedals:crank.children.filter(o=>o.name==='pedal'),roll:0,hp:BIKE_HP,pins:[]}; biking=true; bikePitch=0; bikeYaw=Math.PI/2; runT=Math.max(runT,2.5);
-  hype('BMX!'); tone(0.3,330,660,0.12,'square'); tone(0.3,660,990,0.12,'square',0.1); sparks(V(t),50,1); bikeTick(); bikePins(); }
+  bike={g,rb,inner,wheels:ws,crank,pedals:crank.children.filter(o=>o.name==='pedal'),roll:0,hp:BIKE_HP,pins:[],chair}; biking=true; bikePitch=0; bikeYaw=Math.PI/2; runT=Math.max(runT,2.5);
+  hype(chair?'WHEELS!':'BMX!'); tone(0.3,330,660,0.12,'square'); tone(0.3,660,990,0.12,'square',0.1); sparks(V(t),50,1); bikeTick(); bikePins(); }
 // His feet are held to the pedals and his hands to the grips by stiff springs, so they go where the bike's parts go: round with the cranks, and wherever
 // the bars are. Each spring pulls on his body as hard as it pulls on the limb (the bike moves with his body, so it is in effect part of him): a rigid joint
 // to the bike instead made the pair pull themselves along the track without limit. A limb he has lost lets go.
 const BIKE_HP=4;
 const bikePedalAt=sd=>{ const a=bikeCrank+(sd>0?0:Math.PI), K=BK.K; return {x:(BK.bb[0]+BK.crank*Math.cos(a))*K,y:(BK.bb[1]+BK.crank*Math.sin(a)+0.035)*K,z:sd*0.15*K}; };
 const bikeGripAt=sd=>({x:BK.grip[0]*BK.K,y:BK.grip[1]*BK.K,z:sd*BK.grip[2]*BK.K});
-function bikePins(){ if(!bike) return; for(const [n,sd,at,loc] of [['footL',1,bikePedalAt,{x:0,y:-0.04,z:0}],['footR',-1,bikePedalAt,{x:0,y:-0.04,z:0}],['foreL',1,bikeGripAt,{x:0,y:-0.15,z:0}],['foreR',-1,bikeGripAt,{x:0,y:-0.15,z:0}]]){
+function bikePins(){ if(!bike) return; for(const [n,sd,at,loc] of (bike.chair?[['foreL',1,chairRimAt,{x:0,y:-0.15,z:0}],['foreR',-1,chairRimAt,{x:0,y:-0.15,z:0}]]:[['footL',1,bikePedalAt,{x:0,y:-0.04,z:0}],['footR',-1,bikePedalAt,{x:0,y:-0.04,z:0}],['foreL',1,bikeGripAt,{x:0,y:-0.15,z:0}],['foreR',-1,bikeGripAt,{x:0,y:-0.15,z:0}]])){
     const part=B.parts[n]; if(!part || part.mincedStep!=null) continue; const jr=jointOf(part); if(jr && jr.broken) continue;
     bike.pins.push({part,sd,at,loc:new THREE.Vector3(loc.x,loc.y,loc.z)}); } }
 function bikeUnpin(){ if(bike) bike.pins.length=0; }
@@ -3800,9 +3827,9 @@ function bikeCrumble(){ if(!bike) return; const b=bike; { const p=b.rb.translati
   for(const o of parts) loose(o,o.name==='wheel'?BK.r*BK.K*0.85:o.name==='bars'?0.16:0.12);
   { const o=b.g; o.matrixWorld.decompose(wp,wq,wsc); const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(wp.x,wp.y,wp.z).setRotation(wq).setLinvel(tv.x*0.7,Math.max(2,tv.y)+2,tv.z).setAngvel({x:rnd(-4,4),y:rnd(-4,4),z:rnd(-6,6)}));
     world.createCollider(RAPIER.ColliderDesc.cuboid(0.4,0.22,0.06).setTranslation(0,0.55,0).setDensity(0.6).setFriction(0.7).setRestitution(0.3).setCollisionGroups(G_DEBRIS),rb); links.push({body:rb,mesh:o}); debris.push({body:rb,mesh:o}); }
-  sparks(V(T.body.translation()),70,1.2); gsnd('thud',0.4,0.8); tone(0.3,520,90,0.16,'sawtooth'); shake=Math.max(shake,0.3); if(!dead) hype('BIKE WRECKED!'); }
+  sparks(V(T.body.translation()),70,1.2); gsnd('thud',0.4,0.8); tone(0.3,520,90,0.16,'sawtooth'); shake=Math.max(shake,0.3); if(!dead) hype(b.chair?'CHAIR WRECKED!':'BIKE WRECKED!'); }
 function bikeTick(){ if(!bike) return; const t=T.body.translation(), tv=T.body.linvel();
-  if(dead || legsLeft()<1 || armsLeft()<1){ bikeCrumble(); return; }
+  if(dead || (!bike.chair && legsLeft()<1) || armsLeft()<1){ bikeCrumble(); return; }
   for(let i=bike.pins.length-1;i>=0;i--){ const p=bike.pins[i], jr=jointOf(p.part); if(p.part.mincedStep!=null || (jr && jr.broken) || p.part.impaled) bike.pins.splice(i,1); }
   const hs=Math.hypot(tv.x,tv.z); if(hs>1.2){ let d=Math.atan2(tv.x,tv.z)-bikeYaw; d=Math.atan2(Math.sin(d),Math.cos(d)); bikeYaw+=d*Math.min(1,DT*8); }
   // a wall in the way: the bike hops it (he cannot climb with his hands on the bars)
@@ -3830,7 +3857,7 @@ function bikeTick(){ if(!bike) return; const t=T.body.translation(), tv=T.body.l
   else if(!air) tk.combo=0;
   bike.rb.setNextKinematicTranslation({x:ox2,y:y2,z:oz2}); bike.rb.setNextKinematicRotation(qb);
   // his body is held to the bike: square to it, leaning over the bars, and tipping with the frame as it noses up or down
-  { const qt=tmpQ.setFromAxisAngle(Y,bikeYaw).multiply(new THREE.Quaternion().setFromAxisAngle(X,0.3-Math.max(-0.12,Math.min(0.2,bikePitch*0.3)))); if(qTrick) qt.premultiply(qTrick); const qe=qt.multiply(Q(T.body.rotation()).invert()); if(qe.w<0){ qe.x=-qe.x; qe.y=-qe.y; qe.z=-qe.z; qe.w=-qe.w; }
+  { const qt=tmpQ.setFromAxisAngle(Y,bikeYaw).multiply(new THREE.Quaternion().setFromAxisAngle(X,(bike.chair?0.03:0.3)-Math.max(-0.12,Math.min(0.2,bikePitch*0.3))));   /* upright in the chair; leaning over the bars on the bike */ if(qTrick) qt.premultiply(qTrick); const qe=qt.multiply(Q(T.body.rotation()).invert()); if(qe.w<0){ qe.x=-qe.x; qe.y=-qe.y; qe.z=-qe.z; qe.w=-qe.w; }
     const sn=Math.hypot(qe.x,qe.y,qe.z), ang=2*Math.atan2(sn,qe.w), k=sn>1e-5?Math.min(22,ang*24)/sn:0; T.body.setAngvel({x:qe.x*k,y:qe.y*k,z:qe.z*k},true); }
   // cranks: turning while he pedals (stick pushed, wheels down), easing to level when he coasts or flies, as a rider stands level on the pedals
   const pedal=!air && Math.hypot(inp.x,inp.z)>0.15; if(pedal) bikeCrank-=DT*Math.min(9.5,2.5+hs*0.5); else { const lv=Math.round(bikeCrank/Math.PI)*Math.PI; bikeCrank+=(lv-bikeCrank)*Math.min(1,DT*6); }
@@ -3860,7 +3887,8 @@ function medHeal(pos){ for(let k=0;k<26;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rn
   for(const jr of B.joints){ if(jr.loose && !jr.broken){ jr.loose=false; n++; } if(!jr.broken) continue; const C=jr.child, cut=cutOf.get(C.mesh);
     if(C.mincedStep!=null || C.grate>0.3 || C.impaled || (cut && cut.defs && cut.defs.length) || !chain(T).includes(jr.parent)) continue; reattach(jr); n++; }
   for(const p of B.list){ if(p.dmg){ p.dmg=0; if(p.base && p.mesh.material.color) p.mesh.material.color.copy(p.base); } }
-  if(bike){ bikeUnpin(); bikePins(); }
+  if(bike && bike.chair && legsLeft()>0){ const hp=bike.hp; bikeDrop(true); bikeMount(); if(bike) bike.hp=hp; }   /* his legs are back: the chair is traded for the bike */
+  else if(bike){ bikeUnpin(); bikePins(); }
   hype(n?'PATCHED UP!':'FEELING FINE!'); [0,0.09,0.18,0.3].forEach((d,i)=>setTimeout(()=>tone(0.22,523*Math.pow(1.19,i),523*Math.pow(1.19,i),0.12,'sine'),d*1000)); armorHud(); }
 function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
   for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
