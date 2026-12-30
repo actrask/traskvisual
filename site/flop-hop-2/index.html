@@ -265,7 +265,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-2329'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-2334'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -3809,13 +3809,15 @@ function bikeTick(){ if(!bike) return; const t=T.body.translation(), tv=T.body.l
   // ---- tricks ----
   // In the air, hold FLOP and push a direction: forward is a front flip, back a backflip, either side a 360 that way, and no direction at all a barrel roll.
   // He and the bike turn together about his middle, one full turn in six tenths of a second. Once started a trick carries on to the end of its turn even if the
-  // button is let go. Bring it all the way round before the wheels touch and a medical box drops on the track ahead; land part-way round and the bike takes a knock.
+  // button is let go. (One full turn now takes about a second: see below.) Bring it all the way round before the wheels touch and a medical box drops on the track ahead; land part-way round and the bike takes a knock.
   let ox2=ox, y2=y, oz2=oz; const tk=bike.trick||(bike.trick={type:null,ang:0,combo:0}); let qTrick=null;
   if(air && !tk.type && inp.flop && (!isFinite(gmid) || ride-gmid>0.55) && tv.y>-9){ const im=Math.hypot(inp.x,inp.z), fw=im>0.3?(inp.x*fx+inp.z*fz)/im:0, sd=im>0.3?(inp.x*fz-inp.z*fx)/im:0;
-    tk.type=im<=0.3?'roll':Math.abs(fw)>=Math.abs(sd)?(fw>0?'front':'back'):(sd>0?'spinR':'spinL'); tk.ang=0; tone(0.12,520,880,0.08,'square'); }
-  if(tk.type){ if(air){ tk.ang+=DT*Math.PI*2/0.6;
-      if(tk.ang>=Math.PI*2){ bikeTrickDone(tk.type,++tk.combo); tk.type=null; tk.ang=0; } }
-    else { if(tk.ang>Math.PI*2*0.8) bikeTrickDone(tk.type,++tk.combo); else if(tk.ang>0.7){ hype('BAIL!'); bikeHit(1); if(!bike) return; tk.combo=0; } tk.type=null; tk.ang=0; }
+    tk.type=im<=0.3?'roll':Math.abs(fw)>=Math.abs(sd)?(fw>0?'front':'back'):(sd>0?'spinR':'spinL'); tk.ang=0; tk.p=0; tone(0.12,520,880,0.08,'square'); }
+  // A turn takes about as long as it does for a real rider: 1.1 s for a flip or a barrel roll, 0.95 s for a 360 (it was 0.6 s for everything, a blur).
+  // It does not turn at one steady rate either: it winds up, is quickest through the middle, and slows as it comes round to level, as a rider opens out to land.
+  if(tk.type){ if(air){ tk.p=(tk.p||0)+DT/(tk.type==='spinL'||tk.type==='spinR'?0.95:1.1); const pp=Math.min(1,tk.p); tk.ang=Math.PI*2*(pp-0.42*Math.sin(Math.PI*2*pp)/(Math.PI*2));
+      if(tk.p>=1){ tk.p=0; bikeTrickDone(tk.type,++tk.combo); tk.type=null; tk.ang=0; } }
+    else { if(tk.ang>Math.PI*2*0.72) bikeTrickDone(tk.type,++tk.combo); else if(tk.ang>0.7){ hype('BAIL!'); bikeHit(1); if(!bike) return; tk.combo=0; } tk.type=null; tk.ang=0; tk.p=0; }
     if(tk.type){ const ax=tk.type==='front'||tk.type==='back'?new THREE.Vector3(fz,0,-fx):tk.type==='roll'?new THREE.Vector3(fx,0,fz):Y, sg=tk.type==='back'||tk.type==='spinL'?-1:1;
       qTrick=new THREE.Quaternion().setFromAxisAngle(ax,sg*tk.ang); qb.premultiply(qTrick);
       const off=new THREE.Vector3(ox-t.x,y-t.y,oz-t.z).applyQuaternion(qTrick); ox2=t.x+off.x; y2=t.y+off.y; oz2=t.z+off.z; } }
