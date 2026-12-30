@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- On a phone, added to the Home Screen and opened from its icon, the game runs as its own full-screen app with no browser bars. (An iPhone has no other
+     way to show a web page full screen: its browser does not offer one to pages.) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flop Hop">
+<meta name="theme-color" content="#0d1a22">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Flop Hop</title>
 <meta name="game" content="flop-hop-2">
 <meta name="claude:search" content="A web-based physics platformer with three levels where you steer a floppy ragdoll bunny along walled courses: slick slides, walls you climb by holding grab, bars you grab to ride over spike beds, saw bars, swinging hammers, rolling boulders, exploding barrels, pits and steep stairs to tumble down, and arrow volleys you duck by going limp. A family mode has no gore or sharp objects: hazards bonk the bunny dizzy. Two optional cartoon-gore modes let limbs dislocate, tear off and be stitched back on. Big moments trigger a slow-motion instant replay. Touch or keyboard.">
@@ -78,6 +86,24 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 #grabB{width:96px;height:96px;background:var(--mint);color:#0d3a31;font-size:21px}
 #flopB{width:96px;height:96px;background:#c9b8f0;color:#2e1f55;font-size:21px}
 .big small{display:block;font-size:12px;font-weight:700;line-height:1.1;opacity:.75;margin-top:1px}
+/* A short screen: a phone held sideways (an iPhone 12 mini is 375 points tall, less with the browser's bars). Everything on screen is made smaller so the
+   controls and readouts take up about the share of the picture they do on a tablet. */
+@media (max-height:440px){
+  #joy{width:94px;height:94px;border-width:2px;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom))}
+  #knob{width:42px;height:42px;margin:-21px}
+  #btns{gap:9px;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
+  #jumpB{width:84px;height:84px;font-size:18px} #grabB,#flopB{width:64px;height:64px;font-size:14.5px}
+  .big{box-shadow:0 3px 0 rgba(0,0,0,.35)} .big small{font-size:9px;margin-top:0}
+  #hud{top:max(5px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));gap:4px}
+  .ib{width:32px;height:32px;font-size:15px} .chip{padding:2px 8px;font-size:12.5px} #ttl{display:none}
+  #modeB{top:max(42px,calc(env(safe-area-inset-top) + 38px))!important;left:max(8px,env(safe-area-inset-left))!important;padding:4px 10px!important;min-height:28px!important;font-size:12px!important}   /* (these four are styled further down the page, so the small sizes have to insist) */
+  #fps{top:max(42px,calc(env(safe-area-inset-top) + 38px))!important;right:max(8px,env(safe-area-inset-right))!important;font-size:11px!important;padding:2px 8px!important}
+  #dollBox{top:max(66px,calc(env(safe-area-inset-top) + 62px))!important;right:max(8px,env(safe-area-inset-right))!important;transform:scale(.62);transform-origin:top right}
+  #vcr{top:max(74px,calc(env(safe-area-inset-top) + 70px))!important;left:max(10px,env(safe-area-inset-left))!important;font-size:15px!important}
+  #armorN{font-size:17px!important}
+  #hint{font-size:13px;padding:5px 12px;bottom:30%}
+  #msg>div{padding:8px 16px;font-size:14px} #msg b{font-size:24px;margin-bottom:2px} #msg button{margin-top:6px;padding:7px 16px;font-size:15px}
+}
 @keyframes hot{50%{box-shadow:0 5px 0 rgba(0,0,0,.35),0 0 0 7px rgba(255,255,255,.55)}}
 .big.hot{animation:hot .7s ease-in-out infinite;filter:brightness(1.12)}
 #hint{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);z-index:5;pointer-events:none;background:rgba(10,20,26,.82);color:#eaf6f2;font-weight:800;font-size:16px;padding:7px 16px;border-radius:999px;opacity:0;transition:opacity .25s;white-space:nowrap}
@@ -239,7 +265,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-2312'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-2329'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1399,7 +1425,7 @@ pad.addEventListener('pointerdown',e=>{ joy.id=e.pointerId; const r=joyEl.getBou
 pad.addEventListener('pointermove',e=>{ if(e.pointerId===joy.id) moveJoy(e); });
 const endJoy = e=>{ if(e.pointerId!==joy.id) return; joy.id=null; joy.x=joy.y=0; knob.style.transform=''; };
 pad.addEventListener('pointerup',endJoy); pad.addEventListener('pointercancel',endJoy);
-function moveJoy(e){ let dx=e.clientX-joy.ox, dy=e.clientY-joy.oy; const d=Math.hypot(dx,dy), R=55; if(d>R){dx*=R/d;dy*=R/d;}
+function moveJoy(e){ let dx=e.clientX-joy.ox, dy=e.clientY-joy.oy; const d=Math.hypot(dx,dy), R=Math.max(30,joyEl.offsetWidth*0.42); if(d>R){dx*=R/d;dy*=R/d;}   /* the stick's travel goes with its size (55 px on the full-size ring) */
   joy.x=dx/R; joy.y=dy/R; knob.style.transform=`translate(${dx}px,${dy}px)`; }
 const touch = {jump:false,grab:false,flop:false};
 [['jumpB','jump'],['grabB','grab'],['flopB','flop']].forEach(([id,k])=>{ const el=$(id);
@@ -4267,7 +4293,14 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPaused
   if(req && out && (document.fullscreenEnabled||document.webkitFullscreenEnabled)){ const b=$('fsB'); b.style.display=''; // only offered where the browser allows it (not on iPhone, and not inside some embeds)
     b.onclick=()=>{ try{ const r=fsEl()?out.call(document):req.call(el); if(r&&r.catch) r.catch(()=>{}); }catch(e){} };
     const sync=()=>{ b.style.opacity=fsEl()?1:0.75; b.textContent=fsEl()?'🗗':'⛶';
-      try{ if(navigator.keyboard && navigator.keyboard.lock){ if(fsEl()) navigator.keyboard.lock(['Escape']).then(()=>{ escHeld=true; }).catch(()=>{ escHeld=false; }); else { navigator.keyboard.unlock(); escHeld=false; } } }catch(_){ escHeld=false; } }; document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync); } }
+      try{ if(navigator.keyboard && navigator.keyboard.lock){ if(fsEl()) navigator.keyboard.lock(['Escape']).then(()=>{ escHeld=true; }).catch(()=>{ escHeld=false; }); else { navigator.keyboard.unlock(); escHeld=false; } } }catch(_){ escHeld=false; } }; document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync); }
+  // Where a page cannot ask for full screen at all (an iPhone), the button is still there on a touch screen, and says how to get it: from the Home Screen.
+  // Once the game is running from its Home Screen icon it is already full screen, and the button is not shown.
+  else { const alone=navigator.standalone===true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
+    if(!alone && window.matchMedia && matchMedia('(hover:none)').matches){ const b=$('fsB'); b.style.display=''; b.style.opacity=0.75; let framed=false; try{ framed=window.top!==window.self; }catch(_){ framed=true; }
+      b.onclick=()=>{ const was=paused; setPaused(true); const el=document.createElement('div'); el.style.cssText='position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(6,12,16,.72)';
+        el.innerHTML='<div style="background:var(--panel);border-radius:18px;padding:14px 20px;max-width:min(88vw,400px);text-align:center;font-size:15px;line-height:1.35"><b style="display:block;font-size:20px;color:var(--sun);margin-bottom:4px">Full screen on a phone</b>'+(framed?'Open <u>traskvisual.art/flop-hop-2</u> in Safari first. Then: ':'')+'Tap <b style="display:inline;font-size:inherit;color:inherit">Share</b>, then <b style="display:inline;font-size:inherit;color:inherit">Add to Home Screen</b>. Open Flop Hop from the new icon and it fills the whole screen, with no browser bars. Turn the phone sideways to play.<br><button style="margin-top:10px;border:0;border-radius:999px;background:var(--pink);color:#3a0f26;font-weight:800;padding:8px 20px;font-size:15px">OK</button></div>';
+        document.body.appendChild(el); const close=()=>{ el.remove(); if(!was) setPaused(false); }; el.querySelector('button').onclick=close; el.addEventListener('pointerdown',e=>{ if(e.target===el) close(); }); }; } } }
 function showWin(){
   const last=level===levels.length-1, ms=Math.round((simT-t0)*1000), secs=ms/1000, par=PAR[level], rec=recGet(level), newBest=!rec.ms || ms<rec.ms, off=rec.ms?(ms-rec.ms)/1000:0, arTop=armorTop(), score=scoreOf(ms,arTop), topScore=!rec.sc || score>rec.sc; if(topScore) rec.sc=score;
   const got=[true, secs<=par, fails===0]; rec.stars=[0,1,2].map(i=>!!(got[i] || (rec.stars&&rec.stars[i]))); if(newBest) rec.ms=ms; rec.runs=(rec.runs||0)+1; recPut(level,rec);
