@@ -237,7 +237,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-2216'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-2236'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1168,10 +1168,15 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 // spikes: anything low over a zone gets hit (see spikeCheck)
 // the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
 // lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
-const scoopM=worn(new THREE.MeshStandardMaterial({color:0xc4ccd6,metalness:1,roughness:0.13,envMap:metalEnv,envMapIntensity:1.6}),{grime:0.55,scratch:0.7,scale:30,dome:true});
-const graterM=worn(new THREE.MeshStandardMaterial({color:0x8d97a6,metalness:1,roughness:0.24,envMap:metalEnv,envMapIntensity:1.5}),{grime:0.8,scratch:0.7,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const scoopM=worn(new THREE.MeshStandardMaterial({color:0xe2e7ec,metalness:1,roughness:0.16,envMap:metalEnv,envMapIntensity:1.8}),{grime:0.3,scratch:0.5,scale:30,dome:true});   /* the raised scoops are pressed from the same sheet and polished brighter by use */
+// The plate is brushed stainless sheet, as a kitchen grater is: bright, satin rather than mirror, with a fine straight grain running the length of it from
+// the brushing, which is what stretches every reflection into a soft streak. It is clean steel with a little wear, not the stained plate it was.
+const brushTex=(()=>{ const cv=document.createElement('canvas'); cv.width=64; cv.height=512; const c=cv.getContext('2d'), im=c.createImageData(64,512), d=im.data; let v=128;
+  for(let y=0;y<512;y++){ v=Math.max(60,Math.min(200,v+(Math.random()-0.5)*90)); const row=Math.random()<0.06?v+50*(Math.random()-0.5):v; for(let x=0;x<64;x++){ const i=(y*64+x)*4, n=row+(Math.random()-0.5)*14; d[i]=d[i+1]=d[i+2]=n; d[i+3]=255; } }
+  c.putImageData(im,0,0); const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t; })();
+const graterM=worn(new THREE.MeshStandardMaterial({color:0xcfd5dc,metalness:1,roughness:0.62,roughnessMap:brushTex,bumpMap:brushTex,bumpScale:0.6,envMap:metalEnv,envMapIntensity:1.7}),{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
-const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
+const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,opacity:0.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
 function spikes(x0,x1,z0,z1){ // a cheese grater set into the floor: a steel plate covered in raised cutting scoops, each with its hole facing the way you come from
   spikeZones.push({x0,x1,z0,z1});
@@ -1186,7 +1191,7 @@ function spikes(x0,x1,z0,z1){ // a cheese grater set into the floor: a steel pla
     const jelly=new THREE.InstancedMesh(new THREE.SphereGeometry(0.27,12,6,0,Math.PI*2,0,Math.PI/2),jellyM,jx*jz); let k2=0;
     for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),q,s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
     scene.add(jelly); soft.push(jelly); }
-  for(const [mt,list,h] of [[graterM,sharp,0.045],[M.side,soft,0.04]]){ const plate=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,h,z1-z0),mt); plate.position.set(xm,gy(xm)+h/2,(z0+z1)/2); plate.quaternion.copy(q); plate.receiveShadow=true; scene.add(plate); list.push(plate); }
+  for(const [mt,list,h] of [[graterM,sharp,0.045],[M.side,soft,0.04]]){ const pg2=new THREE.BoxGeometry((x1-x0)+0.1,h,z1-z0); if(mt===graterM){ const uv=pg2.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*(x1-x0)/6,uv.getY(i)*(z1-z0)/0.9); }   /* the brushing runs the length of the sheet: long in x, fine across z */ const plate=new THREE.Mesh(pg2,mt); plate.position.set(xm,gy(xm)+h/2,(z0+z1)/2); plate.quaternion.copy(q); plate.receiveShadow=true; scene.add(plate); list.push(plate); }
   for(const z of [z0+0.03,z1-0.03]){ const rim=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,0.07,0.06),steelM); rim.position.set(xm,gy(xm)+0.035,z); rim.quaternion.copy(q); scene.add(rim); sharp.push(rim); }
 }
 function spikesAt(x,len,z0,z1){ spikes(x,x+len,z0,z1); }
@@ -1467,6 +1472,9 @@ let bike=null, biking=false, bikeYaw=Math.PI/2, bikePitch=0, bikeCrank=0;   // t
 let standT=9;   // seconds since he stopped walking
 let jumpHold=0, sprintK=0;   // how long the jump button has been down, and how far into a sprint he is (0 to 1)
 let runT=0; // seconds of unbroken running; the longer it gets, the faster he goes
+const stride={A:0.3,sg:0.5,off:0.08,rk:0};
+// where one leg is in its step: th is how far forward the thigh is (radians, + ahead of the hip), dn is 1 while the foot is down, w runs 0..1 through whichever part it is in
+function legAt(s){ let u=phase/(Math.PI*2)+(s>0?0.25:0.75); u-=Math.floor(u); const A=stride.A, sg=stride.sg; if(u<sg){ const w=u/sg; return {th:A*(1-2*w),dn:1,w}; } const w=(u-sg)/(1-sg), e=w*w*(3-2*w); return {th:-A+2*A*e,dn:0,w}; }
 let runK=0, prevPh=false, airT=0, fallVy=0, dizzy=0, crawlStuck=0, prevJump=false, grabCD=0, slideMom=0, sliding=false, climbing=false;
 const grabT={armL:null,armR:null};
 function releaseGrabs(){ for(const n in grabs) if(grabs[n]){ world.removeImpulseJoint(grabs[n],true); grabs[n]=null; grabT[n]=null; } }
@@ -1476,7 +1484,7 @@ function control(){
   const legs = legsLeft(); const tv0=T.body.linvel();
   dizzy-=DT;
   // flying squirrel: flop held in mid-air spreads arms and legs, slows the fall and drives him forward. On the ground flop is still flop
-  gliding = inp.flop && (!flopLatch || airT>0.3) && !dead && dizzy<=0 && !grounded && airT>0.1 && (legs+armsLeft())>0; if(gliding) flopLatch=false;   /* still holding flop after a slick landing: it is not a belly flop until it is let go, but run off an edge and it is a glide again */
+  gliding = !biking && inp.flop && (!flopLatch || airT>0.3) && !dead && dizzy<=0 && !grounded && airT>0.1 && (legs+armsLeft())>0; if(gliding) flopLatch=false;   /* still holding flop after a slick landing: it is not a belly flop until it is let go, but run off an edge and it is a glide again */
   // Coming down out of a glide he lands like a skater, not like a sack. The moment he touches down he snaps upright, every part of him is carried forward at
   // the speed he was gliding, and the run picks up from that speed. Flop is still held at that moment (it is what was holding the glide), so it is not read
   // as a belly flop until it has been let go and pressed again.
@@ -1491,7 +1499,7 @@ function control(){
   if(slickT>0 && (dead || dizzy>0 || legs<2 || special || armorT>0 || limbsLost!==slickLost || impaled.length || anyGrab())){ slickT=0; flopLatch=false; }
   if(slickT>0){ const sp=Math.min(13,glideV.length()), k=sp/Math.max(0.1,glideV.length()), gx=glideV.x*k, gz=glideV.z*k, g=Math.min(1,(slickT>0.25?10:4)*DT);
     if(sp>1) T.body.applyImpulse({x:(gx-tv0.x)*g*B.mass*0.8,y:0,z:(gz-tv0.z)*g*B.mass*0.4},true);
-    if(sp>P.speed && Math.hypot(inp.x,inp.z)>0.15) runT=Math.max(runT,1+(sp-P.speed)/2); }
+    if(sp>P.speed && Math.hypot(inp.x,inp.z)>0.15) runT=Math.max(runT,0.4+(sp-P.speed)/2.6); }
   const flop = (inp.flop && !gliding && !flopLatch && !biking) || dead || dizzy>0;   /* on the bike he does not go limp */
   const jp = inp.jump && !prevJump; prevJump = inp.jump;
   grabCD-=DT; jumpCD-=DT;
@@ -1519,7 +1527,14 @@ function control(){
   // how much of a run it is: 0 at a walk (under 3 m/s), 1 flat out (8 m/s and up). Everything in the cycle blends between a walk and a run on this
   const gspd=Math.hypot(tv.x,tv.z); runK+=(Math.max(0,Math.min(1,(gspd-3)/5))+0.4*sprintK-runK)*0.12;   /* sprinting drives the stride past a normal run: higher knees, wider arm swing, elbows tighter */
   // cadence: longer legs take longer steps, so fewer of them. A step covers about 1.1 m at a walk and stretches to 2.3 m at a sprint (a run has both feet off the ground between steps)
-  phase += DT*(moving&&(grounded||legs===0)? Math.min(11,Math.max(3.6,Math.PI*gspd/(1.5+2.0*runK))) : 0);   /* slower feet: about two steps a second at a jog and three and a half flat out (they were three and a half and five, a blur) */
+  // ---- the stride ----
+  // A step has two parts. While a foot is down it has to travel back under him at exactly the speed the floor is going by, or it slides: that part is short
+  // (the foot can only reach so far ahead and behind) and gets shorter the faster he goes. The rest of the step the foot is in the air, coming forward. So the
+  // number of steps a second stays natural (2.3 at a walk, 3.2 at a jog, 4 flat out) and the speed comes from how far he flies between them, as it does for
+  // a real runner. Before, each leg swung evenly back and forth: the planted foot moved back at less than half the speed of the floor, so he skated.
+  { const rk=Math.min(1.15,runK), A=0.32+0.22*rk, arc=2*0.85*Math.sin(A), v=Math.max(0.6,gspd); let f=Math.min(4.1,1.9+0.19*v), sg=arc/v*f/2; if(sg>0.5){ f=Math.min(4.1,v/arc); sg=Math.min(0.5,arc/v*f/2); }
+    stride.A=A; stride.sg=Math.max(0.1,sg); stride.off=0.08+0.1*rk; stride.rk=rk;
+    phase += DT*(moving&&(grounded||legs===0)? Math.PI*f : 0); }   /* slower feet: about two steps a second at a jog and three and a half flat out (they were three and a half and five, a blur) */
   // joint targets
   { const ph=Math.sin(phase)>=0; // one pat per foot plant, alternating pitch left and right; slower, softer pats when crawling
     if(ph!==prevPh && !flop){ if(gait) pat(0.07,ph?300:255); else if(legs===0 && moving && grounded && armsLeft()>0) pat(0.045,200); }
@@ -1555,12 +1570,12 @@ function control(){
     switch(j.kind){
       case 'leg': if(gliding){ j.target.setFromAxisAngle(Zax,0.6*s).multiply(tmpQ.setFromAxisAngle(X,0.25)); k*=2; break; }
         if(grounded && !moving && !sliding){ j.target.setFromAxisAngle(Zax,0.03*s); k*=1.6; break; }   /* standing: feet a little apart, a touch ahead of the hips, held there firmly */
-        j.target.setFromAxisAngle(X, sliding? -1.35 : gait? s*Math.sin(phase)*(0.34+0.16*Math.min(1.15,runK))-(0.08+0.12*Math.min(1.15,runK))-slopeLean : grounded? s*swing : -0.7); if(gait){ k*=5; d*=2; boost=8; } break;   /* thigh: a 29° swing either way at a walk, 53° at a sprint, centred a little ahead of the hips and further ahead the faster he goes (a runner's knee drive) */   /* walking: the swing is centred ahead of the hips, so a foot reaches forward and plants instead of both trailing behind */
+        j.target.setFromAxisAngle(X, sliding? -1.35 : gait? -legAt(s).th-stride.off-slopeLean : grounded? s*swing : -0.7); if(gait){ k*=5; d*=2; boost=8; } break;   /* thigh: a 29° swing either way at a walk, 53° at a sprint, centred a little ahead of the hips and further ahead the faster he goes (a runner's knee drive) */   /* walking: the swing is centred ahead of the hips, so a foot reaches forward and plants instead of both trailing behind */
       case 'knee': if(gliding){ j.target.identity(); k*=2; break; }
         { const sw=Math.max(0,-s*Math.cos(phase)), st=Math.max(0,s*Math.cos(phase));   // sw: this leg is swinging forward; st: it is on the ground
           // knee: folds as the leg comes through (60° at a walk, 115° at a sprint, heel to haunch), is nearly straight at heel strike, then gives a little as it takes his weight
-          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (0.6+0.4*Math.min(1.15,runK))*Math.pow(sw,0.8)+0.12+(0.1+0.1*Math.min(1.15,runK))*Math.sin(Math.PI*st) :   /* (a smaller stride than before: at the slower cadence the legs had time to reach the full swing, and a full swing put his heels up by his ears) */ grounded? 0.1 : 1.0); }   /* standing: knees soft, not locked */ if(gait){ k*=4; d*=3.2; boost=4; } break;
-      case 'ankle': j.target.setFromAxisAngle(X, gait? -(0.28+0.2*runK)*s*Math.sin(phase)-0.25*Math.max(0,-s*Math.cos(phase))+slopeLean : 0); if(gait){ k*=3; boost=2; } else k*=0.8; break;   /* heel first as the foot lands, toe pointed as it pushes off, toe lifted clear as it swings through */
+          j.target.setFromAxisAngle(X, sliding? 0.15 : gait? (()=>{ const c=legAt(s); return c.dn? 0.1+0.16*Math.sin(Math.PI*c.w) : 0.1+(1.25+0.5*stride.rk)*Math.pow(Math.sin(Math.PI*c.w),0.7); })()   /* down: nearly straight, giving a little under his weight; in the air: folded right up as it comes through (heel toward haunch), so the foot clears the floor, and straight again to land */ :   /* (a smaller stride than before: at the slower cadence the legs had time to reach the full swing, and a full swing put his heels up by his ears) */ grounded? 0.1 : 1.0); }   /* standing: knees soft, not locked */ if(gait){ k*=4; d*=3.2; boost=4; } break;
+      case 'ankle': j.target.setFromAxisAngle(X, gait? (()=>{ const c=legAt(s); return (0.28+0.2*stride.rk)*c.th/stride.A-(c.dn?0:0.3*Math.sin(Math.PI*c.w))+slopeLean; })() : 0); if(gait){ k*=3; boost=2; } else k*=0.8; break;   /* heel first as the foot lands, toe pointed as it pushes off, toe lifted clear as it swings through */
       case 'arm':
         if(gliding){ j.target.setFromAxisAngle(Zax,1.45*s); k*=2.2; break; }
         if(climbing) j.target.setFromAxisAngle(X,-2.6+s*Math.sin(phase)*0.6);
@@ -1579,7 +1594,7 @@ function control(){
     }
     if(j.loose){ k*=0.12; d*=0.4; }
     if(flop){ k*=0.04; d*=0.3; }
-    if(grounded && !flop && !j.loose && !sliding && !climbing && !gliding && (j.kind==='leg' || j.kind==='knee' || j.kind==='ankle')){ servoJoint(j,gait?24:14); continue; }   /* on his feet, walking or standing: legs follow the stride exactly */
+    if(grounded && !flop && !j.loose && !sliding && !climbing && !gliding && (j.kind==='leg' || j.kind==='knee' || j.kind==='ankle')){ servoJoint(j,gait?38:14); continue; }   /* on his feet, walking or standing: legs follow the stride exactly */
     pdJoint(j,k,d,boost);
   }
   if(flop){ climbing=false;
@@ -1625,7 +1640,7 @@ function control(){
   if(climbing) return;
   // hover spring (springy legs); sits low on slides
   if(grounded && P.hover>0){
-    const f = ((biking?1.1+LEG+BK.up:sliding?0.85:gait?1.27+LEG-(0.03+0.03*runK)*Math.abs(Math.sin(phase)):1.26+LEG)-h)   /* He now rides 17 cm higher on his feet. The spring that holds him up always sagged that much under his weight, which left his hips lower than his legs are long: the legs could never straighten, so they were forever folded, jammed against the floor and thrown about. */*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
+    const f = ((biking?1.1+LEG+BK.up:sliding?0.85:gait?1.28+LEG-(0.03+0.07*runK)*Math.abs(Math.sin(phase)):1.26+LEG)-h)   /* He now rides 17 cm higher on his feet. The spring that holds him up always sagged that much under his weight, which left his hips lower than his legs are long: the legs could never straighten, so they were forever folded, jammed against the floor and thrown about. */*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
   if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
@@ -1659,8 +1674,8 @@ function control(){
     const RM=chaseZones.some(Z=>tp.x>Z.a-3 && tp.x<Z.b+2)?30:RUNMAX;   // on a chase run the pace keeps building, as in the first game
     const hs=Math.hypot(tv.x,tv.z), al0=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
     const sprB=3.5*sprintK+(biking?4.5:0);   /* the bike is worth 4.5 m/s over his run, before he sprints */
-    if(moving && al0>0.7 && (sprintK<0.02 || jumpHold>0.25) && hs>P.speed+sprB+2*Math.max(0,runT-1)) runT=Math.min(RM,1+(hs-P.speed-sprB)/2); // arriving faster than his run (off a slide, down a hill): the run picks up from that speed
-    const top=P.speed+sprB+2*Math.max(0,runT-1), along=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
+    if(moving && al0>0.7 && (sprintK<0.02 || jumpHold>0.25) && hs>P.speed+sprB+2.6*Math.max(0,runT-0.4)) runT=Math.min(RM,0.4+(hs-P.speed-sprB)/2.6); // arriving faster than his run (off a slide, down a hill): the run picks up from that speed
+    const top=P.speed+sprB+2.6*Math.max(0,runT-0.4),   /* the run starts to build after 0.4 s (it was a full second) and gains 2.6 m/s every second (it was 2) */ along=hs>0.1?(tv.x*inp.x+tv.z*inp.z)/(hs*Math.max(0.2,Math.hypot(inp.x,inp.z))):0;
     if((!moving && !biking) || along<-0.2) runT=0; else if(hs<top*0.55) runT=Math.max(0,runT-DT*6); else if(grounded && legs>0) runT=Math.min(RM,runT+DT*(1+sprintK));
     const want = new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(legs>0?top:P.speed);
     want.z*=suitSteer();   // a big suit sidesteps faster: the camera is further back and the track looks narrower, so the same stick push has to cover more ground
@@ -2328,7 +2343,7 @@ function resetProps(){
   crateSpots.forEach(makeCrate); barrelSpots.forEach(makeBarrel); mysterySpots.forEach(makeMystery); bikeSpots.forEach(makeBikeBox); ramSpots.forEach(makeBrick);
 }
 function shatter(c){
-  if(!c.alive) return; c.alive=false; if(c.bike){ sparks(V(c.body.translation()),40,1); bikeMount(); } else if(c.mystery) mysteryPop(V(c.body.translation()));
+  if(!c.alive) return; c.alive=false; if(c.bike){ sparks(V(c.body.translation()),40,1); bikeMount(); } else if(c.med) medHeal(V(c.body.translation())); else if(c.mystery) mysteryPop(V(c.body.translation()));
   else if(Math.abs(c.body.translation().x-T.body.translation().x)<14 && !dead){ const bp=c.body.translation(), tp2=T.body.translation();
     boxRun=goreClock<boxRunT?boxRun+1:1; boxRunT=goreClock+2.2; tone(0.08,700*Math.pow(1.122,Math.min(12,boxRun)),700*Math.pow(1.122,Math.min(12,boxRun)),0.09,'triangle');
     for(let k=0;k<7;k++){ const u=rnd(0.5,0.9); emit(bp.x,bp.y,bp.z,(tp2.x-bp.x)/u+rnd(-1,1),(tp2.y+0.3-bp.y)/u+3.5,(tp2.z-bp.z)/u+rnd(-1,1),0.045,u,2,pick([0xffe08a,0xffc04a,0xffffff])); }   // gold flies from the box to him
@@ -2491,20 +2506,36 @@ function updateCurls(dt){ let any=false;
 // There is nothing at the bottom to begin with. What collects there is only what has come through.
 // the lining of the shaft: stainless steel sheet. It reflects, but it is not perfect: grime sits in broad uneven patches that dull and darken it, it is
 // scratched, and it is darker where it meets a corner or the floor, where less light gets in and the dirt collects
+// The shaft is a calm, pale room: walls of soft blush pink with wide bands of pale turquoise, lit from within so they stay light all the way down, and a
+// turquoise shag carpet on the floor. Nothing in it is black or dark. What happens in it is not calm, and that is the joke.
 function pitWallM(){ if(pitWallM.m) return pitWallM.m;
-  return pitWallM.m=worn(new THREE.MeshStandardMaterial({color:0xd3d9e0,metalness:1,roughness:0.2,envMap:metalEnv,envMapIntensity:1.6,vertexColors:true}),{grime:0.47,scratch:0.4,scale:0.275}); }   /* the stains are twice the size they were, and a third fainter */
+  const m=new THREE.MeshStandardMaterial({color:0xffffff,metalness:0,roughness:0.62,envMap:metalEnv,envMapIntensity:0.25,vertexColors:true,emissive:0xffffff,emissiveIntensity:0.0}); m.defines={FH_NORIM:''};
+  m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*0.42;'); };   // the wall glows faintly in its own color
+  return pitWallM.m=m; }
+function pitWallCol(y,k,col){ const F=pitWallCol; if(!F.p){ F.p=new THREE.Color(0xffd3e4); F.a=new THREE.Color(0xbdf0ea); F.t=new THREE.Color(); }   /* (a function, not a constant: the levels are built before this line is reached) */
+  const u=0.5+0.5*Math.sin(y*0.62), e=u*u*(3-2*u); F.t.copy(F.p).lerp(F.a,e>0.72?(e-0.72)/0.28:0); col.push(F.t.r*k,F.t.g*k,F.t.b*k); }
+function pitCarpet(len,wid){ if(!pitCarpet.t){ const cv=document.createElement('canvas'); cv.width=cv.height=512; const c=cv.getContext('2d'); c.fillStyle='#39cfc4'; c.fillRect(0,0,512,512);
+    for(let i=0;i<9000;i++){ const x=Math.random()*512, y=Math.random()*512, L=7+Math.random()*13, a=Math.random()*6.283, v=Math.random(); c.strokeStyle=v<0.33?'rgba(140,240,230,0.55)':v<0.66?'rgba(40,190,180,0.55)':'rgba(90,225,214,0.6)'; c.lineWidth=1.3+Math.random()*1.6; c.lineCap='round';
+      c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(x+Math.cos(a)*L*0.5+3*(Math.random()-0.5),y+Math.sin(a)*L*0.5+3*(Math.random()-0.5),x+Math.cos(a)*L,y+Math.sin(a)*L); c.stroke(); }
+    const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
+    const cb=document.createElement('canvas'); cb.width=cb.height=256; const d=cb.getContext('2d'); d.fillStyle='#606060'; d.fillRect(0,0,256,256); for(let i=0;i<5000;i++){ const v=90+Math.random()*165|0; d.strokeStyle=`rgba(${v},${v},${v},0.7)`; d.lineWidth=1.5; const x=Math.random()*256, y=Math.random()*256, a=Math.random()*6.283; d.beginPath(); d.moveTo(x,y); d.lineTo(x+Math.cos(a)*7,y+Math.sin(a)*7); d.stroke(); }
+    const bt=new THREE.CanvasTexture(cb); bt.wrapS=bt.wrapT=THREE.RepeatWrapping;
+    pitCarpet.t=t; pitCarpet.b=bt; }
+  const t=pitCarpet.t.clone(), bt=pitCarpet.b.clone(); t.needsUpdate=bt.needsUpdate=true; t.repeat.set(len/2.2,wid/2.2); bt.repeat.set(len/1.1,wid/1.1);
+  const m=new THREE.MeshStandardMaterial({map:t,bumpMap:bt,bumpScale:3,roughness:1,metalness:0,vertexColors:true,emissive:0x1f9c93,emissiveIntensity:0.35}); m.defines={FH_NORIM:''}; return m; }
 function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(); scene.add(grp); sharp.push(grp);
   // The pit is dressed like the rest of the world: the bodies of its machines are glossy candy colors (teal, pink, yellow, lilac), and the shaft is lined
   // with pastel stripes. Everything that does the cutting is left as bright polished steel: gear teeth, saw discs, piston faces and studs, roller spikes, wires.
-  const pc=[0x35c9c0,0xff6fa8,0xffd166,0xb49cff].map(candy), PS=scissorM[0],
+  const pastel=hex=>{ const m=candy(hex); m.emissive=new THREE.Color(hex); m.emissiveIntensity=0.22; return m; }, pc=[0x4fd6cc,0xff9ccb,0xa8efe8,0xffc4de].map(pastel), PS=scissorM[0],   /* turquoise and pink only, each a little lit from within so none of it goes dark down the shaft */
+    PL=new THREE.MeshStandardMaterial({color:0xfff3f8,metalness:0.2,roughness:0.35,envMap:metalEnv,envMapIntensity:0.6,emissive:0xffe3ef,emissiveIntensity:0.35}),   /* pearl: for the hubs, bosses, nuts and the dished holes in the end plates, which were black and dark iron */
     PB=new THREE.MeshStandardMaterial({color:0xf4f7fb,metalness:1,roughness:0.28,envMap:metalEnv,envMapIntensity:1.8,emissive:0x8796a8,emissiveIntensity:0.3});   /* a brighter, satin steel for the saw discs and piston faces: deep in the shaft a mirror finish only shows the dark above it */
   { const wm=pitWallM(), H=RAV+1.5, yc=R.y-H/2+0.2; for(const [w,x,z,ry] of [[len,xm,-W+0.03,0],[2*W,R.a+0.03,0,Math.PI/2],[2*W,R.b-0.03,0,-Math.PI/2]]){ const g=new THREE.PlaneGeometry(w,H,Math.ceil(w/0.5),Math.ceil(H/0.5)), P=g.attributes.position, col=[];
-      for(let i=0;i<P.count;i++){ const ex=w/2-Math.abs(P.getX(i)), eb=P.getY(i)+H/2, k=(1-0.41*Math.exp(-ex/1.4))*(1-0.33*Math.exp(-eb/3.2))*(0.9+0.1*Math.sin(P.getX(i)*3.1+P.getY(i)*1.7)*Math.sin(P.getY(i)*2.3)); col.push(k,k,k); } g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+      for(let i=0;i<P.count;i++){ const ex=w/2-Math.abs(P.getX(i)), eb=P.getY(i)+H/2, k=(1-0.16*Math.exp(-ex/1.4))*(1-0.12*Math.exp(-eb/3.2)); pitWallCol(P.getY(i),k,col); }   /* only a soft shading into the corners now */ g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
       const o=new THREE.Mesh(g,wm); o.position.set(x,yc,z); o.rotation.y=ry; scene.add(o); }
-    // the floor of the shaft is the same steel sheet, darker toward all four walls   (the corner darkening on the walls and floor now reaches twice as far and is a third lighter)
+    // the floor of the shaft is a turquoise shag carpet (it was the same steel sheet as the walls)   (the corner darkening on the walls and floor now reaches twice as far and is a third lighter)
     { const g=new THREE.PlaneGeometry(len,2*W,Math.ceil(len/0.5),Math.ceil(2*W/0.5)), P=g.attributes.position, col=[];
-      for(let i=0;i<P.count;i++){ const e=Math.min(len/2-Math.abs(P.getX(i)),W-Math.abs(P.getY(i))), k=(1-0.41*Math.exp(-e/1.4))*(0.9+0.1*Math.sin(P.getX(i)*3.1+P.getY(i)*1.7)*Math.sin(P.getY(i)*2.3)); col.push(k,k,k); } g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-      const o=new THREE.Mesh(g,wm); o.rotation.x=-Math.PI/2; o.position.set(xm,R.y-RAV+0.03,0); o.receiveShadow=true; scene.add(o); } }
+      for(let i=0;i<P.count;i++){ const e=Math.min(len/2-Math.abs(P.getX(i)),W-Math.abs(P.getY(i))), k=(1-0.2*Math.exp(-e/1.2)); col.push(k,k,k); } g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+      const o=new THREE.Mesh(g,pitCarpet(len,2*W)); o.rotation.x=-Math.PI/2; o.position.set(xm,R.y-RAV+0.03,0); o.receiveShadow=true; scene.add(o); } }
   const wireM=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:0.1,envMap:metalEnv,envMapIntensity:2,emissive:0xbfd0dc,emissiveIntensity:0.5});
   const bar=(geo,m,x,y,z,rx=0,rz=0)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.x=rx; o.rotation.z=rz; grp.add(o); return o; };
   const near=(arr,v)=>arr.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
@@ -2565,12 +2596,12 @@ function ravineBuild(R){ const len=R.b-R.a, xm=(R.a+R.b)/2, grp=new THREE.Group(
   const drumG=new THREE.LatheGeometry(prof.map(([r,y])=>new THREE.Vector2(r,y)),28); drumG.rotateX(Math.PI/2);
   [23.2,25.3].forEach((d,ri)=>{ const y=R.y-d; let k=0; for(let x=R.a+(ri%2?1.45:0.75);x<R.b-0.4;x+=1.45,k++){ const r=new THREE.Group();
       const drum=new THREE.Mesh(drumG,pc[(k+ri*2)%4]); drum.castShadow=true; r.add(drum);
-      const sp=new THREE.InstancedMesh(cone,PS,NA*NI), bs=new THREE.InstancedMesh(boss,bossM,NA*NI), q1=new THREE.Quaternion(), one=new THREE.Vector3(1,1,1), zq=new THREE.Vector3(0,0,1); let n=0;
+      const sp=new THREE.InstancedMesh(cone,PS,NA*NI), bs=new THREE.InstancedMesh(boss,PL,NA*NI), q1=new THREE.Quaternion(), one=new THREE.Vector3(1,1,1), zq=new THREE.Vector3(0,0,1); let n=0;
       for(let a=0;a<NA;a++) for(let i=0;i<NI;i++){ const an=a/NA*Math.PI*2+i*0.26, c=Math.cos(an), sn=Math.sin(an), z=zAt(i); q1.setFromAxisAngle(zq,an-Math.PI/2);
         LM.compose(new THREE.Vector3(c*0.735,sn*0.735,z),q1,one); sp.setMatrixAt(n,LM); LM.compose(new THREE.Vector3(c*0.555,sn*0.555,z),q1,one); bs.setMatrixAt(n,LM); n++; }
-      const bl=new THREE.InstancedMesh(bolt,bossM,20); n=0; for(const sg of [-1,1]) for(let a=0;a<10;a++){ const an=a/10*Math.PI*2; LM.compose(new THREE.Vector3(Math.cos(an)*0.535,Math.sin(an)*0.535,sg*(E-0.02)),rq,one); bl.setMatrixAt(n++,LM); }
-      const hl=new THREE.InstancedMesh(holeG,M.black,10); n=0; for(const sg of [-1,1]) for(let a=0;a<5;a++){ const an=a/5*Math.PI*2+0.3; LM.compose(new THREE.Vector3(Math.cos(an)*0.335,Math.sin(an)*0.335,sg*(E-0.066)),sg>0?q1.identity():q1.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI),one); hl.setMatrixAt(n++,LM); }
-      for(const sg of [-1,1]){ const nut=new THREE.Mesh(nutG,bossM); nut.rotation.x=Math.PI/2; nut.position.z=sg*(E+0.005); r.add(nut); const key=new THREE.Mesh(keyG,toothM); key.position.set(0.09,0,sg*(E+0.012)); r.add(key); }   /* the key in the shaft is off-centre: it is what shows the drum is turning */
+      const bl=new THREE.InstancedMesh(bolt,PL,20); n=0; for(const sg of [-1,1]) for(let a=0;a<10;a++){ const an=a/10*Math.PI*2; LM.compose(new THREE.Vector3(Math.cos(an)*0.535,Math.sin(an)*0.535,sg*(E-0.02)),rq,one); bl.setMatrixAt(n++,LM); }
+      const hl=new THREE.InstancedMesh(holeG,PL,10); n=0; for(const sg of [-1,1]) for(let a=0;a<5;a++){ const an=a/5*Math.PI*2+0.3; LM.compose(new THREE.Vector3(Math.cos(an)*0.335,Math.sin(an)*0.335,sg*(E-0.066)),sg>0?q1.identity():q1.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI),one); hl.setMatrixAt(n++,LM); }
+      for(const sg of [-1,1]){ const nut=new THREE.Mesh(nutG,PL); nut.rotation.x=Math.PI/2; nut.position.z=sg*(E+0.005); r.add(nut); const key=new THREE.Mesh(keyG,PS); key.position.set(0.09,0,sg*(E+0.012)); r.add(key); }   /* the key in the shaft is off-centre: it is what shows the drum is turning */
       r.add(sp,bs,bl,hl);
       const body=kin(x,y,0,r,[RAPIER.ColliderDesc.cylinder(W-0.05,0.56).setRotation(rq).setFriction(1.4)]); sharp.push(r); R.rollers.push({body,x,y,dir:(k+ri)%2?1:-1,a:0}); } });
   R.yRoll=R.y-23.2; R.yOut=R.y-27.4; R.floor=R.y-RAV;
@@ -3268,6 +3299,33 @@ const trimM=new THREE.MeshStandardMaterial({color:0xe8ecf5,metalness:1,roughness
 // The gold goes first, so a hit shows: gold, then steel, then bunny.
 const armorPiece=(m,geo,x=0,y=0,z=0,par)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); if(par) par.add(o); return o; };
 const rivets=(par,r,y,n,m=trimM,s=0.022)=>{ for(let k=0;k<n;k++){ const a=k/n*Math.PI*2; armorPiece(m,new THREE.SphereGeometry(s,6,5),Math.cos(a)*r,y,Math.sin(a)*r,par); } };
+// ---- the first layer: leather ----
+// It used to be the steel pieces painted brown: a closed capsule a little shorter than his body, so his body came through both ends of it along a ragged line.
+// Now it is made as leather is: a vest that is an open tube with a rolled edge top and bottom, standing clear of his fur all the way round, laced up the front
+// and stitched down the sides; a cap with a rolled brim and seams over the crown; a shoulder pad and a wrapped shin guard, each with rolled edges and stitching.
+const leatherM=mailM.clone(); leatherM.color.set(0x9b6236); leatherM.metalness=0; leatherM.roughness=0.78; leatherM.envMapIntensity=0.25; leatherM.emissive.set(0x120a05); leatherM.side=THREE.DoubleSide;
+{ const cv=document.createElement('canvas'); cv.width=cv.height=256; const c=cv.getContext('2d'); c.fillStyle='#808080'; c.fillRect(0,0,256,256);
+  for(let i=0;i<2600;i++){ const x=Math.random()*256, y=Math.random()*256, r=1+Math.random()*3.2, v=Math.random()<0.5?70:176; c.fillStyle=`rgba(${v},${v},${v},0.16)`; c.beginPath(); c.ellipse(x,y,r,r*(0.5+Math.random()),Math.random()*3,0,7); c.fill(); }   // pebbled grain
+  for(let i=0;i<26;i++){ c.strokeStyle='rgba(40,40,40,0.25)'; c.lineWidth=0.7+Math.random()*1.4; c.beginPath(); let x=Math.random()*256, y=Math.random()*256; c.moveTo(x,y); for(let k=0;k<5;k++){ x+=(Math.random()-0.5)*50; y+=(Math.random()-0.5)*50; c.lineTo(x,y); } c.stroke(); }   // creases
+  const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,2); leatherM.bumpMap=t; leatherM.bumpScale=1.6; leatherM.roughnessMap=t; }
+const leatherDk=leatherM.clone(); leatherDk.color.set(0x5e3618); leatherDk.bumpMap=null; leatherDk.roughnessMap=null; leatherDk.roughness=0.7;
+const threadM=leatherM.clone(); threadM.color.set(0xf1e2bd); threadM.bumpMap=null; threadM.roughnessMap=null; threadM.roughness=0.9;
+const brassM=mailM.clone(); brassM.color.set(0xd9a441); brassM.roughness=0.3;
+function leatherPiece(slot){ const V2=(x,y)=>new THREE.Vector2(x,y), ring=(par,r,y,tube,m=leatherDk)=>{ const o=armorPiece(m,new THREE.TorusGeometry(r,tube,8,28),0,y,0,par); o.rotation.x=Math.PI/2; return o; };
+  const stitch=(par,pts)=>{ for(const [x,y,z,rz] of pts){ const o=armorPiece(threadM,new THREE.CapsuleGeometry(0.006,0.022,2,5),x,y,z,par); o.rotation.z=rz||0; } };
+  if(slot==='chest'){ const R=0.345, H=0.3, m=armorPiece(leatherM,new THREE.LatheGeometry([V2(R-0.012,-H),V2(R+0.012,-H*0.55),V2(R+0.018,0),V2(R+0.012,H*0.55),V2(R-0.012,H)],32),0,0.02,0);
+    ring(m,R-0.012,H,0.013); ring(m,R-0.012,-H,0.013); armorPiece(leatherDk,new THREE.CylinderGeometry(R+0.024,R+0.024,0.05,32,1,true),0,-0.02,0,m);                       // rolled edges top and bottom, and a belt
+    armorPiece(brassM,new THREE.BoxGeometry(0.07,0.06,0.02),0,-0.02,R+0.03,m);                           // buckle
+    for(let k=0;k<4;k++){ const y=0.07+k*0.055; for(const sg of [-1,1]){ const o=armorPiece(threadM,new THREE.CapsuleGeometry(0.007,0.075,2,5),0,y,R+0.017,m); o.rotation.z=sg*0.95; }   // lacing up the front
+      for(const sx of [-1,1]) armorPiece(brassM,new THREE.SphereGeometry(0.012,6,5),sx*0.038,y,R+0.012,m); }
+    for(const a of [Math.PI/2,-Math.PI/2]) for(let k=0;k<9;k++){ const y=-H+0.05+k*0.062; stitch(m,[[Math.cos(a)*(R+0.016),y,Math.sin(a)*(R+0.016)*0+0,0]]); m.children[m.children.length-1].position.set(Math.cos(a)*(R+0.016),y,0); }   // a seam down each side
+    return m; }
+  if(slot==='helm'){ const R=0.345, m=armorPiece(leatherM,new THREE.SphereGeometry(R,24,12,0,Math.PI*2,0,Math.PI*0.47),0,0.035,0); ring(m,R-0.002,0.04,0.013);                    // cap and rolled brim
+    for(const ry of [0,Math.PI/2]){ const o=armorPiece(leatherDk,new THREE.TorusGeometry(R+0.001,0.006,6,24,Math.PI),0,0.035,0,m); o.rotation.y=ry; }                              // seams over the crown
+    armorPiece(brassM,new THREE.SphereGeometry(0.03,10,8),0,R+0.035,0,m); return m; }
+  if(slot==='guardL' || slot==='guardR'){ const m=armorPiece(leatherM,new THREE.SphereGeometry(0.158,16,10,0,Math.PI*2,0,Math.PI*0.6),0,0.05,0); m.scale.set(1,0.9,1); ring(m,0.15,-0.048,0.009); return m; }
+  const R=0.152, H=0.11, m=armorPiece(leatherM,new THREE.LatheGeometry([V2(R-0.008,-H),V2(R+0.006,0),V2(R-0.008,H)],18),0,0,0); ring(m,R-0.008,H,0.009); ring(m,R-0.008,-H,0.009);
+  for(const y of [-0.045,0.045]){ armorPiece(leatherDk,new THREE.CylinderGeometry(R+0.01,R+0.01,0.028,18,1,true),0,y,0,m); armorPiece(brassM,new THREE.BoxGeometry(0.03,0.026,0.012),0,y,R+0.014,m); } return m; }
 const ARMOR=[
   // --- under-layer: steel ---
   ['chest1','torso',()=>{ const g=new THREE.CapsuleGeometry(0.345,0.3,6,16); g.scale(1,0.92,1); const m=armorPiece(mailM,g,0,0.03,0); rivets(m,0.35,0.12,10); rivets(m,0.35,-0.12,10); return m; }],
@@ -3399,7 +3457,7 @@ const halfMat=(m,t0)=>{ const k=m.uuid+':'+t0; if(halfMats[k]) return halfMats[k
 { const old=ARMOR.splice(0).sort((p,q)=>+p[0].match(/\d+$/)[0]-+q[0].match(/\d+$/)[0]);
   for(const e of old){ const t0=+e[0].match(/\d+$/)[0], slot=e[0].replace(/\d+$/,''), make=e[2];
     for(const half of [1,0]){ const n=2*t0-half, f=tierScale(n)/(t0>8?1+0.16*(t0-3):1), rad=({chest:0.5,helm:0.42,guardL:0.27,guardR:0.27,greaveL:0.26,greaveR:0.26})[slot]*tierScale(n);
-      ARMOR.push([slot+n,e[1],()=>{ const m=make(); if(half) m.traverse(c=>{ if(c.isMesh) c.material=halfMat(c.material,t0); }); m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0;
+      ARMOR.push([slot+n,e[1],()=>{ const m=n===1?leatherPiece(slot):make(); if(half && n!==1) m.traverse(c=>{ if(c.isMesh) c.material=halfMat(c.material,t0); }); m.scale.multiplyScalar(f); m.userData.p0=m.position.clone(); m.userData.rad=rad; m.userData.lift=0;
         // it grows on: each new piece starts as a speck and swells to size with a bounce, one after another when several come at once
         m.userData.s0=m.scale.clone(); m.userData.g=-growLag; growLag=Math.min(1.2,growLag+0.09); m.scale.setScalar(0.0001); return m; }]); } }
   ARMOR.sort((p,q)=>+p[0].match(/\d+$/)[0]-+q[0].match(/\d+$/)[0]); }   // handed out layer by layer, inside out
@@ -3668,18 +3726,54 @@ function bikeTick(){ if(!bike) return; const t=T.body.translation(), tv=T.body.l
   const want=air? Math.max(-0.7,Math.min(0.7,Math.atan2(tv.y,Math.max(3,hs))*0.5)) : Math.atan2(gf-gr,Math.max(0.2,Math.abs(xf-xr)))*(fx>=0?1:-1);
   bikePitch+=(want-bikePitch)*Math.min(1,DT*(air?5:16)); const y=air?ride:Math.max(gmid,ride-0.06);
   const qb=new THREE.Quaternion().setFromAxisAngle(Y,bikeYaw-Math.PI/2).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),bikePitch));
-  bike.rb.setNextKinematicTranslation({x:ox,y,z:oz}); bike.rb.setNextKinematicRotation(qb);
+  // ---- tricks ----
+  // In the air, hold FLOP and push a direction: forward is a front flip, back a backflip, either side a 360 that way, and no direction at all a barrel roll.
+  // He and the bike turn together about his middle, one full turn in six tenths of a second. Once started a trick carries on to the end of its turn even if the
+  // button is let go. Bring it all the way round before the wheels touch and a medical box drops on the track ahead; land part-way round and the bike takes a knock.
+  let ox2=ox, y2=y, oz2=oz; const tk=bike.trick||(bike.trick={type:null,ang:0,combo:0}); let qTrick=null;
+  if(air && !tk.type && inp.flop && (!isFinite(gmid) || ride-gmid>0.55) && tv.y>-9){ const im=Math.hypot(inp.x,inp.z), fw=im>0.3?(inp.x*fx+inp.z*fz)/im:0, sd=im>0.3?(inp.x*fz-inp.z*fx)/im:0;
+    tk.type=im<=0.3?'roll':Math.abs(fw)>=Math.abs(sd)?(fw>0?'front':'back'):(sd>0?'spinR':'spinL'); tk.ang=0; tone(0.12,520,880,0.08,'square'); }
+  if(tk.type){ if(air){ tk.ang+=DT*Math.PI*2/0.6;
+      if(tk.ang>=Math.PI*2){ bikeTrickDone(tk.type,++tk.combo); tk.type=null; tk.ang=0; } }
+    else { if(tk.ang>Math.PI*2*0.8) bikeTrickDone(tk.type,++tk.combo); else if(tk.ang>0.7){ hype('BAIL!'); bikeHit(1); if(!bike) return; tk.combo=0; } tk.type=null; tk.ang=0; }
+    if(tk.type){ const ax=tk.type==='front'||tk.type==='back'?new THREE.Vector3(fz,0,-fx):tk.type==='roll'?new THREE.Vector3(fx,0,fz):Y, sg=tk.type==='back'||tk.type==='spinL'?-1:1;
+      qTrick=new THREE.Quaternion().setFromAxisAngle(ax,sg*tk.ang); qb.premultiply(qTrick);
+      const off=new THREE.Vector3(ox-t.x,y-t.y,oz-t.z).applyQuaternion(qTrick); ox2=t.x+off.x; y2=t.y+off.y; oz2=t.z+off.z; } }
+  else if(!air) tk.combo=0;
+  bike.rb.setNextKinematicTranslation({x:ox2,y:y2,z:oz2}); bike.rb.setNextKinematicRotation(qb);
   // his body is held to the bike: square to it, leaning over the bars, and tipping with the frame as it noses up or down
-  { const qt=tmpQ.setFromAxisAngle(Y,bikeYaw).multiply(new THREE.Quaternion().setFromAxisAngle(X,0.3-Math.max(-0.12,Math.min(0.2,bikePitch*0.3)))), qe=qt.multiply(Q(T.body.rotation()).invert()); if(qe.w<0){ qe.x=-qe.x; qe.y=-qe.y; qe.z=-qe.z; qe.w=-qe.w; }
+  { const qt=tmpQ.setFromAxisAngle(Y,bikeYaw).multiply(new THREE.Quaternion().setFromAxisAngle(X,0.3-Math.max(-0.12,Math.min(0.2,bikePitch*0.3)))); if(qTrick) qt.premultiply(qTrick); const qe=qt.multiply(Q(T.body.rotation()).invert()); if(qe.w<0){ qe.x=-qe.x; qe.y=-qe.y; qe.z=-qe.z; qe.w=-qe.w; }
     const sn=Math.hypot(qe.x,qe.y,qe.z), ang=2*Math.atan2(sn,qe.w), k=sn>1e-5?Math.min(22,ang*24)/sn:0; T.body.setAngvel({x:qe.x*k,y:qe.y*k,z:qe.z*k},true); }
   // cranks: turning while he pedals (stick pushed, wheels down), easing to level when he coasts or flies, as a rider stands level on the pedals
   const pedal=!air && Math.hypot(inp.x,inp.z)>0.15; if(pedal) bikeCrank-=DT*Math.min(9.5,2.5+hs*0.5); else { const lv=Math.round(bikeCrank/Math.PI)*Math.PI; bikeCrank+=(lv-bikeCrank)*Math.min(1,DT*6); }
   bike.roll-=hs*DT/(BK.r*BK.K); for(const w of bike.wheels) w.rotation.z=bike.roll; bike.crank.rotation.z=bikeCrank; for(const pd of bike.pedals) pd.rotation.z=-bikeCrank-bikePitch;
-  for(const p of bike.pins){ const a=p.at(p.sd), aw=new THREE.Vector3(a.x,a.y,a.z).applyQuaternion(qb); aw.x+=ox; aw.y+=y; aw.z+=oz;
+  for(const p of bike.pins){ const a=p.at(p.sd), aw=new THREE.Vector3(a.x,a.y,a.z).applyQuaternion(qb); aw.x+=ox2; aw.y+=y2; aw.z+=oz2;
     const pb=p.part.body, pt=pb.translation(), hp=p.loc.clone().applyQuaternion(Q(pb.rotation())); hp.x+=pt.x; hp.y+=pt.y; hp.z+=pt.z; const pv=pb.linvel(), m=pb.mass();
     p.err=Math.hypot(aw.x-hp.x,aw.y-hp.y,aw.z-hp.z);
     const J={x:(1700*(aw.x-hp.x)-58*(pv.x-tv.x))*m*DT, y:(1700*(aw.y-hp.y)-58*(pv.y-tv.y))*m*DT, z:(1700*(aw.z-hp.z)-58*(pv.z-tv.z))*m*DT}; const jl=Math.hypot(J.x,J.y,J.z), cap=m*22; if(jl>cap){ J.x*=cap/jl; J.y*=cap/jl; J.z*=cap/jl; }
     pb.applyImpulseAtPoint(J,hp,true); T.body.applyImpulse({x:-J.x,y:-J.y,z:-J.z},true); } }
+// ---- medical boxes ----
+// A finished bike trick drops one on the track a little way ahead. Breaking it puts him back together: every limb that has come off and still exists whole is
+// back on, loose joints are firm again and the bruising is gone. (A limb that was sliced, ground down or minced cannot be put back.)
+const TRICK_NAME={front:'FRONT FLIP!',back:'BACKFLIP!',spinL:'360!',spinR:'360!',roll:'BARREL ROLL!'};
+function bikeTrickDone(type,combo){ hype(combo>1?TRICK_NAME[type].replace('!',' x'+combo+'!'):TRICK_NAME[type]); [0,0.07,0.14].forEach((d,i)=>setTimeout(()=>tone(0.16,660*Math.pow(1.26,i),660*Math.pow(1.26,i),0.12,'triangle'),d*1000));
+  const t=T.body.translation(), tv=T.body.linvel(), hs=Math.hypot(tv.x,tv.z)||1; let x=t.x+tv.x/hs*Math.max(7,hs*0.9)+(medN++%3)*1.3, z=Math.max(-W+1,Math.min(W-1,t.z+tv.z/hs*4)); x=Math.max(X0+2,Math.min(X1-3,x));
+  const gyx=gy(x); if(isFinite(gyx)){ makeMedBox([x,gyx+0.58,z]); sparks(new THREE.Vector3(x,gyx+0.6,z),20,0.7); } }
+let medN=0;
+function makeMedBox([x,y,z]){ const h=0.5, rb=dynBox(x,y,z,h,h,h,M.crate,0.15), col=rb.collider(0);
+  if(!makeMedBox.m){ const cv=document.createElement('canvas'); cv.width=cv.height=256; const c=cv.getContext('2d'); c.fillStyle='#ffffff'; c.fillRect(0,0,256,256); c.strokeStyle='#ff8fbf'; c.lineWidth=22; c.strokeRect(11,11,234,234);
+    c.fillStyle='#19c9bd'; c.fillRect(100,48,56,160); c.fillRect(48,100,160,56);   // a turquoise cross on white
+    const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; makeMedBox.m=new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.4,roughness:0.4,metalness:0.1,envMap:metalEnv,envMapIntensity:0.6}); }
+  const m=links[links.length-1].mesh; m.geometry=boxGeo; m.scale.setScalar(2*h); m.material=makeMedBox.m;
+  col.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); col.setContactForceEventThreshold(rb.mass()*0.5/DT);
+  const pr={type:'crate',body:rb,mesh:m,col,h,alive:true,med:true,born:goreClock}; props.push(pr); propByCol.set(col.handle,pr); return pr; }
+function medHeal(pos){ for(let k=0;k<26;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(3,8),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),2,pick([0x35e0d2,0xffffff,0xff9ccb]));
+  { const t=T.body.translation(); if(dead || Math.hypot(t.x-pos.x,t.z-pos.z)>6) return; } let n=0;   /* it only works on him if he is the one who broke it */
+  for(const jr of B.joints){ if(jr.loose && !jr.broken){ jr.loose=false; n++; } if(!jr.broken) continue; const C=jr.child, cut=cutOf.get(C.mesh);
+    if(C.mincedStep!=null || C.grate>0.3 || C.impaled || (cut && cut.defs && cut.defs.length) || !chain(T).includes(jr.parent)) continue; reattach(jr); n++; }
+  for(const p of B.list){ if(p.dmg){ p.dmg=0; if(p.base && p.mesh.material.color) p.mesh.material.color.copy(p.base); } }
+  if(bike){ bikeUnpin(); bikePins(); }
+  hype(n?'PATCHED UP!':'FEELING FINE!'); [0,0.09,0.18,0.3].forEach((d,i)=>setTimeout(()=>tone(0.22,523*Math.pow(1.19,i),523*Math.pow(1.19,i),0.12,'sine'),d*1000)); armorHud(); }
 function mysteryPop(pos){ const r=Math.random(), t=T.body.translation(), near=Math.hypot(t.x-pos.x,t.z-pos.z)<5;
   for(let k=0;k<16;k++) emit(pos.x,pos.y,pos.z,rnd(-3,3),rnd(4,9),rnd(-3,3),rnd(0.04,0.08),rnd(0.8,1.4),1,pick([0xffd166,0xffffff,0xff5d8f]));
   if(near && armor.length<ARMOR.length){ // you never know what is in the box: usually one layer, sometimes more, now and then the lot
@@ -4021,10 +4115,10 @@ function frameBody(now){
   { // the buttons say what they will do right now: at a wall GRAB becomes CLIMB, in the air FLOP becomes GLIDE, and a short hint spells out the wall
     const w=!dead && !climbing && WALLS.find(w=>tp.x>w.x-2.4 && tp.x<w.x+0.5 && tp.y<w.top+0.9), air=!dead && !grounded && airT>0.1;
     const rt=dead && deadT>0.6 && !pending;
-    const st=(w?1:0)+(air?2:0)+(climbing?4:0)+(rt?8:0); if(st!==btnState){ btnState=st; const gb=$('grabB'), fb=$('flopB'), hi=$('hint');
+    const st=(w?1:0)+(air?2:0)+(climbing?4:0)+(rt?8:0)+(biking?16:0); if(st!==btnState){ btnState=st; const gb=$('grabB'), fb=$('flopB'), hi=$('hint');
       gb.firstChild.textContent=(w||climbing)?'CLIMB':'GRAB'; gb.lastChild.textContent=(w||climbing)?'keep holding':'hold = climb'; gb.classList.toggle('hot',!!w);
       { const jb=$('jumpB'), rn=sprintK>0.5; jb.firstChild.textContent=rn?'RUN':'JUMP'; jb.lastChild.textContent=rn?'keep holding':'hold = run'; }
-      fb.firstChild.textContent=air?'GLIDE':'FLOP'; fb.lastChild.textContent=air?'hold':'in air = glide';
+      fb.firstChild.textContent=biking?'TRICK':air?'GLIDE':'FLOP'; fb.lastChild.textContent=biking?'in air + direction':air?'hold':'in air = glide';
       hi.textContent=rt?(matchMedia('(pointer:coarse)').matches?'Tap JUMP to retry now':'Space: retry now'):matchMedia('(pointer:coarse)').matches?'Hold GRAB to climb':'Hold E (or Shift) to climb'; hi.classList.toggle('on',!!w||rt); } }
   tickComets(dt);
   { const L=levels[level]; L.carrot.rotation.y += dt*1.5; L.carrot.position.y = L.goal.y + Math.sin(now/400)*0.12; }
