@@ -51,7 +51,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <div id="hud">
   <div id="ttl"><h1>Flop Hop <small id="modeT"></small></h1><div id="by">Designed by Andrew Trask</div></div>
   <span class="chip" id="lvl">Level 1</span>
-  <span class="chip" id="time">0.0s</span>
+  <span class="chip" id="time">0s</span>
   <span class="chip" id="fails">Deaths 0</span>
   <span class="chip" id="car" title="Golden carrots found on this level">🥕 0/3</span>
   <span class="sp"></span>
@@ -97,7 +97,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <div id="keys">Move: WASD / arrows · Jump: Space (hold: run) · Grab + climb: hold E or Shift · Flop: hold F (in the air: glide) · R: checkpoint</div>
 
 <style>
-#vhs{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;mix-blend-mode:multiply;image-rendering:pixelated;background-repeat:no-repeat,repeat;
+#vhs{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;mix-blend-mode:overlay;image-rendering:pixelated;background-repeat:no-repeat,repeat;
   /* the tube look is at full strength at the edges and corners and fades toward the middle, where it is 15% as strong */
   -webkit-mask-image:radial-gradient(ellipse farthest-corner at center,rgba(0,0,0,.15) 20%,#000 85%);mask-image:radial-gradient(ellipse farthest-corner at center,rgba(0,0,0,.15) 20%,#000 85%);}
 body.edgy #vhs{display:block}
@@ -237,7 +237,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-1802'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261229-2152'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -802,14 +802,14 @@ const slideCols = new Set();
   const PAL=[{g:0x3596f2,r:0x2a84e0,deep:0x1f72cc},   /* level one's stucco is turquoise now (it was mint, which the warm key turned olive) */ {g:0xcbbcf5,r:0xa893e6,deep:0x917bd6},{g:0xf8c1a4,r:0xf0a480,deep:0xe08d68}];
   const B3={wood:{pos:[],uv:[]},stone:{pos:[],uv:[],col:[]},stoneF:{pos:[],uv:[],col:[]},brass:{pos:[],uv:[]}};
   // a quad goes to one of the three finishes. Floors are mapped from above (boards run along the course); everything upright is mapped from the side
-  const quad=(a,b,cc,d,kind,hex,flat,uo=0,vo=0)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); o.uv.push(v[0]/9+uo,v[2]/9+vo);   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
+  const quad=(a,b,cc,d,kind,hex,flat,uo=0,vo=0,tr=null)=>{ const o=B3[kind]; if(hex!==undefined) c.setHex(hex); for(const v of [a,b,cc,a,cc,d]){ o.pos.push(...v); if(tr) o.uv.push(v[2]/9+uo,vo+(v[0]-tr[0])/tr[1]*0.05); else o.uv.push(v[0]/9+uo,v[2]/9+vo);   /* tr: a stair tread. Its boards run across the stair, the way real treads are laid, and the tread is exactly one board deep, front edge to back, so no joint runs along the middle of a step */   /* one tile of boards covers 9 m: boards 45 cm wide and 4.5 m long. The stone takes no mapping at all: its pattern comes from where it is in the world */ if(o.col) o.col.push(c.r,c.g,c.b); } };
   for(const {ax,ay,bx,by,kind,lv} of segs){ const dx=bx-ax, dy=by-ay; if(Math.hypot(dx,dy)<1e-4) continue; const p=PAL[lv%PAL.length];
     const riser=dx<1e-6;
     if(kind==='s') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'brass');                                    // slides: a sheet of polished brass
     else if(kind==='v') quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',0x2a2c33,!riser);                 // the dark strips: black marble
     else if(riser) quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'stone',Math.abs(dy)>5?p.deep:p.r);            // risers and drops: the level's marble, a shade down
     else { const tread=dx<1.6 && Math.abs(dy)<1e-3, h1=Math.abs(Math.sin(ax*12.9898+ay*78.233)*43758.5453)%1, h2=Math.abs(Math.sin(ax*39.346+ay*11.135)*24634.6345)%1;   /* a stair tread: a short level strip. Left as it was, every tread is the next 80 cm of the same dozen boards, so all the treads of a flight look alike. Each tread now takes its boards from somewhere else in the floor: slid a random way along their length and over by a whole number of boards */
-      quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true,tread?h1:0,tread?Math.floor(h2*20)*0.05:0); }                                  // everything he walks on: blond boards
+      quad([ax,ay,W],[bx,by,W],[bx,by,-W],[ax,ay,-W],'wood',undefined,true,tread?h1:0,tread?Math.floor(h2*20)*0.05:0,tread?[ax,dx]:null); }                                  // everything he walks on: blond boards
     if(!riser){ // the walls are built of slabs, 4 m wide and 5 m deep
       const nx=Math.max(1,Math.ceil(dx/4)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
         for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stoneF',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
@@ -1974,7 +1974,7 @@ try{
             if(sm.r>0.02){ bR=cocAt(sm.g/sm.r*50.); if(bR>0.6){ float acc=f; for(int i=1;i<=12;i++){ float fi=float(i), a=fi*2.39996; acc+=min(texture2D(tBlob,vUv+vec2(cos(a),sin(a))*sqrt(fi/12.)*bR*px).r,1.); } f=acc/13.; } } }
           if(aoK>0.){ float metal, ao=occl(vUv,metal); float k=aoK*mix(0.62,1.,metal)*ao; c*=mix(vec3(1.),mix(vec3(0.34,0.13,0.10),vec3(0.),0.35+0.65*metal),k); }   /* where things meet and shut out the light the dark is a deep mahogany, not grey (on metal it stays neutral) */
           c+=min(flare(vUv,flP[0],flC[0])+flare(vUv,flP[1],flC[1])+flare(vUv,flP[2],flC[2]),vec3(3.)); c=mix(c,vec3(1.4,1.3,1.15),clamp(flash,0.,0.85));
-          { float cr=length((vUv-0.5)*2.)*0.70710678; c*=mix(1.,gain,mix(0.15,1.,clamp((cr-0.2)/0.65,0.,1.))); }   /* the light the mask takes is put back only where the mask is: all of it at the edges, 15% of it in the middle */
+          { float cr=length((vUv-0.5)*2.)*0.70710678; c*=mix(1.,gain,0.6*mix(0.15,1.,clamp((cr-0.2)/0.65,0.,1.))); }   /* 60% of it now: the mask no longer takes light from the bright half of the picture (see crtBuild), so less needs putting back */   /* the light the mask takes is put back only where the mask is: all of it at the edges, 15% of it in the middle */
             // the phosphor mask on top of the picture takes light away; this puts it back
           float fx=min(texture2D(tBlob,vUv+vec2(px.x,0.)).r,1.)-min(texture2D(tBlob,vUv-vec2(px.x,0.)).r,1.);
           float fy=min(texture2D(tBlob,vUv+vec2(0.,px.y)).r,1.)-min(texture2D(tBlob,vUv-vec2(0.,px.y)).r,1.);
@@ -2012,7 +2012,10 @@ function crtBuild(){ const el=$('vhs'); if(!el) return; const dpr=Math.max(1,win
   const cv=document.createElement('canvas'); cv.width=TW; cv.height=TH; const g=cv.getContext('2d'), im=g.createImageData(TW,TH), d=im.data;
   const share=(a,b,per,lo,hi)=>{ let t=0; for(let k=Math.floor(a/per)-1;k<=Math.floor(b/per)+1;k++){ const s0=Math.max(a,k*per+lo*per), s1=Math.min(b,k*per+hi*per); if(s1>s0) t+=s1-s0; } return t/(b-a); };   // how much of [a,b] lies in the band lo..hi of each period
   const col=[], row=[]; for(let x=0;x<TW;x++) col.push([0,1,2].map(c=>keep+(1-keep)*share(x,x+1,px,c/3,(c+1)/3))); for(let y=0;y<TH;y++) row.push(gap+(1-gap)*share(y,y+1,py,0,lit));
-  for(let y=0;y<TH;y++) for(let x=0;x<TW;x++){ const i=(y*TW+x)*4; d[i]=255*row[y]*col[x][0]; d[i+1]=255*row[y]*col[x][1]; d[i+2]=255*row[y]*col[x][2]; d[i+3]=255; }
+  for(let y=0;y<TH;y++) for(let x=0;x<TW;x++){ const i=(y*TW+x)*4; d[i]=127.5*row[y]*col[x][0]; d[i+1]=127.5*row[y]*col[x][1]; d[i+2]=127.5*row[y]*col[x][2]; d[i+3]=255; }
+  // The tile is laid over the picture with the 'overlay' blend, at half its old values. For the darker half of the picture that is exactly what it was (the
+  // stripes and lines take the same share of the light). Above middle grey the mask lets go, and at full white it takes nothing: on a real tube a brighter
+  // beam makes a fatter spot that spills over the stripes and closes the gaps between scan lines, so highlights burn through the mask instead of being ruled by it.
   g.putImageData(im,0,0);
   el.style.backgroundImage='radial-gradient(ellipse 106% 106% at center,transparent 52%,rgba(0,0,0,.63)),url('+cv.toDataURL()+')';
   el.style.backgroundSize='100% 100%,'+(TW/dpr)+'px '+(TH/dpr)+'px';
@@ -2245,7 +2248,7 @@ function gib(){
 }
 
 // --- crates and barrels ---
-const props=[], propByCol=new Map(), debris=[];
+const props=[], propByCol=new Map(), debris=[]; let bitRun=0, bitRunT=0;
 const barrelM=mat(0xd8263b), bandM=mat(0xf2efe6), lidM=mat(0x3a1418);
 function removeBody(b,mesh){
   clearGrabOn(b);
@@ -2328,7 +2331,7 @@ function shatter(c){
       .setLinvel(rnd(-3,3),rnd(1,4),rnd(-3,3)).setAngvel({x:rnd(-6,6),y:rnd(-6,6),z:rnd(-6,6)}));
     harmlessCols.add(world.createCollider(RAPIER.ColliderDesc.cuboid(h*rnd(0.4,0.9),h*rnd(0.2,0.5),h*rnd(0.4,0.9)).setDensity(0.5).setCollisionGroups(G_WORLD),rb).handle);
     const m=new THREE.Mesh(boxGeo,cm); m.scale.set(h*1.3,h*0.7,h*1.3); m.castShadow=true; scene.add(m);
-    links.push({body:rb,mesh:m}); debris.push({body:rb,mesh:m,t:9});
+    links.push({body:rb,mesh:m}); debris.push({body:rb,mesh:m,t:14,bit:1,age:0,hex:ch});   /* a piece of a box: it can be picked up (see the debris loop) */
   }
   for(let k=0;k<22;k++) emit(pos.x,pos.y,pos.z,rnd(-4,4),rnd(1,5),rnd(-4,4),rnd(0.03,0.07),rnd(0.8,1.6),1,pick([ch,ch,0xffffff,0xfff3c4]));
   popText(pos,pick(['POP!','BONK!','SMASH!','KAPOW!'])); sfx.crunch();
@@ -3742,7 +3745,14 @@ function updateGore(dt){
   for(const s of saws) s.rotation.y+=dt*5.5*s.userData.dir; // was 14 rad/s: with 14 teeth that moved half a tooth per frame, so the blade looked frozen
   flash.intensity*=Math.exp(-dt*9);
   for(let i=timers.length-1;i>=0;i--){ timers[i].t-=dt; if(timers[i].t<=0){ const f=timers[i].f; timers.splice(i,1); f(); } }
-  for(let i=debris.length-1;i>=0;i--){ debris[i].t-=dt; if(debris[i].t<=0){ removeBody(debris[i].body,debris[i].mesh); debris.splice(i,1);} }
+  // Pieces of broken boxes are picked up as he runs over them. They count for nothing: a little rising chime, a sparkle, and the piece is gone. A piece cannot
+  // be picked up for its first 0.7 s, or every box would vanish whole the moment he broke it.
+  { const tp=dead||replay?null:T.body.translation(); bitRunT-=dt; if(bitRunT<=0) bitRun=0;
+    for(let i=debris.length-1;i>=0;i--){ const d=debris[i]; d.t-=dt; let gone=d.t<=0;
+      if(!gone && d.bit && tp && (d.age+=dt)>0.7){ const q=d.body.translation(), dx=q.x-tp.x, dz=q.z-tp.z, dy=q.y-tp.y; if(dx*dx+dz*dz<1.1 && dy<0.5 && dy>-2){ gone=true;   /* within about a metre of him, at his feet */
+          bitRun=Math.min(10,bitRun+1); bitRunT=1.2; const f=1250*Math.pow(1.06,bitRun); tone(0.07,f,f*1.5,0.05,'sine'); tone(0.12,f*2,f*2,0.025,'triangle');
+          for(let k=0;k<7;k++) emit(q.x,q.y+0.05,q.z,rnd(-1.4,1.4),rnd(1.5,4.2),rnd(-1.4,1.4),rnd(0.025,0.05),rnd(0.35,0.7),2,pick([0xffffff,0xfff3c4,0xffe08a,d.hex])); } }
+      if(gone){ removeBody(d.body,d.mesh); debris.splice(i,1); } } }
   for(let i=gush.length-1;i>=0;i--){ const g=gush[i]; g.t-=dt; g.tt+=dt; if(g.t<=0){ gush.splice(i,1); continue; }
     const q=Q(g.part.body.rotation()), pos=V(g.part.body.translation()).add(g.local.clone().applyQuaternion(q));
     const dir=(g.dirL||g.local).clone().normalize().applyQuaternion(q), pulse=Math.sin(g.tt*16)>0?1:0.25;
@@ -3943,7 +3953,7 @@ function frameBody(now){
   { const G=levels[level].goal; if(!done && !dead && (V(bp).distanceTo(G)<1.6 || (bp.x>G.x-0.4 && bp.x<G.x+14 && bp.y>G.y-3 && bp.y<G.y+25))){ done=true; showWin(); }
     // and nothing leaves the world: far past the end, or far above the track, he goes back to the last flag
     if(!done && !dead){ const g0=gy(bp.x); if(bp.x>G.x+30 || bp.x<levels[level].x0-40 || (isFinite(g0) && bp.y>g0+90) || bp.y>G.y+400) respawn(true); } }
-  if(t0!==null && !done){ const tx=(simT-t0).toFixed(1)+'s'; if(tx!==hudT){ hudT=tx; $('time').textContent=tx; } }
+  if(t0!==null && !done){ const tx=Math.floor(simT-t0)+'s';   /* whole seconds while running: the tenths were a flicker nobody could read. The finish screen still gives the tenth */ if(tx!==hudT){ hudT=tx; $('time').textContent=tx; } }
   { const sc=Math.floor(simT); if(sc!==hudS){ hudS=sc; $('tc').textContent=`00:${String(Math.floor(sc/60)).padStart(2,'0')}:${String(sc%60).padStart(2,'0')}`; } }
   { const a=Math.min(1,acc/DT), b=1-a;
     for(const l of links){ const c=l.c, p=l.p, m=l.mesh;
@@ -4099,9 +4109,9 @@ function hookFrame(dt,tp){ if(hookLevel!==level || hookPg!==pg()){ hookLevel=lev
   if((barT+=dt)>0.25){ barT=0; const L=levels[level]; bar.style.width=(Math.max(0,Math.min(1,(tp.x-L.x0)/(L.goal.x-L.x0)))*100).toFixed(1)+'%'; } }
 let hookPg=null;
 function setLevel(l){ level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true);
-  $('fails').textContent=failWord()+'0'; $('time').textContent='0.0s'; $('lvl').textContent='Level '+(l+1);
+  $('fails').textContent=failWord()+'0'; $('time').textContent='0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
