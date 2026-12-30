@@ -265,7 +265,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261229-2343'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261230-1351'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1496,6 +1496,7 @@ function pdJoint(j,k,d,boost=1){
 }
 
 let inPit=false, pitFocus=new THREE.Vector3();
+const CAM_YAW=0.25;   // radians the camera is swung behind him from a square side view (0 = the old flat view)
 let camPan=0, lastX=0, camChase=0, gliding=false, wings=null, btnState=-1, lurchCD=0, lastTripX=0;
 let camV=0, camGy=0;
 let camSide=0; // 0: camera ahead of him as usual, 1: swung back to the open side of a spike wall
@@ -4240,6 +4241,10 @@ function frameBody(now){
   // more, up to a third of the way from the centre of the screen to its edge at 18 m/s and over. (This is on top of the lead the camera always had.)
   { const k=inPit||dead?0:Math.max(0,Math.min(1,(Math.abs(camV)-8)/10)), halfW=Math.max(4,want.z-tp.z*0.5)*Math.tan(cam.fov*Math.PI/360)*cam.aspect; camPan+=(Math.sign(camV)*k*0.33*halfW-camPan)*(1-Math.exp(-dt*1.8)); want.x+=camPan; }
   { const ZO=0.15; want.x+=(tp.x+camPan+lead*0.8-want.x)*ZO; want.y+=(tp.y+0.6-want.y)*ZO; want.z+=(tp.z*0.5-want.z)*ZO; }   /* 15% closer to him, along the line of sight */
+  // The camera stands a little behind him and looks slightly up the track, about 14 degrees off a square side view. Seen square-on, a step toward or away
+  // from the camera hardly moves him on screen, so it is hard to tell which lane he is in; seen from a little behind, the same step moves him across the
+  // picture, the boards run away into it, and what is ahead is seen in depth. He stays where he was on screen: the camera swings round the point it looks at.
+  if(!inPit) want.x-=Math.max(4,want.z-tp.z*0.5)*Math.tan(CAM_YAW)*(1-0.6*camChase);
   camPos.lerp(want,1-Math.exp(-dt*(4+Math.min(5,Math.abs(camV)*0.25)))); cam.position.copy(camPos);
   if(shake>0){ cam.position.x+=(Math.random()-.5)*shake; cam.position.y+=(Math.random()-.5)*shake; shake=Math.max(0,shake-dt*2.2); }
   look.lerp(new THREE.Vector3(tp.x+camPan+lead*0.8+(portrait?0.3:1.5)-camChase*(portrait?2:4.5),(inPit?tp.y:cy*0.6+tp.y*0.4)+0.6,tp.z*0.5),1-Math.exp(-dt*6)); cam.lookAt(look);
