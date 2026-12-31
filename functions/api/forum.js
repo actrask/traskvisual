@@ -686,6 +686,16 @@ export async function onRequestPost(ctx) {
       const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = Array.from(crypto.getRandomValues(new Uint8Array(10)), (x) => A[x % A.length]).join('');
       await db.prepare('UPDATE fm_members SET otc = ?, otc_ts = ? WHERE id = ?').bind(await sha('otc:' + code), Date.now(), m.id).run(); return json({ handle: m.handle, code, good_for_hours: 72 });
     }
+    if (b.askmusic) { // a regular opens a thread asking the board about music, then some members answer with songs
+      const all = (await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND life IS NOT NULL").all()).results, m = wpick(all.map((x) => [x, 1 + (x.e || 3)]));
+      const o = parse(await ask(env, `You are writing one new thread on the Off-Topic board of the readers' board of Xar and Driver, as a member. This is a work of fiction; stay inside it.\n\nWHO YOU ARE:\n${card(m)}\n\n${MUSIC}\n\n${RULES}`, `Start a thread asking the board what songs they love: ${clean(b.askmusic, 300)}. Name one of your own in passing (an invented song of this world; never a real artist or song) and say where it comes from in your life. 50 to 110 words. The title must contain the word "song" or "songs" and be under 70 characters.\n\nReply with JSON only: {"title": "...", "body": "..."}`, 1800));
+      if (!o || !o.title || !o.body) return json({ error: 'no thread' });
+      const now = Date.now(), tid = (await db.prepare('INSERT INTO fm_threads (board, title, member, created, last_ts, last_member, replies) VALUES (?,?,?,?,?,?,0)').bind('offtopic', clean(o.title, 90), m.id, now, now, m.id).run()).meta.last_row_id;
+      const pid = (await db.prepare('INSERT INTO fm_posts (thread, member, body, ts) VALUES (?,?,?,?)').bind(tid, m.id, clean(o.body, MAX_BODY), now).run()).meta.last_row_id;
+      await db.prepare('UPDATE fm_members SET posts = posts + 1 WHERE id = ?').bind(m.id).run();
+      const so = await draftSong(env, m, null, clean(o.body, MAX_BODY)).catch(() => null); if (so) await saveSong(db, so, pid, m.id, 1);
+      b.songs = tid;
+    }
     if (b.songs) { const o = []; for (let i = 0; i < Math.min(+b.n || 4, 8); i++) { const r = await turn(env, request, db, { thread: +b.songs, song: true }).catch((e) => ({ error: e.message })); o.push(r && (r.by ? r.by + (r.song ? ' +song' : '') : r.error)); } return json({ songs: o }); }
     if (b.intro) { const o = []; for (let i = 0; i < 6; i++) { const r = await daily(env, request, db, i === 0 && !(await db.prepare("SELECT 1 FROM fm_members WHERE newbie = 1").first())).catch((e) => ({ error: e.message })); o.push(r); if (!r || r.intro || r.error || r.intro_failed) break; } return json({ steps: o }); }
     if (b.staffer) { const r = await turn(env, request, db, { staffer: true, thread: +b.thread || undefined }).catch((e) => ({ error: e.message })); return json(r || { nothing: true }); }
