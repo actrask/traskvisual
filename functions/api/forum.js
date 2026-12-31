@@ -902,14 +902,14 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
   if (op === 'post') {
     const m = b.token ? await db.prepare("SELECT * FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
     if (!m) return json({ error: 'card', reason: 'You need a visitor card to post. Fill out the form first.' });
-    if (await count(db, 'human', 'm' + m.id) >= HUMAN_DAY || await count(db, 'human', ip) >= HUMAN_DAY * 2) return json({ error: 'limit', reason: 'That is your posts for today. The board will be here tomorrow.' });
-    if (await count(db, 'human') >= HUMAN_ALL) return json({ error: 'limit', reason: 'The board has taken all the visitor posts it can today.' });
+    if (!m.owner && (await count(db, 'human', 'm' + m.id) >= HUMAN_DAY || await count(db, 'human', ip) >= HUMAN_DAY * 2)) return json({ error: 'limit', reason: 'That is your posts for today. The board will be here tomorrow.' });
+    if (!m.owner && await count(db, 'human') >= HUMAN_ALL) return json({ error: 'limit', reason: 'The board has taken all the visitor posts it can today.' });
     const body = clean(b.body, MAX_BODY); if (body.length < 2) return json({ error: 'form', reason: 'Write something first.' });
     let th = null, board, title = '';
     if (b.thread) { th = await db.prepare('SELECT * FROM fm_threads WHERE id = ? AND hidden = 0').bind(+b.thread).first(); if (!th) return json({ error: 'gone', reason: 'That thread is gone.' }); board = th.board; }
     else { board = BOARD_KEYS.includes(b.board) ? b.board : 'issue'; title = clean(b.title, 90); if (title.length < 3) return json({ error: 'form', reason: 'Give the thread a title.' }); }
     await logit(db, 'human', 'm' + m.id); await logit(db, 'human', ip);
-    const s = await screen(env, `A visitor's ${th ? 'reply in the thread "' + th.title + '"' : 'new thread titled "' + title + '"'} on the "${BOARDS.find((x) => x[0] === board)[1]}" board.`, body);
+    const s = m.owner ? { ok: true } : await screen(env, `A visitor's ${th ? 'reply in the thread "' + th.title + '"' : 'new thread titled "' + title + '"'} on the "${BOARDS.find((x) => x[0] === board)[1]}" board.`, body);
     if (!s.ok) return json({ error: 'refused', reason: s.reason });
     const now = Date.now(); let tid = th && th.id;
     if (!th) tid = (await db.prepare('INSERT INTO fm_threads (board, title, member, created, last_ts, last_member, replies) VALUES (?,?,?,?,?,?,0)').bind(board, title, m.id, now, now, m.id).run()).meta.last_row_id;
