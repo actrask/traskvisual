@@ -119,3 +119,10 @@ Now and then a member brings one up unasked (`SONG_DAY` 1, `SONG_WEEK` 3). Songs
 shrinks the MP3 to fit a database row, and posts it to `op=songput`. `GET ?op=song&id=` serves it with byte ranges.
 For an unasked song the job opens an issue in that repo assigned to the owner, so he hears of it outside the forum.
 No real artist, song or lyric is ever used.
+
+### Readers' Board: the proprietor
+
+One visitor account can be marked `owner` (door spec `{owner:"handle"}` from the `forum-photos` workflow). Signed in
+as that account, the moderation controls and Lore queue appear with no separate key: `op=admin` accepts the owner's
+own sign-in. The same spec issues a device key (`tok2`, stored hashed): opening `forum/#card=<key>` signs a browser in
+with one tap. Running the spec again replaces the key, which cuts off the old link.
