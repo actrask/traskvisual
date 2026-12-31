@@ -265,7 +265,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261230-1813'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261230-1840'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -849,10 +849,13 @@ const slideCols = new Set();
       { const na=joinN(segI,segI-1)||[0,1], nb=joinN(segI,segI+1)||[0,1]; for(const n of [na,nb,nb,na,nb,na]) B3.wood.nrm.push(n[0],n[1],0); } }   /* the quad's corners in order: a, b, b, a, b, a */                                  // everything he walks on: blond boards
     if(!riser){ // the walls are built of slabs, 4 m wide and 5 m deep
       const nx=Math.max(1,Math.ceil(dx/4)); for(let i=0;i<nx;i++){ const x0=ax+dx*i/nx, x1=ax+dx*(i+1)/nx, y0=ay+dy*i/nx, y1=ay+dy*(i+1)/nx; let ta=y0, tb=y1;
-        for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stoneF',p.g); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
+        for(let lo=Math.min(y0,y1)-5, dep=0; ta>BOT || tb>BOT; lo-=(dep++<4?5:40)){   /* slab courses 5 m deep near the floor; far below, where nobody looks, tall ones */ const b2=Math.max(BOT,lo); quad([x0,ta,W],[x0,b2,W],[x1,b2,W],[x1,tb,W],'stoneF',0x2fd6ca); quad([x1,tb,-W],[x1,b2,-W],[x0,b2,-W],[x0,ta,-W],'stone',p.g); ta=tb=b2; if(b2<=BOT) break; } }
       quad([ax,ay+0.03,W+0.002],[ax,ay-0.13,W+0.002],[bx,by-0.13,W+0.002],[bx,by+0.03,W+0.002],'brass'); }      // a brass nosing along the edge of the floor
   }
-  for(const [k,mt] of [['wood',FIN.wood],['stone',FIN.marble],['stoneF',FIN.marble],['brass',FIN.brass]]){ const o=B3[k]; if(!o.pos.length) continue; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));
+  // the wall that faces the camera is turquoise in every level. It faces away from the key light and sat almost black, so it also gives a little of its own
+  // light in that color, enough to read as turquoise in shade.
+  const frontM=FIN.marble.clone(); frontM.onBeforeCompile=FIN.marble.onBeforeCompile; if(FIN.marble.customProgramCacheKey) frontM.customProgramCacheKey=FIN.marble.customProgramCacheKey; if(FIN.marble.defines) frontM.defines={...FIN.marble.defines}; frontM.emissive=new THREE.Color(0x10b4b0); frontM.emissiveIntensity=0.3;
+  for(const [k,mt] of [['wood',FIN.wood],['stone',FIN.marble],['stoneF',frontM],['brass',FIN.brass]]){ const o=B3[k]; if(!o.pos.length) continue; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));
     if(o.col) g.setAttribute('color',new THREE.Float32BufferAttribute(o.col,3)); if(o.nrm && o.nrm.length===o.pos.length) g.setAttribute('normal',new THREE.Float32BufferAttribute(o.nrm,3)); else g.computeVertexNormals(); const m=new THREE.Mesh(g,mt); m.receiveShadow=true; m.castShadow=true; scene.add(m); if(k==='stoneF') frontSide.push(m); }
   // the posts down each side are two sets, so the headset can leave out the set on the player's side (and the wall under it): there the player
   // sits just outside the near edge of the track, and anything standing on that edge would be in the way
@@ -1205,31 +1208,51 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 // spikes: anything low over a zone gets hit (see spikeCheck)
 // the grater's own metal. The scoops are steel that has been used: dull in patches, scratched, and black where each one rises from the plate. Under every scoop
 // lies a soft dark stain, the shadow and the dirt that gather round anything raised, which is what makes the scoops sit on the plate instead of floating on it.
-const scoopM=worn(new THREE.MeshStandardMaterial({color:0xd3d9df,metalness:1,roughness:0.24,envMap:metalEnv,envMapIntensity:1.05}),{grime:0.3,scratch:0.5,scale:30,dome:true});   /* the raised scoops are pressed from the same sheet and polished brighter by use */
+const scoopM=worn(new THREE.MeshStandardMaterial({color:0xb4bcc5,metalness:1,roughness:0.3,envMap:metalEnv,envMapIntensity:0.9}),{grime:0.3,scratch:0.5,scale:30,dome:true});   /* the raised scoops are pressed from the same sheet and polished brighter by use */
 // The plate is brushed stainless sheet, as a kitchen grater is: bright, satin rather than mirror, with a fine straight grain running the length of it from
 // the brushing, which is what stretches every reflection into a soft streak. It is clean steel with a little wear, not the stained plate it was.
 const brushTex=(()=>{ const cv=document.createElement('canvas'); cv.width=64; cv.height=512; const c=cv.getContext('2d'), im=c.createImageData(64,512), d=im.data; let v=128;
-  for(let y=0;y<512;y++){ v=Math.max(60,Math.min(200,v+(Math.random()-0.5)*90)); const row=Math.random()<0.06?v+50*(Math.random()-0.5):v; for(let x=0;x<64;x++){ const i=(y*64+x)*4, n=row+(Math.random()-0.5)*14; d[i]=d[i+1]=d[i+2]=n; d[i+3]=255; } }
+  for(let y=0;y<512;y++){ v=Math.max(105,Math.min(175,v+(Math.random()-0.5)*26)); const row=Math.random()<0.04?v+18*(Math.random()-0.5):v; for(let x=0;x<64;x++){ const i=(y*64+x)*4, n=row+(Math.random()-0.5)*5; d[i]=d[i+1]=d[i+2]=n; d[i+3]=255; } }
   c.putImageData(im,0,0); const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t; })();
-const graterM=worn(new THREE.MeshStandardMaterial({color:0xaeb6bf,metalness:1,roughness:0.66,roughnessMap:brushTex,bumpMap:brushTex,bumpScale:0.6,envMap:metalEnv,envMapIntensity:0.7}),{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const graterM=worn(new THREE.MeshStandardMaterial({color:0x99a2ad,metalness:1,roughness:0.78,bumpMap:brushTex,bumpScale:0.08,envMap:metalEnv,envMapIntensity:0.75})   /* the grain is far gentler and broader than it was: at its first strength each brush line threw its own hard glint, and the sheet broke up into white speckle that burned out to pure white in the light */,{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+graterM.defines={...(graterM.defines||{}),FH_NORIM:''};   // the flat sheet takes no rim light: two extra lights raking across a big flat metal plate were most of what burned it out
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,opacity:0.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
-function spikes(x0,x1,z0,z1){ // a cheese grater set into the floor: a steel plate covered in raised cutting scoops, each with its hole facing the way you come from
-  spikeZones.push({x0,x1,z0,z1});
-  const xm=(x0+x1)/2, q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.atan(gslope(xm)));
-  const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1), sp=0.27, nx=Math.max(2,Math.round((x1-x0)/sp)), nz=Math.max(2,Math.round((z1-z0)/sp));
-  const dome=new THREE.SphereGeometry(1,10,5,0,Math.PI*2,0,Math.PI/2); dome.scale(0.085,0.05,0.07);
-  const scoops=new THREE.InstancedMesh(dome,scoopM,nx*nz), soot=new THREE.InstancedMesh(sootG,sootM,nx*nz), holes=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10).rotateX(-Math.PI/2).scale(0.05,1,0.06),M.black,nx*nz); let n=0;
-  for(let i=0;i<nx;i++) for(let k=0;k<nz;k++){ const x=x0+(i+0.5)*(x1-x0)/nx, z=z0+(k+0.5+(i%2?0.25:-0.25))*(z1-z0)/nz; if(z<z0+0.06||z>z1-0.06) continue;
-    LM.compose(v.set(x,gy(x)+0.045,z),q,s1); scoops.setMatrixAt(n,LM); LM.compose(v.set(x,gy(x)+0.0462,z),q,s1); soot.setMatrixAt(n,LM); LM.compose(v.set(x-0.075,gy(x-0.075)+0.047,z),q,s1); holes.setMatrixAt(n,LM); n++; }
-  scoops.count=holes.count=soot.count=n; scoops.castShadow=true; soot.renderOrder=1; scene.add(scoops,holes,soot); sharp.push(scoops,holes,soot);
+// A strip of sheet that lies on the floor and follows it: the floor under a grater is seldom dead flat, and a single flat plate laid across it cut down
+// into the boards at one end and stood proud of them at the other, with the scoops and holes (which did follow the floor) sinking into it or floating.
+function floorSheet(x0,x1,z0,z1,h,mat,uvx=6,uvz=3.2){ const n=Math.max(2,Math.ceil((x1-x0)/0.3)), pos=[], uv=[], idx=[]; for(let i=0;i<=n;i++){ const x=x0+(x1-x0)*i/n, y=gy(x)+h; pos.push(x,y,z1, x,y,z0, x,y-h-0.03,z1, x,y-h-0.03,z0); uv.push(x/uvx,z1/uvz, x/uvx,z0/uvz, x/uvx,(z1+h)/uvz, x/uvx,(z0-h)/uvz);
+    if(i<n){ const a=i*4, c=a+4; idx.push(a,c,a+1, a+1,c,c+1,  a+2,c+2,a, a,c+2,c,  a+1,c+1,a+3, a+3,c+1,c+3); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals(); const m=new THREE.Mesh(g,mat); m.receiveShadow=true; scene.add(m); return m; }
+let graterN=0;
+const holeM=new THREE.MeshBasicMaterial({color:0x101216,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});   // the dark of an opening in the sheet: drawn decisively in front of the sheet it lies on, so the two never fight for the same pixels
+function spikes(x0,x1,z0,z1){ // a grater set into the floor. They come in two kinds, turn about: the fine side of a kitchen grater (a sheet of small raised scoops that grind him down), and the slicing side (wide slots, each with a raised blade across it, that take a whole slice off whatever is dragged over them)
+  const slicer=(graterN++%2)===1, Z={x0,x1,z0,z1,slice:slicer}; spikeZones.push(Z);
+  const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1), qAt=x=>new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.atan(gslope(x)));
+  if(!slicer){ const sp=0.27, nx=Math.max(2,Math.round((x1-x0)/sp)), nz=Math.max(2,Math.round((z1-z0)/sp));
+    const dome=new THREE.SphereGeometry(1,10,5,0,Math.PI*2,0,Math.PI/2); dome.scale(0.085,0.05,0.07);
+    const scoops=new THREE.InstancedMesh(dome,scoopM,nx*nz), soot=new THREE.InstancedMesh(sootG,sootM,nx*nz), holes=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10).rotateX(-Math.PI/2).scale(0.05,1,0.06),holeM,nx*nz); let n=0;
+    for(let i=0;i<nx;i++) for(let k=0;k<nz;k++){ const x=x0+(i+0.5)*(x1-x0)/nx, z=z0+(k+0.5+(i%2?0.25:-0.25))*(z1-z0)/nz; if(z<z0+0.06||z>z1-0.06) continue; const q=qAt(x);
+      LM.compose(v.set(x,gy(x)+0.045,z),q,s1); scoops.setMatrixAt(n,LM); LM.compose(v.set(x,gy(x)+0.049,z),q,s1); soot.setMatrixAt(n,LM); LM.compose(v.set(x-0.075,gy(x-0.075)+0.052,z),q,s1); holes.setMatrixAt(n,LM); n++; }
+    scoops.count=holes.count=soot.count=n; scoops.castShadow=true; holes.renderOrder=1; soot.renderOrder=2; scene.add(scoops,holes,soot); sharp.push(scoops,holes,soot); }
+  else { // the slicing side: a slot right across the sheet every metre, a dark opening with a polished blade standing up along its far edge, bowed like the ones on a box grater
+    const xs=[]; for(let x=x0+0.7;x<x1-0.4;x+=1.0) xs.push(x); Z.slots=xs; const len=(z1-z0)-0.7, zc=(z0+z1)/2, NS=9;
+    const lipG=new THREE.CylinderGeometry(0.075,0.075,len/NS*1.04,8,1,false,Math.PI*0.5,Math.PI).rotateX(Math.PI/2); lipG.scale(1,0.62,1);
+    const lips=new THREE.InstancedMesh(lipG,scoopM,xs.length*NS), gaps=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.17,len/NS*1.04).rotateX(-Math.PI/2),holeM,xs.length*NS); let n=0; const qy=new THREE.Quaternion(), yAx=new THREE.Vector3(0,1,0);
+    for(const xs0 of xs) for(let k=0;k<NS;k++){ const u=(k+0.5)/NS-0.5, z=zc+u*len, bow=0.16*(1-4*u*u), x=xs0+bow-0.08, q=qAt(x).multiply(qy.setFromAxisAngle(yAx,Math.atan(0.16*8*u/len))); LM.compose(v.set(x,gy(x)+0.047,z),q,s1); lips.setMatrixAt(n,LM); LM.compose(v.set(x-0.1,gy(x-0.1)+0.052,z),q,s1); gaps.setMatrixAt(n,LM); n++; }
+    lips.count=gaps.count=n; lips.castShadow=true; gaps.renderOrder=1; scene.add(lips,gaps); sharp.push(lips,gaps);
+    // each slot cuts as a blade does, with the blade lying flat a hand's breadth above the sheet: whatever of him, or of his armor, is down at that height as
+    // it passes over a slot has a slice taken off its underside, the full width of it. (A plate is cut in two along that line; a limb leaves the slice behind.)
+    const o={id:'g'+blades.length,x:(x0+x1)/2,reach:(x1-x0)/2+7,axis:'y',y:0,update(){}, test(t,rad,ext=rad){ if(pg() || t.x<x0 || t.x>x1 || t.z<z0+0.2 || t.z>z1-0.2) return false; const g0=gy(t.x), u=(t.z-zc)/len, low=t.y-Math.max(rad*0.8,ext); if(low>g0+0.085) return false;   /* only what is actually down on the sheet: its underside within a blade's height of it */
+        const bow=0.16*(1-4*u*u); let near=false; for(const xs0 of xs) if(Math.abs(t.x-(xs0+bow-0.08))<0.3+Math.min(0.25,rad*0.3)){ near=true; break; } if(!near) return false;
+        o.y=g0+Math.max(0.045,Math.min(0.11,(t.y-g0)-Math.max(rad*0.8,ext)*0.45)); return true; } };   /* the blade stands 11 cm up; against something as small as a foot the cut is taken lower, through the middle of it, or it would only shave the top */
+    blades.push(o); }
   { const jx=Math.max(1,Math.round((x1-x0)/0.5)), jz=Math.max(1,Math.round((z1-z0)/0.5)), s2=new THREE.Vector3();
     const jelly=new THREE.InstancedMesh(new THREE.SphereGeometry(0.27,12,6,0,Math.PI*2,0,Math.PI/2),jellyM,jx*jz); let k2=0;
-    for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),q,s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
+    for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),qAt(x),s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
     scene.add(jelly); soft.push(jelly); }
-  for(const [mt,list,h] of [[graterM,sharp,0.045],[M.side,soft,0.04]]){ const pg2=new THREE.BoxGeometry((x1-x0)+0.1,h,z1-z0); if(mt===graterM){ const uv=pg2.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*(x1-x0)/6,uv.getY(i)*(z1-z0)/0.9); }   /* the brushing runs the length of the sheet: long in x, fine across z */ const plate=new THREE.Mesh(pg2,mt); plate.position.set(xm,gy(xm)+h/2,(z0+z1)/2); plate.quaternion.copy(q); plate.receiveShadow=true; scene.add(plate); list.push(plate); }
-  for(const z of [z0+0.03,z1-0.03]){ const rim=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)+0.1,0.07,0.06),steelM); rim.position.set(xm,gy(xm)+0.035,z); rim.quaternion.copy(q); scene.add(rim); sharp.push(rim); }
+  sharp.push(floorSheet(x0-0.05,x1+0.05,z0,z1,0.045,graterM)); soft.push(floorSheet(x0-0.05,x1+0.05,z0,z1,0.04,M.side));
+  for(const z of [z0+0.03,z1-0.03]) sharp.push(floorSheet(x0-0.05,x1+0.05,z-0.03,z+0.03,0.07,steelM));
 }
 function spikesAt(x,len,z0,z1){ spikes(x,x+len,z0,z1); }
 // arrow launchers: four boxes hanging from a gantry at the far end of the run
@@ -1680,24 +1703,24 @@ function control(){
   // balance + facing
   const up = Y.clone().applyQuaternion(tq);
   const fwd = new THREE.Vector3(0,0,1).applyQuaternion(tq);
-  const lean = sliding ? new THREE.Vector3(-0.2,0,inp.z*0.2) : new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(moving?0.18+0.10*sprintK:0); if(biking) lean.set(Math.sin(bikeYaw),0,Math.cos(bikeYaw)).multiplyScalar(0.2);   /* a little over the bars */   /* sprinting he pitches a little further forward into it */
-  if(gait){ const sw=Math.sin(phase)*0.07; lean.x+=-inp.z*sw; lean.z+=inp.x*sw; } // hips sway side to side with each step
+  const lean = sliding ? new THREE.Vector3(-0.2,0,inp.z*0.2) : new THREE.Vector3(inp.x,0,inp.z).multiplyScalar(moving?0.12+0.08*sprintK:0); if(biking) lean.set(Math.sin(bikeYaw),0,Math.cos(bikeYaw)).multiplyScalar(0.2);   /* a little over the bars */   /* sprinting he pitches a little further forward into it */
+  if(gait){ const sw=Math.sin(phase)*0.03; lean.x+=-inp.z*sw; lean.z+=inp.x*sw; } // hips sway side to side with each step
   let wantUp = Y.clone().add(lean).normalize();
   const gdir = gliding ? (Math.hypot(tv.x,tv.z)>1 ? new THREE.Vector3(tv.x,0,tv.z).normalize() : new THREE.Vector3(Math.sin(yawGoal),0,Math.cos(yawGoal))) : null;
   if(gliding) wantUp = gdir.clone().multiplyScalar(0.96).add(new THREE.Vector3(0,0.28,0)).normalize();   // head first, nose a little up
   const tilt = up.clone().cross(wantUp);
-  let dy = yawGoal-Math.atan2(fwd.x,fwd.z); dy=Math.atan2(Math.sin(dy),Math.cos(dy)); if(gait) dy+=Math.sin(phase)*0.2;
+  let dy = yawGoal-Math.atan2(fwd.x,fwd.z); dy=Math.atan2(Math.sin(dy),Math.cos(dy)); if(gait) dy+=Math.sin(phase)*0.07;
   const av=V(T.body.angvel()), I=B.mass;
-  const kU = P.upright*(slickT>0?2.2:gliding?1.1:grounded?1:0.35)*(anyGrab()?0.25:1);
+  const kU = P.upright*(slickT>0?2.2:gliding?1.1:grounded?1.9:0.35)*(anyGrab()?0.25:1);   /* on the ground his body is held upright nearly twice as firmly, and the sway of his hips and shoulders with each step is under half what it was: he runs like something with a spine, not a jelly */
   // gliding: instead of turning to face a heading, roll about the spine until the belly faces the ground
   const turn = gliding ? up.clone().multiplyScalar(fwd.clone().cross(new THREE.Vector3(0,-1,0)).dot(up)*kU*0.6) : new THREE.Vector3(0,dy*kU*0.5,0);
   const torque = tilt.multiplyScalar(kU).add(turn)
-    .sub(av.multiplyScalar(Math.sqrt(kU)*1.6));
+    .sub(av.multiplyScalar(Math.sqrt(kU)*(grounded&&!gliding?2.3:1.6)));
   T.body.applyTorqueImpulse(torque.multiplyScalar(I*0.05*DT),true);
   if(climbing) return;
   // hover spring (springy legs); sits low on slides
   if(grounded && P.hover>0){
-    const f = ((biking?1.1+LEG+BK.up:sliding?0.85:gait?1.28+LEG-(0.03+0.07*runK)*Math.abs(Math.sin(phase)):1.26+LEG)-h)   /* He now rides 17 cm higher on his feet. The spring that holds him up always sagged that much under his weight, which left his hips lower than his legs are long: the legs could never straighten, so they were forever folded, jammed against the floor and thrown about. */*90*P.hover*(legs/2) - tv.y*8*Math.sqrt(P.hover);
+    const f = ((biking?1.1+LEG+BK.up:sliding?0.85:gait?1.28+LEG-(0.02+0.035*runK)*Math.abs(Math.sin(phase)):1.26+LEG)-h)   /* He now rides 17 cm higher on his feet. The spring that holds him up always sagged that much under his weight, which left his hips lower than his legs are long: the legs could never straighten, so they were forever folded, jammed against the floor and thrown about. */*90*P.hover*(legs/2) - tv.y*11*Math.sqrt(P.hover);
     if(f>0) T.body.applyImpulse({x:0,y:Math.min(f,60)*B.mass*DT,z:0},true);
   }
   if(gliding){ // lift: the fall is held to a gentle sink; thrust: he picks up speed the way he's heading, up to a good deal faster than a run
@@ -1740,11 +1763,11 @@ function control(){
     if(grounded && groundCol){ const gb=groundCol.parent(); if(gb && !gb.isFixed()) carry=V(gb.linvel()); carry.y=0; }
     if(grounded){ const bz=belts.find(b=>tp.x>b.a && tp.x<b.b); if(bz) carry.x+=bz.v; }   // a conveyor carries him as he walks
     const dv = want.add(carry).sub(new THREE.Vector3(tv.x,0,tv.z));
-    const gain = (grounded?(slideMom>0?1.2:9):2.5)*(1+0.14*Math.max(0,Math.min(5,armorBig-1)));   /* the bigger the suit, the quicker he answers the stick (up to 1.7 times): a big suit reads as slow because so much more of the screen has to move */ if(biking && !moving && grounded) dv.multiplyScalar(0.05);   /* off the pedals the bike coasts: it rolls on instead of stopping dead */
+    const gain = (grounded?(slideMom>0?1.2:16):2.5)*(1+0.14*Math.max(0,Math.min(5,armorBig-1)));   /* the bigger the suit, the quicker he answers the stick (up to 1.7 times): a big suit reads as slow because so much more of the screen has to move */ if(biking && !moving && grounded) dv.multiplyScalar(0.05);   /* off the pedals the bike coasts: it rolls on instead of stopping dead */
     if(!grounded && moving){ const fwd=(dv.x*tv.x+dv.z*tv.z)/Math.max(0.1,hs); if(fwd<0 && al0>0){ dv.x-=fwd*tv.x/Math.max(0.1,hs); dv.z-=fwd*tv.z/Math.max(0.1,hs); } } // airborne and faster than a run: steer, don't brake
     if(grounded && padT<3.2) padAir=false; if(padAir && !grounded) dv.x=0;   /* off a bounce pad he keeps the pad's forward speed until he lands: steer, don't push */
     if(moving||grounded){ dv.multiplyScalar(Math.min(1,gain*DT)); if(!moving&&!grounded) dv.set(0,0,0);
-      T.body.applyImpulse({x:dv.x*B.mass*0.8,y:0,z:dv.z*B.mass*0.8},true); }
+      T.body.applyImpulse({x:dv.x*B.mass*(grounded?1:0.8),y:0,z:dv.z*B.mass*(grounded?1:0.8)},true); }   /* on the ground he now takes up the speed asked of him, and gives it up when the stick is let go, about twice as fast as he did: less sliding on after a stop or through a turn */
   }
   // kickers: a ragdoll ploughing into a rising ramp just folds up and stops, so through the ramp he is carried as one piece at the speed he
   // arrived with, following the curve, and let go at the lip with all of it (plus the upward angle). The faster the slide, the further the flight.
@@ -2791,7 +2814,7 @@ function spikeCheck(){
   if(grace>0) return;
   if(pg()){ // family mode: small spike patches bounce you, the big beds send you back to the last flag
     const t=T.body.translation(), low=t.y-gy(t.x)<1.25;
-    if(low && !dead && !pgRespawn) for(const z of spikeZones) if(t.x>z.x0 && t.x<z.x1 && t.z>z.z0-0.3 && t.z<z.z1+0.3){
+    if(low && !dead && !pgRespawn) for(const z of spikeZones) if(!z.slice && t.x>z.x0 && t.x<z.x1 && t.z>z.z0-0.3 && t.z<z.z1+0.3){
       if(armor.length || armorT>0){ armorSave(T); }
       else if(z.walk){ if(bonkCD<=0 && Math.random()<0.03){ launch(4.5); bonk(V(B.parts.head.body.translation()),false); } }   /* family mode has no armor, so the armor-only stretch is just a bumpy walk */
       else if(z.x1-z.x0>3){ blood(V(t),30,3); tone(.25,500,160,.4,'triangle'); pgRespawn=true; }
@@ -2802,7 +2825,7 @@ function spikeCheck(){
   for(const p of B.list){
     if(p.grate>=1) continue;
     const t=p.body.translation(); let over=false;
-    for(const z of spikeZones) if(t.x>z.x0 && t.x<z.x1 && t.z>z.z0 && t.z<z.z1 && t.y-gy(t.x)<0.62){ over=true; break; }
+    for(const z of spikeZones) if(!z.slice && t.x>z.x0 && t.x<z.x1 && t.z>z.z0 && t.z<z.z1 && t.y-gy(t.x)<0.62){ over=true; break; }
     if(!over) continue;
     if(armorSave(p)) continue;
     grindT=0; gn++; grSum.add(t);
