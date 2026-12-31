@@ -265,7 +265,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261230-1908'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261230-2108'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -3037,6 +3037,18 @@ function halfStats(mesh,lp,defs){ // where the model's points fall on each side 
   for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); if(gone(cutV)) continue; const h=out[lp.distanceToPoint(cutV)>=0?0:1]; h.r=Math.max(h.r,cutV.distanceTo(h.c)); }
   for(const h of out){ h.c.multiply(s); h.r*=Math.min(s.x,s.y,s.z); h.share=live?h.n/pos.count:0; }
   return out; }
+// The shape a cut part has for the physics is the shape it has on screen: the points of the model that are still there after every cut it carries, plus the
+// outline of each cut face. So half a torso rests on its flat side and a thin slice lies down like a slice. (Before, every piece and every stump was a ball,
+// which rolled, and stood a slice on its edge.) Null when too little is left to make a solid from; the caller falls back to a ball.
+const hullP=[];
+function cutHull(c){ const pos=c.mesh.geometry.attributes.position, s=c.mesh.scale, D=c.defs; hullP.length=0;
+  const gone=skip=>{ for(const d of D) if(d!==skip && d.plane.distanceToPoint(cutV)<-1e-4) return true; return false; };
+  for(let i=0;i<pos.count;i++){ cutV.fromBufferAttribute(pos,i); if(!gone(null)) hullP.push(cutV.x*s.x,cutV.y*s.y,cutV.z*s.z); }
+  let n=hullP.length/3; if(n>150){ const k=Math.ceil(n/150); let w=0; for(let i=0;i<n;i+=k){ hullP[w++]=hullP[i*3]; hullP[w++]=hullP[i*3+1]; hullP[w++]=hullP[i*3+2]; } hullP.length=w; }
+  for(const d of D){ if(!d.cap) continue; const cp=d.cap.geometry.attributes.position, k=Math.max(1,Math.floor(cp.count/72))*3;   /* every third point of a cap is its middle; the step lands on the outline */
+    for(let i=1;i<cp.count;i+=k){ cutV.fromBufferAttribute(cp,i); if(!gone(d)) hullP.push(cutV.x*s.x,cutV.y*s.y,cutV.z*s.z); } }
+  if(hullP.length<24) return null;
+  try{ return RAPIER.ColliderDesc.convexHull(new Float32Array(hullP)); }catch(e){ return null; } }
 // cut one mesh/body along a world plane; the positive side stays with the body, the rest becomes a loose piece. Returns the piece, or null for a graze.
 // lite: one of several cuts in the same instant, so it gets a smaller share of the blood
 function sliceBody(mesh,body,wp,rad,lite){
@@ -3052,7 +3064,8 @@ function sliceBody(mesh,body,wp,rad,lite){
   const lv=body.linvel(), av=body.angvel(), n=wp.normal;
   const rb=world.createRigidBody(peelNow? RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x*0.1,-1.2,lv.z*0.1).setAngvel({x:rnd(-0.6,0.6),y:rnd(-0.6,0.6),z:rnd(-1.5,0.2)}).setLinearDamping(2.2).setAngularDamping(4)   /* a slice is left behind under the blade: it drops on to the sheet and stays there */
     : RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
-  const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), col=world.createCollider(RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_DEBRIS),rb);
+  const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), hd=cutHull(c2), col=world.createCollider((hd||RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z)).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_DEBRIS),rb);
+  if(hd && col.mass()<0.004) col.setMass(0.004);   /* a paper-thin slice still weighs something */
   scene.add(m2); links.push({body:rb,mesh:m2});
   const piece={body:rb,mesh:m2,col,rad:r2,lastCut:{},born:goreClock}; slicePieces.push(piece);
   const cp=wp.projectPoint(new THREE.Vector3(t.x,t.y,t.z),new THREE.Vector3()), iq=Q(q).invert(), nb=lite?8:30;
@@ -3144,7 +3157,7 @@ function slicePart(p,wp){ // a part of the living bunny meets a blade
     const c=new THREE.Vector3(), bx=new THREE.Box3(); for(const a of [...armor]) if(a.part===p){ bx.setFromObject(a.mesh).getCenter(c); if(plane.distanceToPoint(c)<-0.02 && !a.sawn) chinkOff(a,1); } armorAt(1e12); armorHud(); }   /* a whole plate left beyond the cut has nothing under it any more: it drops */
   if(!p.shape0) p.shape0=p.col.shape;
   const thin=peelNow && res.share<0.22;   /* a thin slice off the underside: what is left is as good as the whole part to stand and move on, so its shape for the physics is left alone */
-  if(!p.m0) p.m0=p.body.mass(); if(!thin) p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setMass(p.m0); /* what is left of the part keeps the part's weight: his controls are tuned to his whole weight, and a body that suddenly weighs a fifth as much is thrown about by the lightest touch */ if(!thin) p.col.setTranslationWrtParent({x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
+  if(!p.m0) p.m0=p.body.mass(); const kh=thin?null:cutHull(cutOf.get(p.mesh)); if(!thin) p.col.setShape(kh?kh.shape:new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setMass(p.m0); /* what is left of the part keeps the part's weight: his controls are tuned to his whole weight, and a body that suddenly weighs a fifth as much is thrown about by the lightest touch */ if(!thin) p.col.setTranslationWrtParent(kh?{x:0,y:0,z:0}:{x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
   limbsLost++; dollDirty=true; p.dmg=Math.max(p.dmg,0.6); p.mesh.material.color.copy(p.base).lerp(BLOODC,0.5);
   if(jr && !jr.broken){ jr.cut=true; jr.loose=true; }
   // anything that was joined on beyond the cut goes with it
@@ -3187,7 +3200,7 @@ function bladeTick(){
     if(pg()) continue;
     for(const s of [...slicePieces]){ if(slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; if(budget<=0) continue; budget--; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       bladePlane(b,t);
-      if(sliceBody(s.mesh,s.body,bladeP.clone(),s.rad,true)) gsnd('stab',0.4,1.2); } }
+      if(sliceBody(s.mesh,s.body,bladeP.clone(),s.rad,true)){ gsnd('stab',0.4,1.2); const h=cutHull(cutOf.get(s.mesh)); if(h){ s.col.setShape(h.shape); s.col.setTranslationWrtParent({x:0,y:0,z:0}); } } } }
 }
 function stickIn(p,a,hitPos){ // leave a copy of the arrow lodged in the part
   const m=arrowMesh(a.fast), pq=Q(p.body.rotation()).invert();
@@ -4154,9 +4167,12 @@ function tickFps(now){
   if(!fpsT0){ fpsT0=now; fpsN=0; return; }
   fpsN++; const el=now-fpsT0; if(el<500) return;
   const ms=el/fpsN; fpsT0=now; fpsN=0;
-  if(fpsOn) $('fps').textContent=Math.round(1000/ms)+' fps'+(quality<1?' · '+Math.round(quality*100)+'%':'')+(worstMs?' · worst '+Math.round(worstMs)+' ms':'');
+  if(fpsOn) $('fps').textContent=Math.round(1000/ms)+' fps'+(quality<1?' · '+Math.round(quality*100)+'%':'')+(lock60?' · steady 60':'')+(worstMs?' · worst '+Math.round(worstMs)+' ms':'');
   if(now<4000) return;                          // ignore start-up hitches
-  bestMs=Math.max(1000/125,Math.min(bestMs,ms)); // the smoothest half-second seen is taken as what this screen can do
+  if(!lock60 && dispMs && dispMs<10.5){          // a fast screen: hold its rate or settle on 60, before any thought of lowering the resolution
+    if(t0!==null && !paused && !replay){ if(ms>dispMs*1.2){ if((paceBad+=1)>=3){ lock60=true; bestMs=1000/60; slowRuns=0; } } else paceBad=Math.max(0,paceBad-0.1); }
+    return; }
+  bestMs=Math.max(lock60?1000/61:1000/125,Math.min(bestMs,ms)); // the smoothest half-second seen is taken as what this screen can do
   if(ms>bestMs*1.3 && ms>1000/100){ if(++slowRuns>=3 && quality>0.7){ quality=Math.max(0.7,quality-0.1); slowRuns=0; dispatchEvent(new Event('resize')); } } else slowRuns=0;
 }
 // ---- headset mode (Quest 3) ----
@@ -4269,12 +4285,42 @@ let frameQueued=false, frameErrs=0;
 const nextFrame=()=>{ frameQueued=true; if(!xr.on) requestAnimationFrame(frame); };
 // One bad frame must not stop the game. If anything in a frame fails, the failure is written in small red type at the foot of the screen (so it can be
 // read off a screenshot) and the next frame is asked for all the same. Before this, a single failure anywhere left the picture frozen for good.
+// A screen that refreshes 120 times a second only looks smooth if the game makes every one of those. When it cannot, the picture lands on some refreshes and
+// misses others, which is seen as stutter even at a high average. So: the screen's own rate is measured, and if play cannot hold it the game settles on a
+// steady 60 (every other refresh) and stays there. Screens that refresh 60 times a second are not touched.
+let dispMs=0, lock60=false, paceBad=0, lastRun=-1e9, lastRaf=0, rafN=0, fastN=0, fastSum=0;
 function frame(now){ frameQueued=false;
+  if(!xr.on){ const d=now-lastRaf; lastRaf=now; if(d>5.5 && d<40 && rafN<4000){ rafN++; if(d<10.5){ fastN++; fastSum+=d; } if(fastN>=40) dispMs=fastSum/fastN; else if(rafN>150) dispMs=1000/60; }   /* forty refreshes under 10.5 ms apart: a fast screen */
+    if(lock60 && now-lastRun<12.5){ nextFrame(); return; } lastRun=now; }
   try{ frameBody(now); }
   catch(e){ frameErrs++; try{ console.error(e); let el=$('ferr'); if(!el){ el=document.createElement('div'); el.id='ferr'; el.style.cssText='position:fixed;left:8px;right:8px;bottom:6px;z-index:99;font:11px/1.3 monospace;color:#ff6b6b;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre-wrap'; document.body.appendChild(el); }
       el.textContent='v'+BUILD+' error x'+frameErrs+': '+(e&&e.message||e)+' '+String(e&&e.stack||'').split('\n').slice(1,3).join(' ').replace(/https?:\/\/[^ )]*\//g,'').slice(0,220); }catch(_){}
     if(!frameQueued) nextFrame(); } }
+// Nothing is built for the graphics card until the first time it is drawn, so every kind of obstacle, sign and material used to cost a hitch the first moment
+// it came into view. Once the first pictures are up, everything in every level is handed over in the background instead: all the textures, and every
+// material's program (prepared for the same target the game draws to, or they would not match and would be built a second time).
+let warmN=0;
+function warmUp(){ try{ const seen=new Set(), keys=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','bumpMap','alphaMap','aoMap'];
+    scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; for(const m of ms) for(const k of keys){ const t=m[k]; if(t && t.isTexture && t.image && !seen.has(t)){ seen.add(t); renderer.initTexture(t); } } });
+    const rt=renderer.getRenderTarget(); if(blobOK && rtScene) renderer.setRenderTarget(rtScene);
+    try{ if(renderer.compileAsync) renderer.compileAsync(scene,cam).catch(()=>{}); else renderer.compile(scene,cam); } finally { renderer.setRenderTarget(rt); } }catch(e){ console.warn('warm-up skipped',e); } }
+// The same for what is only made when it is needed: each layer of armor, the two halves of a plate a blade has split, the bike, the wheelchair, an arrow.
+// One of each is made here, a few at a time between frames so it is never felt, and handed over without ever being shown.
+function warmDyn(){ const jobs=[], done=new Set(), tiny=new THREE.PlaneGeometry(0.001,0.001);
+  const cut=(src,n)=>{ const cm=src.clone(); cm.clippingPlanes=Array.from({length:n},()=>FARP.clone()); cm.side=THREE.DoubleSide; cm.defines=Object.assign({},src.defines||{},cm.defines||{},{FH_HOT:1}); const obc=src.onBeforeCompile, key=src.customProgramCacheKey;
+    cm.onBeforeCompile=function(sh,r){ obc.call(this,sh,r); sh.uniforms.fhHeat={value:0}; }; cm.customProgramCacheKey=()=>'saw|'+key.call(src); return cm; };   /* built the way sawClip and fragClip build theirs, so it is the same program */
+  const send=(obj,plates)=>{ const g=new THREE.Group(); g.add(obj);
+    if(plates) obj.traverse(o=>{ if(!o.isMesh || !o.material || Array.isArray(o.material)) return; const k=o.material.uuid+(o.receiveShadow?'r':''); if(done.has(k)) return; done.add(k);
+      for(const n of [1,2]){ const m=new THREE.Mesh(tiny,cut(o.material,n)); m.receiveShadow=o.receiveShadow; m.castShadow=o.castShadow; g.add(m); } });
+    const rt=renderer.getRenderTarget(); if(blobOK && rtScene) renderer.setRenderTarget(rtScene);
+    try{ if(renderer.compileAsync) renderer.compileAsync(g,cam,scene).catch(()=>{}); else renderer.compile(g,cam,scene); } finally { renderer.setRenderTarget(rt); } };
+  for(const [,,make] of ARMOR) jobs.push(()=>{ const m=make(); m.castShadow=true; send(m,true); });
+  jobs.push(()=>send(bikeModel()),()=>send(chairModel()),()=>send(arrowMesh(false)),()=>send(arrowMesh(true)));
+  let worst=0; const run=()=>{ if(xr.on) return; const idle=t0===null||paused||done||dead, t=performance.now(); let n=0;   /* before he first moves (and on any pause, death or finish) it works quickly; during play, one small job at a time */
+    while(jobs.length && (n<1 || (idle && performance.now()-t<6))){ const j0=performance.now(); try{ jobs.shift()(); }catch(e){} worst=Math.max(worst,performance.now()-j0); n++; }
+    if(jobs.length) setTimeout(run,idle?24:260); else window.__warmDone={worst:+worst.toFixed(1),programs:renderer.info.programs.length}; }; window.__warmJobs=jobs.length; run(); }
 function frameBody(now){
+  if(warmN<4 && !xr.on && ++warmN===4){ warmUp(); setTimeout(warmDyn,600); }
   pollPad();
   if(paused){ last=now; if(xr.on){ xrFrame(0.016); draw(); } else if(now-pauseDraw>300){ pauseDraw=now; draw(); } nextFrame(); return; }   /* a headset has to be given a picture every frame, paused or not */ // frozen: the clock, physics, replays and the level timer all wait
   if(now>4000 && now-last<1000 && t0!==null) worstMs=Math.max(worstMs,now-last);   /* the longest single frame of this run, shown beside the frame rate */
@@ -4351,7 +4397,7 @@ function frameBody(now){
   // centre of the screen to its edge, eased in over about a second from the moment he sets off. (This is on top of the lead the camera always had.)
   { const k=inPit||dead?0:Math.max(0,Math.min(1,(Math.abs(camV)-0.8)/3)),   /* all of it as soon as he is properly moving (it used to come in between 8 and 18 m/s) */ halfW=Math.max(4,want.z-tp.z*0.5)*Math.tan(cam.fov*Math.PI/360)*cam.aspect; camPan+=(Math.sign(camV)*k*0.33*halfW-camPan)*(1-Math.exp(-dt*1.8)); want.x+=camPan; }
   { const ZO=0.15; want.x+=(tp.x+camPan+lead*0.8-want.x)*ZO; want.y+=(tp.y+0.6-want.y)*ZO; want.z+=(tp.z*0.5-want.z)*ZO; }   /* 15% closer to him, along the line of sight */
-  if(!inPit){ const ZF=1.5, fx0=tp.x+camPan+lead*0.8, fy0=tp.y+0.6, fz0=tp.z*0.5; want.x=fx0+(want.x-fx0)*ZF; want.y=fy0+(want.y-fy0)*ZF; want.z=fz0+(want.z-fz0)*ZF; }   /* then half as far away again, along the same line of sight: more of the track on screen, him smaller in it */
+  if(!inPit){ const ZF=1.125, fx0=tp.x+camPan+lead*0.8, fy0=tp.y+0.6, fz0=tp.z*0.5; want.x=fx0+(want.x-fx0)*ZF; want.y=fy0+(want.y-fy0)*ZF; want.z=fz0+(want.z-fz0)*ZF; }   /* then half as far away again, along the same line of sight: more of the track on screen, him smaller in it */
   // The camera stands a little behind him and looks slightly up the track, 18 degrees off a square side view. Seen square-on, a step toward or away
   // from the camera hardly moves him on screen, so it is hard to tell which lane he is in; seen from a little behind, the same step moves him across the
   // picture, the boards run away into it, and what is ahead is seen in depth. He stays where he was on screen: the camera swings round the point it looks at.
@@ -4469,7 +4515,7 @@ function setLevel(l){ const bikeHp=keepBike && bike ? bike.hp : 0; keepBike=fals
   level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true); if(bikeHp>0){ bikeMount(); if(bike) bike.hp=bikeHp; }
   $('fails').textContent=failWord()+'0'; $('time').textContent='0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get bikeLoose(){return bikeLoose}, get dizzy(){return dizzy}, get boxStats(){return boxRhythm.stats}, get bikeRec(){ const f=rec[(recN-1+REC)%REC]; return !!bike && f.meshes.slice(0,f.n).includes(bike.g); }, get nLinks(){return links.length}, impalers, get impaledN(){return impaled.length+impaleAnim.length}, suitRegions, get blades(){return blades}, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get pace(){return {dispMs,lock60,paceBad,quality}}, get bikeLoose(){return bikeLoose}, get dizzy(){return dizzy}, get boxStats(){return boxRhythm.stats}, get bikeRec(){ const f=rec[(recN-1+REC)%REC]; return !!bike && f.meshes.slice(0,f.n).includes(bike.g); }, get nLinks(){return links.length}, impalers, get impaledN(){return impaled.length+impaleAnim.length}, suitRegions, get blades(){return blades}, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
