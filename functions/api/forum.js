@@ -168,7 +168,7 @@ const setup = (db) => (ready ??= db.batch([
   ...STAFFERS.map((x) => db.prepare("INSERT INTO fm_members (handle, kind, terr, town, age, work, ride, car, self, story, sig, joined, likes, life, rig) SELECT ?, 'staff', 2, 'Ann Arbor', ?, ?, ?, ?, 'I', ?, '', ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fm_members WHERE handle = ?)").bind(x[0], x[2], x[1], x[3], x[4], x[6], Date.now(), x[5], x[7], x[8], x[0])),
 ]));
 let cols = null;
-const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT', 'looks TEXT', 'addr TEXT', 'salt TEXT', 'otc TEXT', 'otc_ts INTEGER', 'newbie INTEGER DEFAULT 0', 'avp INTEGER'].map((c) => 'fm_members ADD COLUMN ' + c).concat(['fm_meets ADD COLUMN hold INTEGER DEFAULT 0']).map((c) => db.prepare('ALTER TABLE ' + c).run().catch(() => {}))));
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT', 'looks TEXT', 'addr TEXT', 'salt TEXT', 'otc TEXT', 'otc_ts INTEGER', 'newbie INTEGER DEFAULT 0', 'avp INTEGER', 'tok2 TEXT', 'owner INTEGER DEFAULT 0'].map((c) => 'fm_members ADD COLUMN ' + c).concat(['fm_meets ADD COLUMN hold INTEGER DEFAULT 0']).map((c) => db.prepare('ALTER TABLE ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -681,6 +681,11 @@ export async function onRequestPost(ctx) {
       const id = (await db.prepare("INSERT INTO fm_photos (post, member, kind, shows, cap, status, ts) VALUES (?,?,'photo',?,?,'pending',?)").bind(p.id, p.member, clean(o2.shows, 320), clean(o2.cap, 120), Date.now()).run()).meta.last_row_id;
       await logit(db, 'askedphoto', 'm' + p.member); return json({ photo: id, shows: clean(o2.shows, 320) });
     }
+    if (b.owner) { // the proprietor: this account moderates, and gets a key that signs a device in with one tap
+      const m = await db.prepare("SELECT id, handle FROM fm_members WHERE handle = ? COLLATE NOCASE AND kind = 'human'").bind(clean(b.owner, 18)).first(); if (!m) return json({ error: 'no such visitor' });
+      const k = hex(crypto.getRandomValues(new Uint8Array(24)));
+      await db.prepare('UPDATE fm_members SET owner = 1, tok2 = ? WHERE id = ?').bind(await sha(k), m.id).run(); return json({ handle: m.handle, owner: 1, key: k });
+    }
     if (b.claim) { // the desk issues a one-time code for a visitor who has lost their card
       const m = await db.prepare("SELECT id, handle FROM fm_members WHERE handle = ? COLLATE NOCASE AND kind = 'human'").bind(clean(b.claim, 18)).first(); if (!m) return json({ error: 'no such visitor' });
       const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = Array.from(crypto.getRandomValues(new Uint8Array(10)), (x) => A[x % A.length]).join('');
@@ -741,7 +746,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
   }
   if (op === 'admin') {
     const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-    if (!key || (await sha(key)) !== KEY_HASH) return json({ error: 'unauthorized' }, 401);
+    if (!key || ((await sha(key)) !== KEY_HASH && !(await db.prepare("SELECT id FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0 AND owner = 1").bind(await sha(key)).first()))) return json({ error: 'unauthorized' }, 401);
     const id = +b.id;
     if (b.act === 'hide' || b.act === 'show') { await db.prepare('UPDATE fm_posts SET hidden = ? WHERE id = ?').bind(b.act === 'hide' ? 1 : 0, id).run(); return json({ ok: true }); }
     if (b.act === 'hidethread' || b.act === 'showthread') { await db.prepare('UPDATE fm_threads SET hidden = ? WHERE id = ?').bind(b.act === 'hidethread' ? 1 : 0, id).run(); return json({ ok: true }); }
@@ -774,7 +779,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     return jsonCard({ ok: true, token: tok, id, handle: f.handle, password: !!salt }, tok);
   }
   if (op === 'lap') { // a visitor posts a time from the game: same board as everyone
-    const m = b.token ? await db.prepare("SELECT * FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
+    const m = b.token ? await db.prepare("SELECT * FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
     if (!m) return json({ error: 'card', reason: 'You need a visitor card to put a time on the board.' });
     const car = SIMCARS.find((c) => c[1] === b.car), t = +b.time;
     if (!car || !(t >= 120 && t <= 900)) return json({ error: 'time', reason: 'Pick the car you drove and give the lap as minutes:seconds, between 2:00 and 15:00.' });
@@ -785,40 +790,40 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
   }
   if (op === 'login') { // handle and password
     if (await count(db, 'loginfail', ip) >= 10) return json({ error: 'limit', reason: 'Too many tries. Come back in a while.' });
-    const m = await db.prepare("SELECT id, handle, tok, salt FROM fm_members WHERE handle = ? COLLATE NOCASE AND kind = 'human' AND banned = 0").bind(clean(b.handle, 18)).first();
+    const m = await db.prepare("SELECT id, handle, owner, tok, salt FROM fm_members WHERE handle = ? COLLATE NOCASE AND kind = 'human' AND banned = 0").bind(clean(b.handle, 18)).first();
     const tok = m && m.salt && pwOk(b.password) ? await pwToken(b.password, m.salt) : null;
     if (!tok || await sha(tok) !== m.tok) { await logit(db, 'loginfail', ip); return json({ error: 'login', reason: m && !m.salt ? 'That card has no password yet. Use its card link, or ask the desk for a one-time code.' : 'That handle and password do not match a card.' }); }
-    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok);
+    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle, owner: m.owner ? 1 : 0 }, tok);
   }
   if (op === 'setpass') { // signed in with a card: choose or change the password
-    const m = b.token ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
+    const m = b.token ? await db.prepare("SELECT id, handle, owner FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
     if (!m) return json({ error: 'card', reason: 'That card is not on the roll.' });
     if (!pwOk(b.password)) return json({ error: 'form', reason: 'A password needs at least 8 characters.' });
     const salt = hex(crypto.getRandomValues(new Uint8Array(12))), tok = await pwToken(b.password, salt);
     await db.prepare('UPDATE fm_members SET salt = ?, tok = ? WHERE id = ?').bind(salt, await sha(tok), m.id).run();
-    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok);
+    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle, owner: m.owner ? 1 : 0 }, tok);
   }
   if (op === 'redeem') { // a one-time code from the desk: sets a new password
     if (await count(db, 'loginfail', ip) >= 10) return json({ error: 'limit', reason: 'Too many tries. Come back in a while.' });
-    const m = await db.prepare("SELECT id, handle, otc, otc_ts FROM fm_members WHERE handle = ? COLLATE NOCASE AND kind = 'human' AND banned = 0").bind(clean(b.handle, 18)).first();
+    const m = await db.prepare("SELECT id, handle, owner, otc, otc_ts FROM fm_members WHERE handle = ? COLLATE NOCASE AND kind = 'human' AND banned = 0").bind(clean(b.handle, 18)).first();
     if (!m || !m.otc || Date.now() - m.otc_ts > 72 * 3.6e6 || await sha('otc:' + String(b.code || '').trim().toUpperCase()) !== m.otc) { await logit(db, 'loginfail', ip); return json({ error: 'login', reason: 'That code is not good for that handle.' }); }
     if (!pwOk(b.password)) return json({ error: 'form', reason: 'A password needs at least 8 characters.' });
     const salt = hex(crypto.getRandomValues(new Uint8Array(12))), tok = await pwToken(b.password, salt);
     await db.prepare('UPDATE fm_members SET salt = ?, tok = ?, otc = NULL WHERE id = ?').bind(salt, await sha(tok), m.id).run();
-    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok);
+    return jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle, owner: m.owner ? 1 : 0 }, tok);
   }
   if (op === 'whoami') { // a card carried to another browser: check it and say whose it is
-    const m = b.token ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
-    return m ? jsonCard({ ok: true, id: m.id, handle: m.handle }, String(b.token)) : json({ error: 'card', reason: 'That card is not on the roll.' });
+    const m = b.token ? await db.prepare("SELECT id, handle, owner FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
+    return m ? jsonCard({ ok: true, id: m.id, handle: m.handle, owner: m.owner ? 1 : 0 }, String(b.token)) : json({ error: 'card', reason: 'That card is not on the roll.' });
   }
   if (op === 'session') { // a returning browser: who does its cookie say it is?
     const c = /(?:^|;\s*)xd_card=([a-f0-9]{48})/.exec(request.headers.get('cookie') || ''), tok = c && c[1];
-    const m = tok ? await db.prepare("SELECT id, handle FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(tok)).first() : null;
-    return m ? jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle }, tok) : json({ ok: false });
+    const m = tok ? await db.prepare("SELECT id, handle, owner FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0").bind(await sha(tok)).first() : null;
+    return m ? jsonCard({ ok: true, token: tok, id: m.id, handle: m.handle, owner: m.owner ? 1 : 0 }, tok) : json({ ok: false });
   }
   if (op === 'signout') return jsonCard({ ok: true }, '');
   if (op === 'notes') { // replies for a visitor: posts by others in threads they have posted in, or that name their handle
-    const m = b.token ? await db.prepare("SELECT id, handle, seen FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
+    const m = b.token ? await db.prepare("SELECT id, handle, seen FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
     if (!m) return json({ error: 'card' });
     const seen = m.seen || 0, since = Date.now() - 21 * 864e5;
     const rows = (await db.prepare(`SELECT p.id, p.body, p.ts, p.thread, t.title, x.handle, x.kind, x.id AS mid FROM fm_posts p JOIN fm_threads t ON t.id = p.thread JOIN fm_members x ON x.id = p.member
@@ -830,14 +835,14 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     return json({ ok: true, fresh, seen, items: b.list ? rows.map((r) => ({ id: r.id, thread: r.thread, title: r.title, handle: r.handle, kind: r.kind, mid: r.mid, ts: r.ts, body: r.body.slice(0, 220), fresh: r.ts > seen })) : undefined });
   }
   if (op === 'leave') { // a visitor tears up their card: the account and its posts come down
-    const m = b.token ? await db.prepare("SELECT id FROM fm_members WHERE tok = ? AND kind = 'human'").bind(await sha(String(b.token))).first() : null;
+    const m = b.token ? await db.prepare("SELECT id FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human'").bind(await sha(String(b.token))).first() : null;
     if (!m) return json({ error: 'gone' });
     await db.batch([db.prepare('UPDATE fm_posts SET hidden = 1 WHERE member = ?').bind(m.id), db.prepare('UPDATE fm_threads SET hidden = 1 WHERE member = ?').bind(m.id),
       db.prepare("UPDATE fm_members SET banned = 1, tok = NULL, handle = handle || '_' || id WHERE id = ?").bind(m.id)]);
     return json({ ok: true });
   }
   if (op === 'unpost') { // a visitor takes back one of their own posts
-    const m = b.token ? await db.prepare("SELECT id FROM fm_members WHERE tok = ? AND kind = 'human'").bind(await sha(String(b.token))).first() : null;
+    const m = b.token ? await db.prepare("SELECT id FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human'").bind(await sha(String(b.token))).first() : null;
     const p = m && await db.prepare('SELECT id, thread FROM fm_posts WHERE id = ? AND member = ? AND hidden = 0').bind(+b.post, m.id).first();
     if (!p) return json({ error: 'gone' });
     const first = await db.prepare('SELECT id FROM fm_posts WHERE thread = ? ORDER BY ts, id LIMIT 1').bind(p.thread).first();
@@ -848,7 +853,7 @@ Reply with JSON only: {"av": "...", "rig": "line one\\nline two"}`;
     return json({ ok: true });
   }
   if (op === 'post') {
-    const m = b.token ? await db.prepare("SELECT * FROM fm_members WHERE tok = ? AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
+    const m = b.token ? await db.prepare("SELECT * FROM fm_members WHERE ? IN (tok, tok2) AND kind = 'human' AND banned = 0").bind(await sha(String(b.token))).first() : null;
     if (!m) return json({ error: 'card', reason: 'You need a visitor card to post. Fill out the form first.' });
     if (await count(db, 'human', 'm' + m.id) >= HUMAN_DAY || await count(db, 'human', ip) >= HUMAN_DAY * 2) return json({ error: 'limit', reason: 'That is your posts for today. The board will be here tomorrow.' });
     if (await count(db, 'human') >= HUMAN_ALL) return json({ error: 'limit', reason: 'The board has taken all the visitor posts it can today.' });

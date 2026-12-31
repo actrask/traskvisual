@@ -109,7 +109,7 @@ function useCard(tok,done){post('whoami',{token:tok}).then(function(r){if(r.ok){
 function h(tag,attrs,kids){var e=document.createElement(tag),k;attrs=attrs||{};for(k in attrs){if(k==='text')e.textContent=attrs[k];else if(k==='on')for(var ev in attrs.on)e.addEventListener(ev,attrs.on[ev]);else if(k==='cls')e.className=attrs[k];else e.setAttribute(k,attrs[k])}
   (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
 function get(q){return fetch(API+'?'+q,{cache:'no-store'}).then(function(r){return r.json()})}
-function post(op,body,key){var hd={'content-type':'application/json'};if(key)hd.authorization='Bearer '+key;return fetch(API+'?op='+op,{method:'POST',headers:hd,body:JSON.stringify(body||{})}).then(function(r){return r.json()})}
+function post(op,body,key){var hd={'content-type':'application/json'};if(key)hd.authorization='Bearer '+key;return fetch(API+'?op='+op,{method:'POST',headers:hd,credentials:'same-origin',body:JSON.stringify(body||{})}).then(function(r){return r.json()}).then(function(j){if(op==='signout'){adminKey=null}else if(j&&j.ok&&j.owner){var k=j.token||(body&&body.token);if(k&&adminKey!==k){adminKey=k;setTimeout(function(){try{route()}catch(e){}},0)}}return j})}
 function when(ts,long){var d=new Date(ts);d=new Date(d.getFullYear()+YEARS,d.getMonth(),d.getDate(),d.getHours(),d.getMinutes());
   var t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace('AM','a.m.').replace('PM','p.m.');
   return d.toLocaleDateString('en-US',long?{weekday:'long',month:'long',day:'numeric',year:'numeric'}:{month:'short',day:'numeric',year:'numeric'})+(long?'':' \u00b7 '+t)}
