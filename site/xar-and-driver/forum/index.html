@@ -104,7 +104,7 @@ var API='/api/forum', app=document.getElementById('app'), nav=document.getElemen
 var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
 var mem={}; function sget(k){return store.get(k)||mem[k]||null} function sset(k,v){mem[k]=v;store.set(k,v)}
 var adminKey=null; (function(){var m=/key=([A-Za-z0-9_-]+)/.exec(location.hash); if(m){adminKey=m[1]; try{sessionStorage.setItem('fm_admin',adminKey)}catch(e){} history.replaceState(null,'',location.pathname+'#/')} else {try{adminKey=sessionStorage.getItem('fm_admin')}catch(e){}}})();
-var pendingCard=null;(function(){var m=/card=([a-f0-9]{48})/.exec(location.hash);if(m){pendingCard=m[1];history.replaceState(null,'',location.pathname+'#/join')}})();
+var pendingCard=null;(function(){var m=/card=([a-f0-9]{48})/.exec(location.hash);if(m){pendingCard=m[1];history.replaceState(null,'',location.pathname+'#/')}})();
 function useCard(tok,done){post('whoami',{token:tok}).then(function(r){if(r.ok){sset('fm_tok',tok);sset('fm_handle',r.handle);sset('fm_id',String(r.id))}done(r)}).catch(function(){done({error:'net',reason:'The desk did not answer. Try again.'})})}
 function h(tag,attrs,kids){var e=document.createElement(tag),k;attrs=attrs||{};for(k in attrs){if(k==='text')e.textContent=attrs[k];else if(k==='on')for(var ev in attrs.on)e.addEventListener(ev,attrs.on[ev]);else if(k==='cls')e.className=attrs[k];else e.setAttribute(k,attrs[k])}
   (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
@@ -297,7 +297,7 @@ function vRun(id){setNav('#/track');Promise.all([get('op=run&id='+id),loadOak(),
 function route(){var p=location.hash.replace(/^#/,'')||'/',m;
   if(p==='/track')return vTrack();if((m=/^\/run\/(\d+)/.exec(p)))return vRun(+m[1]);if((m=/^\/t\/(\d+)/.exec(p)))return vThread(+m[1]);if((m=/^\/m\/(\d+)/.exec(p)))return vMember(+m[1]);if((m=/^\/b\/(\w+)/.exec(p)))return vBoard(m[1]);
   if(p==='/notes')return vNotes();if(p==='/latest')return vLatest();if(p==='/members')return vMembers();if(p==='/join')return vJoin();if(p==='/about')return vAbout();if(p==='/lore')return vLore();return vHome()}
-window.addEventListener('hashchange',function(){route();checkNotes()});setInterval(function(){if(!document.hidden)checkNotes()},60000);setTimeout(checkNotes,1500);
+window.addEventListener('hashchange',function(){var c=/card=([a-f0-9]{48})/.exec(location.hash);if(c){history.replaceState(null,'',location.pathname+'#/');useCard(c[1],function(){route();checkNotes()});return}route();checkNotes()});setInterval(function(){if(!document.hidden)checkNotes()},60000);setTimeout(checkNotes,1500);
 window.addEventListener('hashchange',function(){});if(pendingCard)useCard(pendingCard,function(){route()});else{route();
   /* stay signed in: renew the server's cookie on every visit, and take the sign-in back from it if this browser forgot */
   (function(){var u=me();if(u)post('whoami',{token:u.token}).then(function(r){if(r&&r.error==='card')post('session',{}).then(function(x){if(x&&x.ok){sset('fm_tok',x.token);sset('fm_handle',x.handle);sset('fm_id',String(x.id));route()}})}).catch(function(){});
