@@ -165,6 +165,17 @@ body.edgy #vcr{display:block}
 <div id="vcr">PLAY ▶ <span id="tc">00:00:00</span></div>
 <style>
 #rp{position:fixed;inset:0;z-index:8;display:none;pointer-events:none;box-shadow:inset 0 0 0 6px #ff2bd6}
+/* the replay is cut like an animated fight. On the picture itself: the frame of contact turned to a negative, then to stark black and white; a white frame
+   on each cut; and the last frame held as a painted still. Over it: lines rushing in on him, and the bars of a wide screen */
+.rpNeg{filter:invert(1) grayscale(1) contrast(5)!important}
+.rpBW{filter:grayscale(1) contrast(7) brightness(1.7)!important}
+.rpCut{filter:brightness(3.2) saturate(.3)!important}
+.rpPost{filter:saturate(1.55) contrast(1.28) sepia(.22) brightness(1.04)!important}
+#rpL{position:absolute;inset:0;opacity:0;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(circle at var(--cx,50%) var(--cy,50%),transparent 0,transparent 22%,#000 62%);mask-image:radial-gradient(circle at var(--cx,50%) var(--cy,50%),transparent 0,transparent 22%,#000 62%)}
+#rpB1,#rpB2{position:absolute;left:0;right:0;height:8.5%;background:#05030a;animation:rpBar .35s cubic-bezier(.2,.9,.3,1) both}
+#rpB1{top:0;transform-origin:50% 0} #rpB2{bottom:0;transform-origin:50% 100%}
+@keyframes rpBar{from{transform:scaleY(0)}}
+#rpP{position:absolute;inset:0;opacity:0;transition:opacity .3s;mix-blend-mode:multiply;background:repeating-linear-gradient(118deg,rgba(20,6,30,.17) 0 2px,transparent 2px 7px),radial-gradient(ellipse at center,transparent 42%,rgba(10,3,20,.62))}
 #rpT{position:absolute;top:max(64px,calc(env(safe-area-inset-top) + 56px));left:50%;transform:translateX(-50%);font:clamp(26px,7vw,40px)/1 'VT323',monospace;color:#fff;background:#d0082a;padding:4px 14px;white-space:nowrap;animation:blink 1s steps(2) infinite}
 @keyframes wordIn{0%{transform:translateX(-50%) rotate(-4deg) scale(.15);opacity:0}55%{transform:translateX(-50%) rotate(-4deg) scale(1.113);opacity:1}78%{transform:translateX(-50%) rotate(-4deg) scale(.97)}100%{transform:translateX(-50%) rotate(-4deg) scale(1)}}
 #rpW{position:absolute;left:50%;bottom:9%;transform:translateX(-50%) rotate(-4deg);transform-origin:50% 60%;animation:wordIn .5s cubic-bezier(.2,.9,.3,1) both;font:clamp(60px,18vw,126px)/1 'Bangers',Impact,sans-serif;color:#fff35c;-webkit-text-stroke:2px #1a0610;text-shadow:5px 5px 0 #1a0610;white-space:nowrap}
@@ -183,7 +194,7 @@ body.pg #dollBox{display:none}
 #doll .gone{fill:none;stroke:#ff2b4a;stroke-width:1.5;stroke-dasharray:3 2}
 #lost{font-size:12px;font-weight:600;white-space:nowrap}
 </style>
-<div id="rp"><span id="rpT">◀◀ INSTANT REPLAY</span><b id="rpW"></b><i>tap to skip</i></div>
+<div id="rp"><div id="rpL"></div><div id="rpP"></div><div id="rpB1"></div><div id="rpB2"></div><span id="rpT">◀◀ INSTANT REPLAY</span><b id="rpW"></b><i>tap to skip</i></div>
 <button id="modeB" aria-label="Switch between the regular and family versions">PG: off</button>
 <button id="fps" aria-label="Frame rate, tap to hide or show">-- fps</button>
 <div id="dollBox" aria-label="Body status"><svg id="doll" viewBox="0 0 60 92">
@@ -290,7 +301,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261230-2308'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261230-2332'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2572,20 +2583,37 @@ function chaos(pts){
 }
 function startReplay(){ if(window.__norp){ pending=null; return; }
   const from=pending.step-45, frames=rec.filter(f=>f.step>=from && f.step<=stepN).sort((a,b)=>a.step-b.step);
-  const word=pending.word; pending=null; replayCD=10;
+  const word=pending.word, hitStep=pending.step; pending=null; replayCD=10;
   if(frames.length<20) return;
   const all=new Set(); for(const f of frames) for(let i=0;i<f.n;i++) all.add(f.meshes[i]); for(const l of links) all.add(l.mesh);
   const ghosts=[]; for(const m of all) if(!m.parent){ scene.add(m); ghosts.push(m); }
   const spl=[]; for(let i=0;i<SN;i++) if(sStep[i]>=from){ const mm=new THREE.Matrix4(); sMesh.getMatrixAt(i,mm); spl.push([i,mm]); }
   for(const f of frames){ f.map=new Map(); for(let i=0;i<f.n;i++) f.map.set(f.meshes[i],i*7); }
   replay={frames,t:0,all,ghosts,spl,ang:rnd(-0.5,0.5),start:performance.now(),focus:null,skip:false,imp:impaleStep>=from};
+  // It is cut the way an animated fight is cut. The blow is shown three times, each from somewhere new: wide and low with the frame tipped over; from
+  // above, the lens slamming in as it lands; then close under him, nearly stopped, and on through what follows. The first two move in held poses, twelve
+  // a second, the way drawn action does; the last runs smooth, so the change of rhythm is felt.
+  { const L=frames.length-1; let hit=frames.findIndex(f=>f.step>=hitStep); if(hit<0) hit=Math.min(45,L); hit=Math.max(Math.min(8,L),Math.min(L-Math.min(6,L),hit));
+    replay.hit=hit; replay.sd=Math.random()<0.5?-1:1; replay.si=-1; replay.hold=0; replay.end=0; replay.impT=-1e9; replay.lv=-1;
+    replay.segs=[{a:Math.max(0,hit-24),b:Math.min(L,hit+7),sp:0.5,q:12,cam:0},{a:Math.max(0,hit-15),b:Math.min(L,hit+9),sp:0.34,q:12,cam:1},{a:Math.max(0,hit-10),b:L,sp:0.25,q:0,cam:2}]; }
   $('rpW').textContent=word; $('rpW').style.fontSize=`min(126px,${Math.min(18,150/word.length).toFixed(1)}vw)`; $('rp').style.display='block'; // long words shrink to fit the screen
   cam.fov=30; cam.updateProjectionMatrix(); tone(.5,300,90,.3,'sawtooth');
 }
+const rpV=new THREE.Vector3(); let rpLineSet=null;
+function rpLines(){ if(rpLineSet) return rpLineSet; rpLineSet=[];   // three hand-drawn-looking sets of lines, swapped several times a second so they boil
+  for(let v=0;v<3;v++){ let a=0; const st=[]; while(a<360){ const gap=1.6+Math.random()*7, w=0.22+Math.random()*1.25, b=a+gap, c=Math.min(360,b+w); st.push('transparent '+a.toFixed(2)+'deg '+b.toFixed(2)+'deg','#fff '+b.toFixed(2)+'deg '+c.toFixed(2)+'deg'); a=c; }
+    rpLineSet.push('conic-gradient(from 0deg at var(--cx,50%) var(--cy,50%),'+st.join(',')+')'); } return rpLineSet; }
 function replayFrame(dt){
-  const r=replay; r.t+=dt*60*0.25;
-  // blend between the two nearest recorded steps so slow motion is smooth at the screen's full frame rate
-  const i0=Math.min(r.frames.length-1,Math.floor(r.t)), f=r.frames[i0], g=r.frames[Math.min(r.frames.length-1,i0+1)], a=Math.min(1,r.t-i0), b=1-a;
+  const r=replay, nowMs=performance.now(), LAST=r.frames.length-1;
+  if(r.si<0 || (!r.end && r.hold<=0 && r.t>=r.segs[r.si].b && r.si<2)){ r.si++; const S=r.segs[r.si]; r.t=S.a; r.focus=null; S.t0=nowMs; r.impT=-1e9; if(r.si) noise(0.16,3200,500,0.22,'bandpass',1.4); }   // a cut: back before the blow, somewhere new
+  const S=r.segs[r.si];
+  if(r.hold>0) r.hold-=dt;                                                   // contact: everything stops dead for a moment
+  else if(!r.end){ const near=S.cam===2 && r.t>r.hit-2 && r.t<r.hit+5, prev=r.t; r.t+=dt*60*(near?0.1:S.sp);
+    if(!S.hitDone && prev<r.hit && r.t>=r.hit){ S.hitDone=true; r.t=r.hit; r.hold=S.cam===2?0.26:0.15; r.impT=nowMs; r.impF=0; tone(.28,150,38,.5,'sine'); noise(.22,2600,180,.4,'lowpass',1); }
+    if(r.t>=S.b && r.si===2){ r.t=S.b; r.end=0.85; } }                       // the last frame is held as a still
+  const step=S.q?S.sp*60/S.q:0, tp=Math.min(LAST,step?S.a+Math.floor((r.t-S.a)/step+1e-6)*step:r.t);
+  // blend between the two nearest recorded steps so slow motion is smooth at the screen's full frame rate (the held poses of the first two takes are not blended)
+  const i0=Math.min(LAST,Math.floor(tp)), f=r.frames[i0], g=r.frames[Math.min(LAST,i0+1)], a=step?0:Math.min(1,tp-i0), b=1-a;
   viewStep=f.step;
   for(const m of r.all) m.visible=false;
   for(let k=0;k<f.n;k++){ const m=f.meshes[k], o=k*7, o2=g.map.get(m); m.visible=true;
@@ -2601,15 +2629,33 @@ function replayFrame(dt){
   armorAt(f.step);
   for(let k=0;k<B.list.length;k++){ const p=B.list[k]; applyGrate(p,f.g[k]); if(p.geoC) p.mesh.geometry=f.step>=p.crStep?p.geoC:geo0.get(p.mesh); if(p.mincedStep!=null){ const on=f.step>=p.mincedStep; p.mesh.scale.set(on?0.001:p.scale0[0],on?0.001:p.scale0[1],on?0.001:p.scale0[2]); } }
   for(const [i,mm] of r.spl) sMesh.setMatrixAt(i, sStep[i]<=f.step?mm:zero); sMesh.instanceMatrix.needsUpdate=true;
-  const c=T.mesh.position; if(!r.focus) r.focus=c.clone(); else r.focus.lerp(c,1-Math.exp(-dt*5));
+  const c=T.mesh.position; if(!r.focus) r.focus=c.clone(); else r.focus.lerp(c,1-Math.exp(-dt*(S.cam===2?5:10)));
   r.ang+=dt*0.12;
-  if(r.imp) cam.position.set(r.focus.x-6.5+Math.sin(r.ang)*1.2, r.focus.y+2.3, r.focus.z+6.5); // impaled: stay on the open side, up the track, so the wall is behind him and not in the way
-  else { const push=Math.exp(-r.t/55); cam.position.set(r.focus.x+Math.sin(r.ang)*(3.6+1.2*push), r.focus.y+1.7+0.6*push, r.focus.z+8.2+2.2*push); }   /* a long lens that starts back and creeps in on him as the replay runs */
-  cam.lookAt(r.focus.x,r.focus.y+0.2,r.focus.z);
+  { const F=r.focus, sd=r.imp?-1:r.sd, away=r.imp?1:0, u=Math.min(1,(r.t-S.a)/Math.max(1,S.b-S.a)), since=(nowMs-r.impT)/1000; let px,py,pz,fov,roll,ly=0.2;   /* impaled: every camera stays on the open side, up the track, so the wall is behind him and not in the way */
+    if(S.cam===0){ px=F.x+sd*(-4.4+1.2*u)-away*2.5; py=F.y+0.3; pz=F.z+8.8; fov=31; roll=sd*0.27; ly=0.5; }                                    // wide, low, tipped over, drifting along with him
+    else if(S.cam===1){ const k=Math.max(0,Math.min(1,(r.t-(r.hit-5))/4.5)), e=1-Math.pow(1-k,3);                                              // from above: the lens slams in as it lands
+      px=F.x+sd*3.8-away*6; py=F.y+3.0; pz=F.z+7.2; fov=46-25*e+(since<0.3?Math.sin(since*42)*2.2*(1-since/0.3):0); roll=-sd*0.15; }
+    else { const p=Math.min(1,Math.max(0,(r.t-r.hit-8)/30)), e=p*p*(3-2*p);                                                                    // close under him, looking up; then it lets go and drifts back
+      px=F.x+Math.sin(r.ang)*(2.4+1.6*e)-away*(4+2.5*e); py=F.y+0.12+1.9*e; pz=F.z+4.7+5*e; fov=30; roll=sd*0.11*(1-e); ly=0.38-0.18*e; }
+    if(since<0.42){ const k=1-since/0.42, A=0.22*k*k*fov/30; px+=(Math.random()-0.5)*2*A; py+=(Math.random()-0.5)*2*A; }                       // the camera takes the blow too
+    py=Math.max(py,gy(px)+0.3);
+    ly-=xr.on?0:0.2*Math.hypot(px-F.x,py-F.y,pz-F.z)*Math.tan(fov*Math.PI/360);   /* aimed a little under him, so he sits above the word along the bottom */
+    cam.position.set(px,py,pz); cam.lookAt(F.x,F.y+ly,F.z); if(!xr.on) cam.rotateZ(roll);
+    if(Math.abs(cam.fov-fov)>0.01){ cam.fov=fov; cam.updateProjectionMatrix(); }
+    if(!xr.on){ const cl=renderer.domElement.classList, ms=nowMs-r.impT, L=$('rpL');
+      const fr=r.impF=(ms<5000?(r.impF||0)+1:0), neg=ms<55 || fr===1, bw=!neg && (ms<120 || fr===2);   /* each is on screen for at least one drawn frame, however slow the device */
+      cl.toggle('rpNeg',neg); cl.toggle('rpBW',bw); cl.toggle('rpCut',r.si>0 && nowMs-S.t0<45); cl.toggle('rpPost',r.end>0); $('rpP').style.opacity=r.end>0?1:0;
+      // lines rushing in on him: with his speed on the way in, all at once on contact, and held through the near-stop of the last take
+      let spd=0; { const o=f.map.get(T.mesh), h=r.frames[Math.max(0,i0-3)], o2=h.map.get(T.mesh); if(o!==undefined && o2!==undefined && h!==f) spd=Math.hypot(f.d[o]-h.d[o2],f.d[o+1]-h.d[o2+1],f.d[o+2]-h.d[o2+2])*60/Math.max(1,f.step-h.step); }
+      const op=r.end>0?0:Math.max(r.t<r.hit?Math.min(1,Math.max(0,(spd-4)/9))*0.7:0, ms<700?1-ms/700:0, S.cam===2 && Math.abs(r.t-r.hit)<5?0.5:0);
+      L.style.opacity=op.toFixed(2);
+      if(op>0.01){ rpV.copy(F).project(cam); L.style.setProperty('--cx',((rpV.x*0.5+0.5)*100).toFixed(1)+'%'); L.style.setProperty('--cy',((0.5-rpV.y*0.5)*100).toFixed(1)+'%');
+        const v=Math.floor(nowMs/85)%3; if(v!==r.lv){ r.lv=v; L.style.backgroundImage=rpLines()[v]; } } } }
   sun.position.set(r.focus.x+KEY[0],r.focus.y+KEY[1],r.focus.z+KEY[2]); sun.target.position.copy(r.focus);
-  if(r.skip || r.t>=r.frames.length+12) endReplay();
+  if(r.end>0){ r.end-=dt; if(r.end<=0) r.skip=true; }
+  if(r.skip) endReplay();
 }
-function endReplay(){ viewStep=Infinity;
+function endReplay(){ viewStep=Infinity; renderer.domElement.classList.remove('rpNeg','rpBW','rpCut','rpPost'); $('rpL').style.opacity=0; $('rpP').style.opacity=0;
   const r=replay; replay=null;
   for(const m of r.all) m.visible=true;
   for(const m of r.ghosts) scene.remove(m);
@@ -4541,7 +4587,7 @@ function setLevel(l){ const bikeHp=keepBike && bike ? bike.hp : 0; keepBike=fals
   level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true); if(bikeHp>0){ bikeMount(); if(bike) bike.hp=bikeHp; }
   $('fails').textContent=failWord()+'0'; $('time').textContent='0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, get pace(){return {dispMs,lock60,paceBad,quality}}, get bikeLoose(){return bikeLoose}, get dizzy(){return dizzy}, get boxStats(){return boxRhythm.stats}, get bikeRec(){ const f=rec[(recN-1+REC)%REC]; return !!bike && f.meshes.slice(0,f.n).includes(bike.g); }, get nLinks(){return links.length}, impalers, get impaledN(){return impaled.length+impaleAnim.length}, suitRegions, get blades(){return blades}, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, rpTest(back){ pending={step:stepN-(back||30),word:'YIKES!'}; startReplay(); }, get rp(){ return replay&&{si:replay.si,t:+replay.t.toFixed(1),hit:replay.hit,n:replay.frames.length,end:+replay.end.toFixed(2),fov:+cam.fov.toFixed(1),cls:renderer.domElement.className,lines:$('rpL').style.opacity}; }, get pace(){return {dispMs,lock60,paceBad,quality}}, get bikeLoose(){return bikeLoose}, get dizzy(){return dizzy}, get boxStats(){return boxRhythm.stats}, get bikeRec(){ const f=rec[(recN-1+REC)%REC]; return !!bike && f.meshes.slice(0,f.n).includes(bike.g); }, get nLinks(){return links.length}, impalers, get impaledN(){return impaled.length+impaleAnim.length}, suitRegions, get blades(){return blades}, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
