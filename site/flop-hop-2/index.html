@@ -301,7 +301,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261231-1101'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261231-1500'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -341,6 +341,13 @@ const cam = new THREE.PerspectiveCamera(50,1,0.1,200);
 // model scale, a fourteenth of its size, but the sprites were still drawn full size: every halo fourteen times too big, washing the picture out and cutting
 // into the floor. They now take their size from the world as the eye sees it, which is the same thing on a flat screen and the right thing in a headset.
 THREE.ShaderLib.sprite.vertexShader=THREE.ShaderLib.sprite.vertexShader.replace(/modelMatrix\[ 0 \]/g,'modelViewMatrix[ 0 ]').replace(/modelMatrix\[ 1 \]/g,'modelViewMatrix[ 1 ]');
+// The picture is drawn into a buffer that can hold a brightness of about 65,000 and no more. A mirror-smooth face catching the sun square on works out
+// brighter than that, the number overflows, and on Apple's graphics chips what comes out of an overflow is black: whole faces of the pit's blades and of
+// the shiniest armor went black exactly where they should have been brightest. Nothing is ever allowed past 60 now (a value that is not a number at all
+// counts as past it), which is still far beyond white on the screen and still sets off the glow.
+THREE.ShaderChunk.opaque_fragment+=`
+{ vec3 fhC=gl_FragColor.rgb; gl_FragColor.rgb=vec3(fhC.r<60.0?fhC.r:60.0, fhC.g<60.0?fhC.g:60.0, fhC.b<60.0?fhC.b:60.0); }
+`;
 THREE.ShaderChunk.lights_physical_fragment+=`
   material.specularF90=mix(material.specularF90,max(max(material.specularColor.r,material.specularColor.g),material.specularColor.b),metalnessFactor);
 `;
@@ -2590,13 +2597,23 @@ function startReplay(){ if(window.__norp){ pending=null; return; }
   const spl=[]; for(let i=0;i<SN;i++) if(sStep[i]>=from){ const mm=new THREE.Matrix4(); sMesh.getMatrixAt(i,mm); spl.push([i,mm]); }
   for(const f of frames){ f.map=new Map(); for(let i=0;i<f.n;i++) f.map.set(f.meshes[i],i*7); }
   replay={frames,t:0,all,ghosts,spl,ang:rnd(-0.5,0.5),start:performance.now(),focus:null,skip:false,imp:impaleStep>=from};
-  // It is cut the way an animated fight is cut. The blow is shown three times, each from somewhere new: wide and low with the frame tipped over; from
-  // above, the lens slamming in as it lands; then close under him, nearly stopped, and on through what follows. The first two move in held poses, twelve
-  // a second, the way drawn action does; the last runs smooth, so the change of rhythm is felt.
+  // Shot the way an animated fight is shot, in one take: lines rushing in, the lens leaning in as the blow lands, the frame of contact as a negative,
+  // everything stopped dead for a moment, and the last frame held as a still.
   { const L=frames.length-1; let hit=frames.findIndex(f=>f.step>=hitStep); if(hit<0) hit=Math.min(45,L); hit=Math.max(Math.min(8,L),Math.min(L-Math.min(6,L),hit));
     replay.hit=hit; replay.sd=Math.random()<0.5?-1:1; replay.si=-1; replay.hold=0; replay.end=0; replay.impT=-1e9; replay.lv=-1;
-    if(xr.on) replay.segs=[{a:0,b:L,sp:0.25,q:0,cam:3}];   /* in a headset: one steady camera, no cuts, nothing shaking. Fast cuts and a thrown camera are for a screen */
-    else replay.segs=[{a:Math.max(0,hit-24),b:Math.min(L,hit+7),sp:0.5,q:12,cam:0},{a:Math.max(0,hit-15),b:Math.min(L,hit+9),sp:0.34,q:12,cam:1},{a:Math.max(0,hit-10),b:L,sp:0.25,q:0,cam:2}]; }
+    if(xr.on) replay.segs=[{a:0,b:L,sp:0.25,q:0,cam:3}];   /* in a headset: one steady camera, nothing shaking */
+    else { replay.segs=[{a:Math.max(0,hit-26),b:L,sp:0.25,q:0,cam:4}];
+      // One camera, put where it sees best. Each place it could stand is tried against the recording: from there, at moments before, at and after the blow,
+      // is there anything solid between it and him? The place with the clearest view wins, the blow itself counting most; between equals, the low
+      // three-quarter view from the side is preferred. (In the shaft, or beside a wall, the side views are blocked and it ends up above or along the track.)
+      const at=i=>{ const f=frames[Math.max(0,Math.min(L,i))], o=f.map.get(T.mesh); return o===undefined?null:[f.d[o],f.d[o+1],f.d[o+2]]; }, sd=replay.sd, im=replay.imp;
+      const C=[[-3.4*sd,0.5,6.6,1],[3.4*sd,0.5,6.6,0.95],[0,2.6,7.6,0.8],[-4.8,1.3,3.4,im?1.2:0.7],[4.8,1.3,3.4,im?0.2:0.7],[0,5.2,4.6,0.5],[-2.2,3.4,2.2,0.4],[2.2,3.4,2.2,0.4]];
+      let best=C[0], bs=-1; const solid=c=>{ if(harmlessCols.has(c.handle)) return false; const b=c.parent(); return !b || !b.isDynamic(); };   /* the unseen walls along the track's edges are not in the way of anything */
+      try{ for(const c of C){ let sc=c[3]; for(const [di,wt] of [[-14,1],[-6,1.5],[0,4],[4,2],[12,1],[26,1]]){ const p=at(hit+di); if(!p) continue;
+            const ox=p[0]+c[0], oy=Math.max(p[1]+c[1],gy(p[0]+c[0])+0.3), oz=p[2]+c[2], dx=p[0]-ox, dy=p[1]-oy, dz=p[2]-oz, d=Math.hypot(dx,dy,dz);
+            const h=world.castRay(new RAPIER.Ray({x:ox,y:oy,z:oz},{x:dx/d,y:dy/d,z:dz/d}),d-0.55,true,undefined,undefined,undefined,undefined,solid); if(!h) sc+=wt; }
+          (replay.sc=replay.sc||[]).push(+sc.toFixed(1)); if(sc>bs){ bs=sc; best=c; } } }catch(e){ replay.sc=String(e); }
+      replay.off=best; } }
   $('rpW').textContent=word; $('rpW').style.fontSize=`min(126px,${Math.min(18,150/word.length).toFixed(1)}vw)`; $('rp').style.display='block'; // long words shrink to fit the screen
   cam.fov=30; cam.updateProjectionMatrix(); tone(.5,300,90,.3,'sawtooth');
 }
@@ -2609,8 +2626,8 @@ function replayFrame(dt){
   if(r.si<0 || (!r.end && r.hold<=0 && r.t>=r.segs[r.si].b && r.si<r.segs.length-1)){ r.si++; const S=r.segs[r.si]; r.t=S.a; r.focus=null; S.t0=nowMs; r.impT=-1e9; if(r.si) noise(0.16,3200,500,0.22,'bandpass',1.4); }   // a cut: back before the blow, somewhere new
   const S=r.segs[r.si];
   if(r.hold>0) r.hold-=dt;                                                   // contact: everything stops dead for a moment
-  else if(!r.end){ const near=S.cam===2 && r.t>r.hit-2 && r.t<r.hit+5, prev=r.t; r.t+=dt*60*(near?0.1:S.sp);
-    if(!S.hitDone && prev<r.hit && r.t>=r.hit){ S.hitDone=true; r.t=r.hit; r.hold=S.cam===3?0:S.cam===2?0.26:0.15; r.impT=S.cam===3?-1e9:nowMs; r.impF=0; tone(.28,150,38,.5,'sine'); noise(.22,2600,180,.4,'lowpass',1); }
+  else if(!r.end){ const near=S.cam===4 && r.t>r.hit-2 && r.t<r.hit+5, prev=r.t; r.t+=dt*60*(near?0.1:S.sp);
+    if(!S.hitDone && prev<r.hit && r.t>=r.hit){ S.hitDone=true; r.t=r.hit; r.hold=S.cam===3?0:0.24; r.impT=S.cam===3?-1e9:nowMs; r.impF=0; tone(.28,150,38,.5,'sine'); noise(.22,2600,180,.4,'lowpass',1); }
     if(r.t>=S.b && r.si===r.segs.length-1){ r.t=S.b; r.end=0.85; } }                       // the last frame is held as a still
   const step=S.q?S.sp*60/S.q:0, tp=Math.min(LAST,step?S.a+Math.floor((r.t-S.a)/step+1e-6)*step:r.t);
   // blend between the two nearest recorded steps so slow motion is smooth at the screen's full frame rate (the held poses of the first two takes are not blended)
@@ -2634,11 +2651,8 @@ function replayFrame(dt){
   r.ang+=dt*0.12;
   { const F=r.focus, sd=r.imp?-1:r.sd, away=r.imp?1:0, u=Math.min(1,(r.t-S.a)/Math.max(1,S.b-S.a)), since=(nowMs-r.impT)/1000; let px,py,pz,fov,roll,ly=0.2;   /* impaled: every camera stays on the open side, up the track, so the wall is behind him and not in the way */
     if(S.cam===3){ const push=Math.exp(-r.t/55); if(r.imp){ px=F.x-6.5+Math.sin(r.ang)*1.2; py=F.y+2.3; pz=F.z+6.5; } else { px=F.x+Math.sin(r.ang)*(3.6+1.2*push); py=F.y+1.7+0.6*push; pz=F.z+8.2+2.2*push; } fov=cam.fov; roll=0; }   // the headset's: the long slow look it had before
-    else if(S.cam===0){ px=F.x+sd*(-4.4+1.2*u)-away*2.5; py=F.y+0.3; pz=F.z+8.8; fov=31; roll=sd*0.27; ly=0.5; }                                    // wide, low, tipped over, drifting along with him
-    else if(S.cam===1){ const k=Math.max(0,Math.min(1,(r.t-(r.hit-5))/4.5)), e=1-Math.pow(1-k,3);                                              // from above: the lens slams in as it lands
-      px=F.x+sd*3.8-away*6; py=F.y+3.0; pz=F.z+7.2; fov=46-25*e+(since<0.3?Math.sin(since*42)*2.2*(1-since/0.3):0); roll=-sd*0.15; }
-    else { const p=Math.min(1,Math.max(0,(r.t-r.hit-8)/30)), e=p*p*(3-2*p);                                                                    // close under him, looking up; then it lets go and drifts back
-      px=F.x+Math.sin(r.ang)*(2.4+1.6*e)-away*(4+2.5*e); py=F.y+0.12+1.9*e; pz=F.z+4.7+5*e; fov=30; roll=sd*0.11*(1-e); ly=0.38-0.18*e; }
+    else { const o=r.off, k=Math.max(0,Math.min(1,(r.t-(r.hit-6))/5.5)), e=1-Math.pow(1-k,3), aft=Math.min(1,Math.max(0,(r.t-r.hit-8)/40)), back=aft*aft*(3-2*aft), d=1+0.22*back;   // the chosen place: it leans in as the blow comes, and eases back out after
+      px=F.x+o[0]*d+Math.sin(r.ang)*0.6; py=F.y+o[1]*d; pz=F.z+o[2]*d; fov=Math.max(18,Math.min(46,2*Math.atan(2.3/Math.hypot(o[0],o[1],o[2]))*57.3))*(1-0.2*e+0.1*back)+(since<0.3?Math.sin(since*42)*1.8*(1-since/0.3):0); roll=sd*0.1*(1-back); ly=0.3; }
     if(since<0.42){ const k=1-since/0.42, A=0.22*k*k*fov/30; px+=(Math.random()-0.5)*2*A; py+=(Math.random()-0.5)*2*A; }                       // the camera takes the blow too
     py=Math.max(py,gy(px)+0.3);
     ly-=xr.on?0:0.2*Math.hypot(px-F.x,py-F.y,pz-F.z)*Math.tan(fov*Math.PI/360);   /* aimed a little under him, so he sits above the word along the bottom */
@@ -2646,10 +2660,10 @@ function replayFrame(dt){
     if(Math.abs(cam.fov-fov)>0.01){ cam.fov=fov; cam.updateProjectionMatrix(); }
     if(!xr.on){ const cl=renderer.domElement.classList, ms=nowMs-r.impT, L=$('rpL');
       const fr=r.impF=(ms<5000?(r.impF||0)+1:0), neg=ms<55 || fr===1, bw=!neg && (ms<120 || fr===2);   /* each is on screen for at least one drawn frame, however slow the device */
-      cl.toggle('rpNeg',neg); cl.toggle('rpBW',bw); cl.toggle('rpCut',r.si>0 && nowMs-S.t0<45); cl.toggle('rpPost',r.end>0); $('rpP').style.opacity=r.end>0?1:0;
+      cl.toggle('rpNeg',neg); cl.toggle('rpBW',bw); cl.toggle('rpCut',false); cl.toggle('rpPost',r.end>0); $('rpP').style.opacity=r.end>0?1:0;
       // lines rushing in on him: with his speed on the way in, all at once on contact, and held through the near-stop of the last take
       let spd=0; { const o=f.map.get(T.mesh), h=r.frames[Math.max(0,i0-3)], o2=h.map.get(T.mesh); if(o!==undefined && o2!==undefined && h!==f) spd=Math.hypot(f.d[o]-h.d[o2],f.d[o+1]-h.d[o2+1],f.d[o+2]-h.d[o2+2])*60/Math.max(1,f.step-h.step); }
-      const op=r.end>0?0:Math.max(r.t<r.hit?Math.min(1,Math.max(0,(spd-4)/9))*0.7:0, ms<700?1-ms/700:0, S.cam===2 && Math.abs(r.t-r.hit)<5?0.5:0);
+      const op=r.end>0?0:Math.max(r.t<r.hit?Math.min(1,Math.max(0,(spd-4)/9))*0.7:0, ms<700?1-ms/700:0, S.cam===4 && Math.abs(r.t-r.hit)<5?0.5:0);
       L.style.opacity=op.toFixed(2);
       if(op>0.01){ rpV.copy(F).project(cam); L.style.setProperty('--cx',((rpV.x*0.5+0.5)*100).toFixed(1)+'%'); L.style.setProperty('--cy',((0.5-rpV.y*0.5)*100).toFixed(1)+'%');
         const v=Math.floor(nowMs/85)%3; if(v!==r.lv){ r.lv=v; L.style.backgroundImage=rpLines()[v]; } } } }
@@ -2691,7 +2705,27 @@ const curlMesh=new THREE.InstancedMesh(curlGeo,new THREE.MeshStandardMaterial({r
 const curl=Array.from({length:CURLN},()=>({life:0,p:new THREE.Vector3(),v:new THREE.Vector3(),q:new THREE.Quaternion(),ax:new THREE.Vector3(1,0,0),w:0,s:1})); let curlNext=0;
 for(let i=0;i<CURLN;i++){ curlMesh.setMatrixAt(i,zero); curlMesh.setColorAt(i,c3.setHex(0xf59ac4)); }
 function emitCurl(x,y,z,vx,vy,vz,hex){ const c=curl[curlNext], i=curlNext; curlNext=(curlNext+1)%CURLN; c.life=rnd(4,7); c.p.set(x,y,z); c.v.set(vx,vy,vz); c.ax.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize(); c.w=rnd(6,16); c.s=rnd(0.7,1.5); c.q.setFromAxisAngle(c.ax,rnd(0,6)); curlMesh.setColorAt(i,c3.setHex(hex)); curlMesh.instanceColor.needsUpdate=true; }
-function updateCurls(dt){ let any=false;
+// What a slicer's blade takes off comes away the way peel comes off a lemon: one long strip, his color on the outside and pale on the inside, curling up
+// on itself behind the blade as it is cut, and left lying there. Off armor it is a curl of bright metal, like swarf off a lathe.
+const peelM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.78,metalness:0,side:THREE.DoubleSide}), peelMetalM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.34,metalness:0.9,envMap:metalEnv,envMapIntensity:0.9,side:THREE.DoubleSide});
+const peels=[], peelLoose=[];
+function peelMesh(w,turns,r0,cOut,cIn,metal){ const N=Math.max(16,Math.round(turns*22)), th=0.014, pos=[], col=[], idx=[], V=(N+1)*2;
+  for(let f=0;f<2;f++) for(let i=0;i<=N;i++){ const u=i/N, a=u*turns*6.2832, r=r0*(1-0.3*u)-(f?th:0), zc=(u-0.5)*turns*w*1.04, c=f?cIn:cOut, wv=1+0.06*Math.sin(u*31);   /* it winds tighter toward its tip, each turn beside the last; the edge is not ruled straight */
+      for(const k of [-0.5,0.5]){ pos.push(r*Math.sin(a), r0-r*Math.cos(a), zc+k*w*wv); col.push(c.r,c.g,c.b); } }
+  for(let i=0;i<N;i++) for(let f=0;f<2;f++){ const b=f*V+i*2; idx.push(b,b+1,b+2, b+1,b+3,b+2); }                                                          /* in order along its length, so it can be shown growing */
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,metal?peelMetalM:peelM); m.castShadow=true; m.userData.pn=N; return m; }
+function peelGrow(m){ m.geometry.setDrawRange(0,0); peels.push({m,t:0}); }
+function updatePeels(dt){ for(let i=peels.length-1;i>=0;i--){ const p=peels[i]; p.t+=dt/0.38; const n=Math.min(p.m.userData.pn,Math.ceil(p.t*p.m.userData.pn)); p.m.geometry.setDrawRange(0,n*12); if(p.t>=1) peels.splice(i,1); }
+  for(let i=peelLoose.length-1;i>=0;i--){ const q=peelLoose[i]; q.life-=dt; if(q.life<=0) peelDrop(i); } }
+function peelDrop(i){ const q=peelLoose[i]; peelLoose.splice(i,1); const k=links.findIndex(l=>l.body===q.body); if(k>=0) links.splice(k,1); removeBody(q.body,q.rib); scene.remove(q.rib); q.rib.geometry.dispose(); }
+// a curl of metal off a plate the blade has taken: thrown back off the blade, it lands and lies there a while
+function plateColor(part){ let pc=null; const a=[...armor].reverse().find(e=>e.part===part)||armor[armor.length-1]; if(a) a.mesh.traverse(o=>{ if(!pc && o.isMesh && o.material && o.material.color) pc=o.material.color.clone(); }); return pc||new THREE.Color(0xc9d2dc); }
+function armorPeel(pos,color){ if(peelLoose.length>=14) peelDrop(0);
+  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(pos.x,pos.y+0.05,pos.z).setLinvel(rnd(-2.4,-1),rnd(1.2,2.4),rnd(-0.8,0.8)).setAngvel({x:rnd(-3,3),y:rnd(-3,3),z:rnd(2,7)}).setLinearDamping(0.5).setAngularDamping(1.6));
+  world.createCollider(RAPIER.ColliderDesc.ball(0.11).setDensity(0.4).setFriction(1.2).setRestitution(0.15).setCollisionGroups(G_DEBRIS),rb);
+  const rib=peelMesh(rnd(0.2,0.3),rnd(2,3),0.11,color,color.clone().multiplyScalar(0.45),true); rib.geometry.translate(0,-0.11,0); scene.add(rib); links.push({body:rb,mesh:rib}); peelGrow(rib); peelLoose.push({body:rb,rib,life:14}); }
+function updateCurls(dt){ updatePeels(dt); let any=false;
   for(let i=0;i<CURLN;i++){ const c=curl[i]; if(c.life<=0) continue; any=true; c.life-=dt; if(c.life<=0){ curlMesh.setMatrixAt(i,zero); continue; }
     if(c.w>0){ c.v.y-=P.gravity*dt; c.p.addScaledVector(c.v,dt); c.q.premultiply(tmpQ.setFromAxisAngle(c.ax,c.w*dt)); const g=gy(c.p.x)+0.03;
       if(c.p.y<g){ c.p.y=g; if(Math.abs(c.v.y)<1.2){ c.w=0; c.v.set(0,0,0); } else { c.v.y*=-0.3; c.v.x*=0.5; c.v.z*=0.5; c.w*=0.5; } } }
@@ -3139,8 +3173,12 @@ function sliceBody(mesh,body,wp,rad,lite){
     : RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
   const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), hd=cutHull(c2), col=world.createCollider((hd||RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z)).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_DEBRIS),rb);
   if(hd && col.mass()<0.004) col.setMass(0.004);   /* a paper-thin slice still weighs something */
-  scene.add(m2); links.push({body:rb,mesh:m2});
   const piece={body:rb,mesh:m2,col,rad:r2,lastCut:{},born:goreClock}; slicePieces.push(piece);
+  if(peelNow){ // a slicer's cut: what is seen coming away is the strip of peel (the slice itself is still there for the physics, lying under it, unseen)
+    const inv=new THREE.Quaternion(q.x,q.y,q.z,q.w).invert(), X=new THREE.Vector3(-1,0,0).applyQuaternion(inv), Y=new THREE.Vector3(0,1,0).applyQuaternion(inv), Z=new THREE.Vector3(0,0,-1).applyQuaternion(inv);
+    const wd=Math.max(0.17,Math.min(0.44,st[1].r*1.9)), co=mesh.material.color.clone(), rib=peelMesh(wd,rnd(1.9,2.9),0.1+wd*0.22,co,co.clone().lerp(c3.setHex(pg()?0xffffff:0xffd0d6),0.6),false);
+    rib.geometry.applyMatrix4(new THREE.Matrix4().makeBasis(X,Y,Z).setPosition(st[1].c.x,st[1].c.y,st[1].c.z)); scene.add(rib); links.push({body:rb,mesh:rib}); piece.rib=rib; piece.peel=true; peelGrow(rib); }
+  else { scene.add(m2); links.push({body:rb,mesh:m2}); }
   const cp=wp.projectPoint(new THREE.Vector3(t.x,t.y,t.z),new THREE.Vector3()), iq=Q(q).invert(), nb=lite?8:30;
   blood(cp,nb,5,n.clone()); blood(cp,nb,5,n.clone().negate());
   const loc=cp.clone().sub(new THREE.Vector3(t.x,t.y,t.z)).applyQuaternion(iq);
@@ -3220,7 +3258,7 @@ function sawAll(wp,reach){ if(!armor.length) return; let ev=null, made=0, cutN=0
   if(cutN){ gsnd('metalH',0.9,1.3); gsnd('metal',0.6,0.8,0.03); tone(0.35,2600,800,0.09,'sawtooth'); rumble(0.9,220); shake=Math.max(shake,0.4); } }
 function slicePart(p,wp){ // a part of the living bunny meets a blade
   if(pg()){ bonk(V(p.body.translation()),true); return false; }
-  if(armorSave(p,2,wp)) return false;
+  { const n0=armor.length, pc=peelNow&&n0?plateColor(p):null; if(armorSave(p,2,wp)){ if(pc) for(let k=armor.length;k<n0;k++){ const t=p.body.translation(); armorPeel(new THREE.Vector3(t.x+rnd(-0.1,0.1),gy(t.x)+0.12,t.z+rnd(-0.15,0.15)),pc); } return false; } }
   const jr=jointOf(p), q=Q(p.body.rotation()), t=V(p.body.translation());
   const keepAt=(jr&&!jr.broken)? jr.lb.clone().applyQuaternion(q).add(t) : t;      // the half still joined to the body stays
   const plane=wp.clone(); if(plane.distanceToPoint(keepAt)<0) plane.negate();
@@ -3244,7 +3282,7 @@ function slicePart(p,wp){ // a part of the living bunny meets a blade
 function clearCuts(){ // back to whole: called when the bunny is put back together
   for(const c of cuts){ for(const d of c.defs) if(d.cap){ c.mesh.remove(d.cap); d.cap.material.dispose(); } c.defs.length=0; for(const w of c.world) w.copy(FARP); }
   cuts.length=0;
-  for(const s of slicePieces){ for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s.body) gush.splice(k,1); const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); s.mesh.traverse(o=>{ if(o.isMesh && o.material.dispose) o.material.dispose(); }); } slicePieces.length=0;
+  for(const s of slicePieces){ for(let k=gush.length-1;k>=0;k--) if(gush[k].part.body===s.body) gush.splice(k,1); const i=links.findIndex(l=>l.body===s.body); if(i>=0) links.splice(i,1); removeBody(s.body,s.mesh); if(s.rib){ scene.remove(s.rib); s.rib.geometry.dispose(); } s.mesh.traverse(o=>{ if(o.isMesh && o.material.dispose) o.material.dispose(); }); } slicePieces.length=0; while(peelLoose.length) peelDrop(0); peels.length=0;
   for(const p of B.list){ if(p.shape0){ p.col.setShape(p.shape0); if(p.m0) p.col.setMass(p.m0); p.col.setTranslationWrtParent({x:0,y:0,z:0}); p.shape0=null; } p.lastCut=null; }
   for(const j of B.joints){ j.cut=false; j.noSock=false; }
 }
@@ -3264,14 +3302,15 @@ function bladeTick(){
     // the big saw works its way through the suit plate by plate: every step, any plate its disc has now reached is sawn where the disc's plane crosses it
     if(b.id[0]==='p' && !pg() && armor.length && bd<5){ if(!b.reachF) b.reachF=(c,sz)=>Math.hypot(c.y-b.cy,c.z-b.cz)<b.R+Math.min(sz.y,sz.z)*0.2; bladePlane(b,T.body.translation()); sawAll(bladeP,b.reachF); }
     // every other blade: one that reaches the outer surface of the suit cuts the plate it has reached, where it has reached it (see suitRegions)
-    if(!b.R && !pg() && armor.length && armorT<=0 && !dead){ for(const rg of suitRegions()){ const t=rg.part.body.translation(); if(!b.test(t,rg.r,rg.r)) continue; bladePlane(b,t); if(armorSave(rg.part,1,bladeP)) break; } }
+    if(!b.R && !pg() && armor.length && armorT<=0 && !dead){ for(const rg of suitRegions()){ const t=rg.part.body.translation(); if(!b.test(t,rg.r,rg.r)) continue; bladePlane(b,t); const n0=armor.length, pc=b.peel?plateColor(rg.part):null;
+        if(armorSave(rg.part,1,bladeP)){ if(b.peel && armor.length<n0) armorPeel(new THREE.Vector3(t.x,b.y!==undefined?gy(t.x)+0.12:t.y,t.z),pc||new THREE.Color(0xc9d2dc)); break; } } }
     for(const p of B.list){ if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; }
       if(!p.hb){ p.mesh.geometry.computeBoundingBox(); p.hb=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5); }
       const t=hit(p,p.rad,p.hb); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
       bladePlane(b,t);
       sawNow=b.id[0]==='p' && !pg(); peelNow=!!b.peel; if(sawNow) sawAll(bladeP,b.reachF); try{ slicePart(p,bladeP); } finally { sawNow=false; peelNow=false; } }
     if(pg()) continue;
-    for(const s of [...slicePieces]){ if(slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; if(budget<=0) continue; budget--; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
+    for(const s of [...slicePieces]){ if(s.peel || slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; if(budget<=0) continue; budget--; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       bladePlane(b,t);
       if(sliceBody(s.mesh,s.body,bladeP.clone(),s.rad,true)){ gsnd('stab',0.4,1.2); const h=cutHull(cutOf.get(s.mesh)); if(h){ s.col.setShape(h.shape); s.col.setTranslationWrtParent({x:0,y:0,z:0}); } } } }
 }
@@ -4388,6 +4427,7 @@ function warmDyn(){ const vr=xr.on, jobs=[], sent=new Set(), tiny=new THREE.Plan
     const rt=renderer.getRenderTarget(); if(!vr && blobOK && rtScene) renderer.setRenderTarget(rtScene);
     try{ if(renderer.compileAsync) renderer.compileAsync(g,cam,scene).catch(()=>{}); else renderer.compile(g,cam,scene); } finally { if(!vr) renderer.setRenderTarget(rt); } };
   for(const [,,make] of ARMOR) jobs.push(()=>{ const m=make(); m.castShadow=true; send(m,true); });
+  jobs.push(()=>send(peelMesh(0.2,2,0.08,new THREE.Color(1,1,1),new THREE.Color(1,1,1),false)),()=>send(peelMesh(0.2,2,0.08,new THREE.Color(1,1,1),new THREE.Color(1,1,1),true)));
   jobs.push(()=>send(bikeModel()),()=>send(chairModel()),()=>send(arrowMesh(false)),()=>send(arrowMesh(true)));
   let worst=0; const run=()=>{ if(xr.on!==vr) return; const idle=!vr && (t0===null||paused||done||dead),   /* (this list was once shadowing the game's own 'finished' flag, which made it always hurry) */ t=performance.now(); let n=0;   /* before he first moves (and on any pause, death or finish) it works quickly; during play, one small job at a time */
     while(jobs.length && (n<1 || (idle && performance.now()-t<6))){ const j0=performance.now(); try{ jobs.shift()(); }catch(e){} worst=Math.max(worst,performance.now()-j0); n++; }
@@ -4590,7 +4630,7 @@ function setLevel(l){ const bikeHp=keepBike && bike ? bike.hp : 0; keepBike=fals
   level=l; done=false; fails=0; limbsLost=0; dollDirty=true; t0=null; worstMs=0; cp=levelStart(l); respawn(true); if(bikeHp>0){ bikeMount(); if(bike) bike.hp=bikeHp; }
   $('fails').textContent=failWord()+'0'; $('time').textContent='0s'; $('lvl').textContent='Level '+(l+1);
   const tp=T.body.translation(); camPos.set(tp.x,tp.y+3,10); look.set(tp.x,tp.y,0); }
-window.__game = {RAPIER, rpTest(back){ pending={step:stepN-(back||30),word:'YIKES!'}; startReplay(); }, get rp(){ return replay&&{si:replay.si,t:+replay.t.toFixed(1),hit:replay.hit,n:replay.frames.length,end:+replay.end.toFixed(2),fov:+cam.fov.toFixed(1),cls:renderer.domElement.className,lines:$('rpL').style.opacity}; }, get pace(){return {dispMs,lock60,paceBad,quality}}, get bikeLoose(){return bikeLoose}, get dizzy(){return dizzy}, get boxStats(){return boxRhythm.stats}, get bikeRec(){ const f=rec[(recN-1+REC)%REC]; return !!bike && f.meshes.slice(0,f.n).includes(bike.g); }, get nLinks(){return links.length}, impalers, get impaledN(){return impaled.length+impaleAnim.length}, suitRegions, get blades(){return blades}, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
+window.__game = {RAPIER, get peelN(){ return [slicePieces.filter(q=>q.peel).length,peelLoose.length]; }, get peelRibs(){ return [...slicePieces.filter(q=>q.rib).map(q=>q.rib),...peelLoose.map(q=>q.rib)]; }, rpTest(back){ pending={step:stepN-(back||30),word:'YIKES!'}; startReplay(); }, get rp(){ return replay&&{sc:replay.sc,off:replay.off,si:replay.si,t:+replay.t.toFixed(1),hit:replay.hit,n:replay.frames.length,end:+replay.end.toFixed(2),fov:+cam.fov.toFixed(1),cls:renderer.domElement.className,lines:$('rpL').style.opacity}; }, get pace(){return {dispMs,lock60,paceBad,quality}}, get bikeLoose(){return bikeLoose}, get dizzy(){return dizzy}, get boxStats(){return boxRhythm.stats}, get bikeRec(){ const f=rec[(recN-1+REC)%REC]; return !!bike && f.meshes.slice(0,f.n).includes(bike.g); }, get nLinks(){return links.length}, impalers, get impaledN(){return impaled.length+impaleAnim.length}, suitRegions, get blades(){return blades}, get bitRun(){return bitRun}, giveArmor, get goal(){return levels[level].goal}, get bike(){return bike}, bikeMount, bikeHit, get debris(){return debris}, get bikeSpots(){return bikeSpots}, get bikeRacks(){return bikeRacks}, get ravines(){return ravines}, armorSave, get boxRun(){return boxRun}, get springs(){return springs}, get pelts(){return pelts}, get magnets(){return magnets}, get flayed(){return flayed}, get pieces(){return slicePieces}, get sawEvs(){return sawEvs}, get stepN(){return stepN}, get bits(){return armorBits}, cut:(name,nx,ny,nz,off=0,saw=1)=>{ const p=B.parts[name]; for(const p of B.list) if(!p.rad){ p.mesh.geometry.computeBoundingBox(); const s=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()); p.rad=Math.min(s.x,s.y,s.z)/2; } const t=p.body.translation(), n=new THREE.Vector3(nx,ny,nz).normalize(), wp=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(t.x,t.y,t.z).addScaledVector(n,off)); sawNow=!!saw; try{ if(saw) sawAll(wp); return slicePart(p,wp); } finally { sawNow=false; } },get world(){return world}, get post(){return postMat}, get deadWhy(){return deadWhy}, get info(){return renderer.info}, get scene(){return scene}, get dbg(){return [pg(),armorT,crushT,grace,P.edge,slicePieces.length]}, detach:(n,q=0.2)=>detach(B.parts[n],q), groups:(n,g)=>B.parts[n].col.setCollisionGroups(g),carrots,recGet,armorBits,get camZ(){return cam.position.z},get simT(){return simT},get sunShadow(){return sun.shadow.intensity},get camX(){return cam.position.x},magnets,ramSpots,get props(){return props},crumplePart,THREE,armorAt,armorLog,get stepN(){return stepN},get armor(){return armor},giveArmor,get bolts(){return bolts},get dizzy(){return dizzy},crateSpots,pads,belts,fans,gusts,mysterySpots,bits,bitFall,trips,ravines,get gliding(){return gliding},chase,chaseZones,segs,pools,blades,slicePieces,cuts,slicePart,impalers,impaled,get runT(){return runT},get worstMs(){return worstMs},spinners,world,B,T,inp,keys,P,get grounded(){return grounded}, get cp(){return cp}, respawn, step:(n)=>{for(let i=0;i<n;i++){readInput();control();animateObstacles(simT);physStep();updateGore(DT);tickCp();simT+=DT;}}, setCp:(i)=>{cp=checkpoints[i];respawn(true);}, checkpoints, get hanging(){return anyGrab()}, maxImp, explode, detach, loosen, jointOf, popEye, updateGore, props, renderWhimper: async (sev)=>{ const live=ac, nb=noiseBuf, m=muted; ac=new OfflineAudioContext(1,44100*2.2,44100);
     noiseBuf=ac.createBuffer(1,44100,44100); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
     muted=false; lastWh=-9; lastSev=0; whimper(sev); const buf=await ac.startRendering(); ac=live; noiseBuf=nb; muted=m;
     const d=buf.getChannelData(0); let peak=0, sum=0, lastI=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>peak) peak=a; sum+=a*a; if(a>0.004) lastI=i; }
