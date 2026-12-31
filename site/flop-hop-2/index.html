@@ -265,7 +265,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261230-1840'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261230-1908'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -1211,17 +1211,17 @@ function hammer(x,ph){ tallX.push(x); const HY=gy(x)+5.3, g=new THREE.Group(), H
 const scoopM=worn(new THREE.MeshStandardMaterial({color:0xb4bcc5,metalness:1,roughness:0.3,envMap:metalEnv,envMapIntensity:0.9}),{grime:0.3,scratch:0.5,scale:30,dome:true});   /* the raised scoops are pressed from the same sheet and polished brighter by use */
 // The plate is brushed stainless sheet, as a kitchen grater is: bright, satin rather than mirror, with a fine straight grain running the length of it from
 // the brushing, which is what stretches every reflection into a soft streak. It is clean steel with a little wear, not the stained plate it was.
-const brushTex=(()=>{ const cv=document.createElement('canvas'); cv.width=64; cv.height=512; const c=cv.getContext('2d'), im=c.createImageData(64,512), d=im.data; let v=128;
-  for(let y=0;y<512;y++){ v=Math.max(105,Math.min(175,v+(Math.random()-0.5)*26)); const row=Math.random()<0.04?v+18*(Math.random()-0.5):v; for(let x=0;x<64;x++){ const i=(y*64+x)*4, n=row+(Math.random()-0.5)*5; d[i]=d[i+1]=d[i+2]=n; d[i+3]=255; } }
-  c.putImageData(im,0,0); const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t; })();
-const graterM=worn(new THREE.MeshStandardMaterial({color:0x99a2ad,metalness:1,roughness:0.78,bumpMap:brushTex,bumpScale:0.08,envMap:metalEnv,envMapIntensity:0.75})   /* the grain is far gentler and broader than it was: at its first strength each brush line threw its own hard glint, and the sheet broke up into white speckle that burned out to pure white in the light */,{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
+const brushTex=(()=>{ const cv=document.createElement('canvas'); cv.width=256; cv.height=2048; const c=cv.getContext('2d'), im=c.createImageData(256,2048), d=im.data; let v=128;   /* four times the detail each way, with the sharpest filtering the screen offers at a slant: the old one was small enough to turn to mush where the sheet runs away from the camera */
+  for(let y=0;y<2048;y++){ v=Math.max(96,Math.min(186,v+(Math.random()-0.5)*34)); const row=Math.random()<0.05?v+30*(Math.random()-0.5):v; for(let x=0;x<256;x++){ const i=(y*256+x)*4, n=row+(Math.random()-0.5)*7; d[i]=d[i+1]=d[i+2]=n; d[i+3]=255; } }
+  c.putImageData(im,0,0); const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t; })();
+const graterM=worn(new THREE.MeshStandardMaterial({color:0xb2bac3,metalness:1,roughness:0.9,roughnessMap:brushTex,bumpMap:brushTex,bumpScale:0.05,envMap:metalEnv,envMapIntensity:0.95})   /* the grain is far gentler and broader than it was: at its first strength each brush line threw its own hard glint, and the sheet broke up into white speckle that burned out to pure white in the light */,{grime:0.28,scratch:0.3,scale:1.3});   // the plate under the scoops: the same steel as a blade, but its stains are sized for a sheet twenty meters long, not for a blade
 graterM.defines={...(graterM.defines||{}),FH_NORIM:''};   // the flat sheet takes no rim light: two extra lights raking across a big flat metal plate were most of what burned it out
 const sootG=new THREE.PlaneGeometry(0.34,0.27).rotateX(-Math.PI/2);
 const sootM=new THREE.MeshBasicMaterial({color:0x07080a,transparent:true,opacity:0.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,alphaMap:(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,4,32,32,31);
   g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c8c8c8'); g.addColorStop(0.7,'#3c3c3c'); g.addColorStop(1,'#000'); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })()});
 // A strip of sheet that lies on the floor and follows it: the floor under a grater is seldom dead flat, and a single flat plate laid across it cut down
 // into the boards at one end and stood proud of them at the other, with the scoops and holes (which did follow the floor) sinking into it or floating.
-function floorSheet(x0,x1,z0,z1,h,mat,uvx=6,uvz=3.2){ const n=Math.max(2,Math.ceil((x1-x0)/0.3)), pos=[], uv=[], idx=[]; for(let i=0;i<=n;i++){ const x=x0+(x1-x0)*i/n, y=gy(x)+h; pos.push(x,y,z1, x,y,z0, x,y-h-0.03,z1, x,y-h-0.03,z0); uv.push(x/uvx,z1/uvz, x/uvx,z0/uvz, x/uvx,(z1+h)/uvz, x/uvx,(z0-h)/uvz);
+function floorSheet(x0,x1,z0,z1,h,mat,uvx=5,uvz=5){ const n=Math.max(2,Math.ceil((x1-x0)/0.3)), pos=[], uv=[], idx=[]; for(let i=0;i<=n;i++){ const x=x0+(x1-x0)*i/n, y=gy(x)+h; pos.push(x,y,z1, x,y,z0, x,y-h-0.03,z1, x,y-h-0.03,z0); uv.push(x/uvx,z1/uvz, x/uvx,z0/uvz, x/uvx,(z1+h)/uvz, x/uvx,(z0-h)/uvz);
     if(i<n){ const a=i*4, c=a+4; idx.push(a,c,a+1, a+1,c,c+1,  a+2,c+2,a, a,c+2,c,  a+1,c+1,a+3, a+3,c+1,c+3); } }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals(); const m=new THREE.Mesh(g,mat); m.receiveShadow=true; scene.add(m); return m; }
 let graterN=0;
@@ -1230,23 +1230,34 @@ function spikes(x0,x1,z0,z1){ // a grater set into the floor. They come in two k
   const slicer=(graterN++%2)===1, Z={x0,x1,z0,z1,slice:slicer}; spikeZones.push(Z);
   const v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1), qAt=x=>new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.atan(gslope(x)));
   if(!slicer){ const sp=0.27, nx=Math.max(2,Math.round((x1-x0)/sp)), nz=Math.max(2,Math.round((z1-z0)/sp));
-    const dome=new THREE.SphereGeometry(1,10,5,0,Math.PI*2,0,Math.PI/2); dome.scale(0.085,0.05,0.07);
-    const scoops=new THREE.InstancedMesh(dome,scoopM,nx*nz), soot=new THREE.InstancedMesh(sootG,sootM,nx*nz), holes=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10).rotateX(-Math.PI/2).scale(0.05,1,0.06),holeM,nx*nz); let n=0;
+    const dome=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2); dome.scale(0.085,0.05,0.07);   /* smooth: at 10 by 5 faces each scoop showed its facets */
+    const scoops=new THREE.InstancedMesh(dome,scoopM,nx*nz), soot=new THREE.InstancedMesh(sootG,sootM,nx*nz), holes=new THREE.InstancedMesh(new THREE.CircleGeometry(1,24).rotateX(-Math.PI/2).scale(0.05,1,0.06),holeM,nx*nz); let n=0;
     for(let i=0;i<nx;i++) for(let k=0;k<nz;k++){ const x=x0+(i+0.5)*(x1-x0)/nx, z=z0+(k+0.5+(i%2?0.25:-0.25))*(z1-z0)/nz; if(z<z0+0.06||z>z1-0.06) continue; const q=qAt(x);
       LM.compose(v.set(x,gy(x)+0.045,z),q,s1); scoops.setMatrixAt(n,LM); LM.compose(v.set(x,gy(x)+0.049,z),q,s1); soot.setMatrixAt(n,LM); LM.compose(v.set(x-0.075,gy(x-0.075)+0.052,z),q,s1); holes.setMatrixAt(n,LM); n++; }
     scoops.count=holes.count=soot.count=n; scoops.castShadow=true; holes.renderOrder=1; soot.renderOrder=2; scene.add(scoops,holes,soot); sharp.push(scoops,holes,soot); }
   else { // the slicing side: a slot right across the sheet every metre, a dark opening with a polished blade standing up along its far edge, bowed like the ones on a box grater
-    const xs=[]; for(let x=x0+0.7;x<x1-0.4;x+=1.0) xs.push(x); Z.slots=xs; const len=(z1-z0)-0.7, zc=(z0+z1)/2, NS=9;
-    const lipG=new THREE.CylinderGeometry(0.075,0.075,len/NS*1.04,8,1,false,Math.PI*0.5,Math.PI).rotateX(Math.PI/2); lipG.scale(1,0.62,1);
-    const lips=new THREE.InstancedMesh(lipG,scoopM,xs.length*NS), gaps=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.17,len/NS*1.04).rotateX(-Math.PI/2),holeM,xs.length*NS); let n=0; const qy=new THREE.Quaternion(), yAx=new THREE.Vector3(0,1,0);
-    for(const xs0 of xs) for(let k=0;k<NS;k++){ const u=(k+0.5)/NS-0.5, z=zc+u*len, bow=0.16*(1-4*u*u), x=xs0+bow-0.08, q=qAt(x).multiply(qy.setFromAxisAngle(yAx,Math.atan(0.16*8*u/len))); LM.compose(v.set(x,gy(x)+0.047,z),q,s1); lips.setMatrixAt(n,LM); LM.compose(v.set(x-0.1,gy(x-0.1)+0.052,z),q,s1); gaps.setMatrixAt(n,LM); n++; }
-    lips.count=gaps.count=n; lips.castShadow=true; gaps.renderOrder=1; scene.add(lips,gaps); sharp.push(lips,gaps);
-    // each slot cuts as a blade does, with the blade lying flat a hand's breadth above the sheet: whatever of him, or of his armor, is down at that height as
-    // it passes over a slot has a slice taken off its underside, the full width of it. (A plate is cut in two along that line; a limb leaves the slice behind.)
-    const o={id:'g'+blades.length,x:(x0+x1)/2,reach:(x1-x0)/2+7,axis:'y',y:0,update(){}, test(t,rad,ext=rad){ if(pg() || t.x<x0 || t.x>x1 || t.z<z0+0.2 || t.z>z1-0.2) return false; const g0=gy(t.x), u=(t.z-zc)/len, low=t.y-Math.max(rad*0.8,ext); if(low>g0+0.085) return false;   /* only what is actually down on the sheet: its underside within a blade's height of it */
-        const bow=0.16*(1-4*u*u); let near=false; for(const xs0 of xs) if(Math.abs(t.x-(xs0+bow-0.08))<0.3+Math.min(0.25,rad*0.3)){ near=true; break; } if(!near) return false;
-        o.y=g0+Math.max(0.045,Math.min(0.11,(t.y-g0)-Math.max(rad*0.8,ext)*0.45)); return true; } };   /* the blade stands 11 cm up; against something as small as a foot the cut is taken lower, through the middle of it, or it would only shave the top */
-    blades.push(o); }
+    const xs=[]; for(let x=x0+0.7;x<x1-0.4;x+=1.0) xs.push(x); Z.slots=xs; const len=(z1-z0)-0.7, zc=(z0+z1)/2, bowAt=u=>0.16*(1-4*u*u);
+    // one blade is one smooth piece: a bowed strip of polished steel, flat where it leaves the sheet, rising to a thin sharp edge that leans back over the
+    // slot (the shape pressed into the slicing side of a box grater), with rounded-off ends. (It was nine straight stubs of half-pipe set end to end.)
+    const NA=40, PR=[[0.085,0.0],[0.06,0.012],[0.025,0.034],[-0.012,0.052],[-0.04,0.060],[-0.052,0.058],[-0.04,0.048],[-0.012,0.036],[0.02,0.018],[0.05,0.004]], pos=[], idx=[];
+    for(let i=0;i<=NA;i++){ const u=i/NA-0.5, end=Math.min(1,Math.min(i,NA-i)/3), e=Math.sin(end*Math.PI/2), z=u*len; for(const [px,py] of PR) pos.push(bowAt(u)-0.08+px*(0.55+0.45*e),py*e,z); }
+    for(let i=0;i<NA;i++) for(let k=0;k<PR.length-1;k++){ const a=i*PR.length+k, c=a+PR.length; idx.push(a,c,a+1, a+1,c,c+1); }
+    const lipG=new THREE.BufferGeometry(); lipG.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); lipG.setIndex(idx); lipG.computeVertexNormals();
+    const gp=[], gi=[]; for(let i=0;i<=NA;i++){ const u=i/NA-0.5, e=Math.sin(Math.min(1,Math.min(i,NA-i)/3)*Math.PI/2), z=u*len, xb=bowAt(u)-0.08; gp.push(xb-0.03-0.15*e,0.004,z, xb+0.03,0.004,z); if(i<NA){ const a=i*2; gi.push(a,a+2,a+1, a+1,a+2,a+3); } }
+    const gapG=new THREE.BufferGeometry(); gapG.setAttribute('position',new THREE.Float32BufferAttribute(gp,3)); gapG.setIndex(gi); gapG.computeVertexNormals();
+    const lipM=scoopM.clone(); lipM.onBeforeCompile=scoopM.onBeforeCompile; if(scoopM.customProgramCacheKey) lipM.customProgramCacheKey=scoopM.customProgramCacheKey; lipM.side=THREE.DoubleSide;
+    const lips=new THREE.InstancedMesh(lipG,lipM,xs.length), gaps=new THREE.InstancedMesh(gapG,holeM,xs.length); let n=0;
+    for(const xs0 of xs){ LM.compose(v.set(xs0,gy(xs0)+0.046,zc),qAt(xs0),s1); lips.setMatrixAt(n,LM); gaps.setMatrixAt(n,LM); n++; }
+    lips.castShadow=true; gaps.renderOrder=1; scene.add(lips,gaps); sharp.push(lips,gaps);
+    // Each slot cuts on its own, as the slot of a real slicer does: whatever is dragged over it, pressed down on the sheet, has one thin slice taken off its
+    // underside by that blade, 5 cm thick, the full width of the part. Drag something over six slots and it is sliced six times (as far as it can be cut:
+    // a part carries three cuts). The slice comes away under the blade and is left lying on the sheet behind him; it is not thrown. On his body or his head
+    // a slice is a wound, not the end of him, until the third. A plate of armor is cut in two along the same line.
+    for(const xs0 of xs){ const o={id:'k'+blades.length,x:xs0,reach:6,axis:'y',y:0,peel:true,update(){}, test(t,rad,ext=rad){ if(pg() || t.z<z0+0.2 || t.z>z1-0.2) return false; const u=(t.z-zc)/len, xb=xs0+bowAt(Math.max(-0.5,Math.min(0.5,u)))-0.08; if(Math.abs(t.x-xb)>0.2+Math.min(0.25,rad*0.3)) return false;
+        const g0=gy(t.x), reach=Math.max(rad*0.8,ext), low=t.y-reach; if(low>g0+0.085) return false;   /* only what is actually down on the sheet: its underside within a blade's height of it */
+        o.y=Math.max(g0+0.03,Math.min(g0+0.11,Math.max(low,g0)+0.05)); return true; } };
+      blades.push(o); } }
+
   { const jx=Math.max(1,Math.round((x1-x0)/0.5)), jz=Math.max(1,Math.round((z1-z0)/0.5)), s2=new THREE.Vector3();
     const jelly=new THREE.InstancedMesh(new THREE.SphereGeometry(0.27,12,6,0,Math.PI*2,0,Math.PI/2),jellyM,jx*jz); let k2=0;
     for(let i=0;i<jx;i++) for(let k=0;k<jz;k++){ const x=x0+(i+0.5)*(x1-x0)/jx, h=0.7+0.5*Math.abs(Math.sin(i*2.3+k*1.7)); LM.compose(v.set(x,gy(x)+0.02,z0+(k+0.5)*(z1-z0)/jz),qAt(x),s2.set(1,h,1)); jelly.setMatrixAt(k2++,LM); }
@@ -3032,14 +3043,15 @@ function sliceBody(mesh,body,wp,rad,lite){
   const old=cutOf.get(mesh); if(!old || old.defs.length>=NCLIP) return null;
   const t=body.translation(), q=body.rotation(); mesh.position.set(t.x,t.y,t.z); mesh.quaternion.set(q.x,q.y,q.z,q.w); mesh.updateWorldMatrix(true,false);
   const lp=wp.clone().applyMatrix4(cutInv.copy(mesh.matrixWorld).invert()), st=halfStats(mesh,lp,old.defs);
-  if(st[0].share<0.08 || st[1].share<0.08) return null;
+  if(st[0].share<(peelNow?0.02:0.08) || st[1].share<(peelNow?0.02:0.08)) return null;   /* a slicer's peel can be thin */
   const geo=capGeometry(mesh,lp);
   const kids=mesh.children.filter(ch=>ch.userData.cap); for(const ch of kids) mesh.remove(ch);       // caps are rebuilt for the copy, not cloned
   const m2=mesh.clone(true); m2.userData={}; for(const ch of kids) mesh.add(ch);
   const c2=clipReady(m2,false,old.skin,old.bone); for(const d of old.defs) addCut(c2,d.plane.clone(),d.born,d.cap&&d.cap.geometry); addCut(c2,lp.clone().negate(),stepN,geo);
   clipSync(old); addCut(old,lp,stepN,geo);
   const lv=body.linvel(), av=body.angvel(), n=wp.normal;
-  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
+  const rb=world.createRigidBody(peelNow? RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x*0.1,-1.2,lv.z*0.1).setAngvel({x:rnd(-0.6,0.6),y:rnd(-0.6,0.6),z:rnd(-1.5,0.2)}).setLinearDamping(2.2).setAngularDamping(4)   /* a slice is left behind under the blade: it drops on to the sheet and stays there */
+    : RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x,t.y,t.z).setRotation(q).setLinvel(lv.x-n.x*1.6,lv.y-n.y*1.6+0.8,lv.z-n.z*1.6).setAngvel({x:av.x+rnd(-2,2),y:av.y+rnd(-2,2),z:av.z+rnd(-2,2)}).setLinearDamping(0.05).setAngularDamping(0.5));
   const r2=Math.max(0.04,Math.min(rad,st[1].r*0.75)), col=world.createCollider(RAPIER.ColliderDesc.ball(r2).setTranslation(st[1].c.x,st[1].c.y,st[1].c.z).setDensity(1).setFriction(1.1).setRestitution(0.05).setCollisionGroups(G_DEBRIS),rb);
   scene.add(m2); links.push({body:rb,mesh:m2});
   const piece={body:rb,mesh:m2,col,rad:r2,lastCut:{},born:goreClock}; slicePieces.push(piece);
@@ -3048,7 +3060,7 @@ function sliceBody(mesh,body,wp,rad,lite){
   const loc=cp.clone().sub(new THREE.Vector3(t.x,t.y,t.z)).applyQuaternion(iq);
   gush.push({jr:null,part:{body},local:loc.clone(),dirL:n.clone().negate().applyQuaternion(iq),t:lite?0.9:2.2,tt:0,big:!lite});
   if(!lite) gush.push({jr:null,part:{body:rb},local:loc.clone(),dirL:n.clone().applyQuaternion(iq),t:1.4,tt:0,big:false});
-  return {piece,keep:st[0]};
+  return {piece,keep:st[0],share:st[1].share};
 }
 // The saw goes through armor as it goes through him. Where the blade lands, every plate it crosses is sawn in two along the same line as the body under it:
 // one half of the plate stays on the half of him that is left, the other half leaves on the piece that comes away. Plates wholly to one side go with their
@@ -3131,7 +3143,8 @@ function slicePart(p,wp){ // a part of the living bunny meets a blade
   if(sawNow){ for(const ch of [...res.piece.mesh.children]) if(ch.userData.sawTag) res.piece.mesh.remove(ch);   /* the piece that comes away carries no copies of his plates: their cut-off halves are already falling on their own */
     const c=new THREE.Vector3(), bx=new THREE.Box3(); for(const a of [...armor]) if(a.part===p){ bx.setFromObject(a.mesh).getCenter(c); if(plane.distanceToPoint(c)<-0.02 && !a.sawn) chinkOff(a,1); } armorAt(1e12); armorHud(); }   /* a whole plate left beyond the cut has nothing under it any more: it drops */
   if(!p.shape0) p.shape0=p.col.shape;
-  if(!p.m0) p.m0=p.body.mass(); p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setMass(p.m0); /* what is left of the part keeps the part's weight: his controls are tuned to his whole weight, and a body that suddenly weighs a fifth as much is thrown about by the lightest touch */ p.col.setTranslationWrtParent({x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
+  const thin=peelNow && res.share<0.22;   /* a thin slice off the underside: what is left is as good as the whole part to stand and move on, so its shape for the physics is left alone */
+  if(!p.m0) p.m0=p.body.mass(); if(!thin) p.col.setShape(new RAPIER.Ball(Math.max(0.04,Math.min(p.rad,res.keep.r*0.75)))); p.col.setMass(p.m0); /* what is left of the part keeps the part's weight: his controls are tuned to his whole weight, and a body that suddenly weighs a fifth as much is thrown about by the lightest touch */ if(!thin) p.col.setTranslationWrtParent({x:res.keep.c.x,y:res.keep.c.y,z:res.keep.c.z});
   limbsLost++; dollDirty=true; p.dmg=Math.max(p.dmg,0.6); p.mesh.material.color.copy(p.base).lerp(BLOODC,0.5);
   if(jr && !jr.broken){ jr.cut=true; jr.loose=true; }
   // anything that was joined on beyond the cut goes with it
@@ -3139,7 +3152,7 @@ function slicePart(p,wp){ // a part of the living bunny meets a blade
   // beyond a cut did the same a second later, and hung in the air off the end of a stump that was no longer there, tugging at him.)
   for(const j2 of B.joints) if(j2.parent===p && plane.distanceToPoint(j2.la.clone().applyQuaternion(q).add(t))<0){ j2.noSock=true; if(!j2.broken) detach(j2.child); }
   if(!lite){ lastSliceT=goreClock; gsnd('stab',0.9,1.1); gsnd('rip',0.5,1.1,0.02); sfx.splat(0.9); hitstop=0.06; shake=Math.max(shake,0.5); }
-  if(p===T || p.name==='head'){ whimper(1); chaos(5); die('slice'); } else { if(!lite) whimper(0.85); chaos(lite?0.6:2.5); }
+  if((p===T || p.name==='head') && !(thin && cutOf.get(p.mesh).defs.length<NCLIP)){ whimper(1); chaos(5); die('slice'); } else { if(!lite) whimper(0.85); chaos(lite?0.6:2.5); }
   return true;
 }
 function clearCuts(){ // back to whole: called when the bunny is put back together
@@ -3170,7 +3183,7 @@ function bladeTick(){
       if(!p.hb){ p.mesh.geometry.computeBoundingBox(); p.hb=p.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5); }
       const t=hit(p,p.rad,p.hb); if(!t) continue; if(budget<=0) continue; budget--; p.lastCut[b.id]=goreClock;
       bladePlane(b,t);
-      sawNow=b.id[0]==='p' && !pg(); if(sawNow) sawAll(bladeP,b.reachF); try{ slicePart(p,bladeP); } finally { sawNow=false; } }
+      sawNow=b.id[0]==='p' && !pg(); peelNow=!!b.peel; if(sawNow) sawAll(bladeP,b.reachF); try{ slicePart(p,bladeP); } finally { sawNow=false; peelNow=false; } }
     if(pg()) continue;
     for(const s of [...slicePieces]){ if(slicePieces.length>34 || goreClock-s.born<0.45 || cutOf.get(s.mesh).defs.length>=NCLIP) continue; /* a fresh piece is left alone for a moment, or the same blade would cut it again where it lies */ const t=hit(s,s.rad); if(!t) continue; if(budget<=0) continue; budget--; s.lastCut[b.id]=goreClock;   // loose pieces can be cut once more
       bladePlane(b,t);
@@ -3732,7 +3745,7 @@ function armorBitsTick(){ megaTick(); bankTick();
 // a crushing blow (the slicer's press coming down): no plate stops it. Every plate is knocked off at once and for a moment nothing can save him
 let crushT=0;
 function armorCrush(){ const n=armor.length; let i=0; while(armor.length) chinkOff(armor[armor.length-1],i++<10?1:2); armorAt(1e12); armorT=0; crushT=0.8; if(n){ gsnd('metalH',0.9,1.1); gsnd('metal',0.8,1.4,0.04); shake=Math.max(shake,0.5); } armorHud(); return n; }
-let sawNow=false;   // true while the big saw is cutting: no plate stops a saw
+let peelNow=false, sawNow=false;   // true while the big saw is cutting: no plate stops a saw
 function armorSave(p,n=1,wp=null){ if(sawNow) return false; if(dead || crushT>0) return false; if(armorT>0){ if(sparkBudget>0){ sparkBudget-=5; sparks(p.body.translation(),5,0.7); } return true; }   /* still being hit while a plate holds: it keeps throwing sparks */ if(!armor.length) return false;
   // damage is local. A hit lands on one region (head and ears, an arm, a leg, or the body) and only the armor on that region answers it, outer layer first.
   // A region with no armor left is bare, however much he is wearing elsewhere.
