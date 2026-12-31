@@ -301,7 +301,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261230-2343'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261231-1101'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2595,7 +2595,8 @@ function startReplay(){ if(window.__norp){ pending=null; return; }
   // a second, the way drawn action does; the last runs smooth, so the change of rhythm is felt.
   { const L=frames.length-1; let hit=frames.findIndex(f=>f.step>=hitStep); if(hit<0) hit=Math.min(45,L); hit=Math.max(Math.min(8,L),Math.min(L-Math.min(6,L),hit));
     replay.hit=hit; replay.sd=Math.random()<0.5?-1:1; replay.si=-1; replay.hold=0; replay.end=0; replay.impT=-1e9; replay.lv=-1;
-    replay.segs=[{a:Math.max(0,hit-24),b:Math.min(L,hit+7),sp:0.5,q:12,cam:0},{a:Math.max(0,hit-15),b:Math.min(L,hit+9),sp:0.34,q:12,cam:1},{a:Math.max(0,hit-10),b:L,sp:0.25,q:0,cam:2}]; }
+    if(xr.on) replay.segs=[{a:0,b:L,sp:0.25,q:0,cam:3}];   /* in a headset: one steady camera, no cuts, nothing shaking. Fast cuts and a thrown camera are for a screen */
+    else replay.segs=[{a:Math.max(0,hit-24),b:Math.min(L,hit+7),sp:0.5,q:12,cam:0},{a:Math.max(0,hit-15),b:Math.min(L,hit+9),sp:0.34,q:12,cam:1},{a:Math.max(0,hit-10),b:L,sp:0.25,q:0,cam:2}]; }
   $('rpW').textContent=word; $('rpW').style.fontSize=`min(126px,${Math.min(18,150/word.length).toFixed(1)}vw)`; $('rp').style.display='block'; // long words shrink to fit the screen
   cam.fov=30; cam.updateProjectionMatrix(); tone(.5,300,90,.3,'sawtooth');
 }
@@ -2605,12 +2606,12 @@ function rpLines(){ if(rpLineSet) return rpLineSet; rpLineSet=[];   // three han
     rpLineSet.push('conic-gradient(from 0deg at var(--cx,50%) var(--cy,50%),'+st.join(',')+')'); } return rpLineSet; }
 function replayFrame(dt){
   const r=replay, nowMs=performance.now(), LAST=r.frames.length-1;
-  if(r.si<0 || (!r.end && r.hold<=0 && r.t>=r.segs[r.si].b && r.si<2)){ r.si++; const S=r.segs[r.si]; r.t=S.a; r.focus=null; S.t0=nowMs; r.impT=-1e9; if(r.si) noise(0.16,3200,500,0.22,'bandpass',1.4); }   // a cut: back before the blow, somewhere new
+  if(r.si<0 || (!r.end && r.hold<=0 && r.t>=r.segs[r.si].b && r.si<r.segs.length-1)){ r.si++; const S=r.segs[r.si]; r.t=S.a; r.focus=null; S.t0=nowMs; r.impT=-1e9; if(r.si) noise(0.16,3200,500,0.22,'bandpass',1.4); }   // a cut: back before the blow, somewhere new
   const S=r.segs[r.si];
   if(r.hold>0) r.hold-=dt;                                                   // contact: everything stops dead for a moment
   else if(!r.end){ const near=S.cam===2 && r.t>r.hit-2 && r.t<r.hit+5, prev=r.t; r.t+=dt*60*(near?0.1:S.sp);
-    if(!S.hitDone && prev<r.hit && r.t>=r.hit){ S.hitDone=true; r.t=r.hit; r.hold=S.cam===2?0.26:0.15; r.impT=nowMs; r.impF=0; tone(.28,150,38,.5,'sine'); noise(.22,2600,180,.4,'lowpass',1); }
-    if(r.t>=S.b && r.si===2){ r.t=S.b; r.end=0.85; } }                       // the last frame is held as a still
+    if(!S.hitDone && prev<r.hit && r.t>=r.hit){ S.hitDone=true; r.t=r.hit; r.hold=S.cam===3?0:S.cam===2?0.26:0.15; r.impT=S.cam===3?-1e9:nowMs; r.impF=0; tone(.28,150,38,.5,'sine'); noise(.22,2600,180,.4,'lowpass',1); }
+    if(r.t>=S.b && r.si===r.segs.length-1){ r.t=S.b; r.end=0.85; } }                       // the last frame is held as a still
   const step=S.q?S.sp*60/S.q:0, tp=Math.min(LAST,step?S.a+Math.floor((r.t-S.a)/step+1e-6)*step:r.t);
   // blend between the two nearest recorded steps so slow motion is smooth at the screen's full frame rate (the held poses of the first two takes are not blended)
   const i0=Math.min(LAST,Math.floor(tp)), f=r.frames[i0], g=r.frames[Math.min(LAST,i0+1)], a=step?0:Math.min(1,tp-i0), b=1-a;
@@ -2629,10 +2630,11 @@ function replayFrame(dt){
   armorAt(f.step);
   for(let k=0;k<B.list.length;k++){ const p=B.list[k]; applyGrate(p,f.g[k]); if(p.geoC) p.mesh.geometry=f.step>=p.crStep?p.geoC:geo0.get(p.mesh); if(p.mincedStep!=null){ const on=f.step>=p.mincedStep; p.mesh.scale.set(on?0.001:p.scale0[0],on?0.001:p.scale0[1],on?0.001:p.scale0[2]); } }
   for(const [i,mm] of r.spl) sMesh.setMatrixAt(i, sStep[i]<=f.step?mm:zero); sMesh.instanceMatrix.needsUpdate=true;
-  const c=T.mesh.position; if(!r.focus) r.focus=c.clone(); else r.focus.lerp(c,1-Math.exp(-dt*(S.cam===2?5:10)));
+  const c=T.mesh.position; if(!r.focus) r.focus=c.clone(); else r.focus.lerp(c,1-Math.exp(-dt*(S.cam>=2?5:10)));
   r.ang+=dt*0.12;
   { const F=r.focus, sd=r.imp?-1:r.sd, away=r.imp?1:0, u=Math.min(1,(r.t-S.a)/Math.max(1,S.b-S.a)), since=(nowMs-r.impT)/1000; let px,py,pz,fov,roll,ly=0.2;   /* impaled: every camera stays on the open side, up the track, so the wall is behind him and not in the way */
-    if(S.cam===0){ px=F.x+sd*(-4.4+1.2*u)-away*2.5; py=F.y+0.3; pz=F.z+8.8; fov=31; roll=sd*0.27; ly=0.5; }                                    // wide, low, tipped over, drifting along with him
+    if(S.cam===3){ const push=Math.exp(-r.t/55); if(r.imp){ px=F.x-6.5+Math.sin(r.ang)*1.2; py=F.y+2.3; pz=F.z+6.5; } else { px=F.x+Math.sin(r.ang)*(3.6+1.2*push); py=F.y+1.7+0.6*push; pz=F.z+8.2+2.2*push; } fov=cam.fov; roll=0; }   // the headset's: the long slow look it had before
+    else if(S.cam===0){ px=F.x+sd*(-4.4+1.2*u)-away*2.5; py=F.y+0.3; pz=F.z+8.8; fov=31; roll=sd*0.27; ly=0.5; }                                    // wide, low, tipped over, drifting along with him
     else if(S.cam===1){ const k=Math.max(0,Math.min(1,(r.t-(r.hit-5))/4.5)), e=1-Math.pow(1-k,3);                                              // from above: the lens slams in as it lands
       px=F.x+sd*3.8-away*6; py=F.y+3.0; pz=F.z+7.2; fov=46-25*e+(since<0.3?Math.sin(since*42)*2.2*(1-since/0.3):0); roll=-sd*0.15; }
     else { const p=Math.min(1,Math.max(0,(r.t-r.hit-8)/30)), e=p*p*(3-2*p);                                                                    // close under him, looking up; then it lets go and drifts back
@@ -4344,7 +4346,7 @@ async function xrStart(mode){ if(xr.on || !navigator.xr) return; try{
     await renderer.xr.setSession(ses);
     try{ if(ses.updateTargetFrameRate && ses.supportedFrameRates && [...ses.supportedFrameRates].includes(72)) await ses.updateTargetFrameRate(72); }catch(_){}   // 72 pictures a second held steadily is smoother than 90 that keeps falling to 45
     kickL.visible=false; liteU.value=1; sun.castShadow=false; xrBlob.visible=true; xr.eyeT=0; for(const o of frontSide) o.visible=false;   // no cast shadows in a headset: they cost a second drawing of the whole scene. A soft dark patch under him does their main job, which is showing where he will land
-    xr.on=true; xr.ar=mode==='immersive-ar'; xr.bg=scene.background; if(xr.ar){ scene.background=null; renderer.setClearColor(0x000000,0); }
+    xr.on=true; xr.warm=10; xr.ar=mode==='immersive-ar'; xr.bg=scene.background; if(xr.ar){ scene.background=null; renderer.setClearColor(0x000000,0); }
     xr.near=cam.near; xr.far=cam.far; cam.near=0.04; cam.far=5.5; cam.updateProjectionMatrix(); xr.recenter=true; xr.key=''; xr.fog=scene.fog; if(!xr.ar) scene.fog=new THREE.Fog(0x0b1420,3.2,5.4);   /* in VR the track melts into the night a few metres to either side, so there is no edge to see */
     const tp=T.body.translation(); xr.F.set(tp.x,tp.y,0); xr.rig.add(cam); cam.position.set(0,0,0); cam.quaternion.identity(); xrPanel.m.visible=true; hideU.value=0; $('vhs').style.display='none'; document.body.classList.add('xr');
     ses.addEventListener('end',()=>{ xr.on=false; for(const o of frontSide) o.visible=true; scene.fog=xr.fog||null; xrUnpark(); kickL.visible=true; liteU.value=0; sun.castShadow=true; xrBlob.visible=false; for(const f of xrFl){ f.g.visible=false; } renderer.setAnimationLoop(null); renderer.xr.enabled=false; scene.background=xr.bg; scene.add(cam); cam.near=xr.near; cam.far=xr.far; xrPanel.m.visible=false; if(window.__starM) window.__starM.size=0.18; hideU.value=blobOK?1:0; $('vhs').style.display=''; document.body.classList.remove('xr'); resize(); last=performance.now(); requestAnimationFrame(frame); });
@@ -4373,26 +4375,27 @@ function frame(now){ frameQueued=false;
 let warmN=0;
 function warmUp(){ try{ const seen=new Set(), keys=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','bumpMap','alphaMap','aoMap'];
     scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; for(const m of ms) for(const k of keys){ const t=m[k]; if(t && t.isTexture && t.image && !seen.has(t)){ seen.add(t); renderer.initTexture(t); } } });
-    const rt=renderer.getRenderTarget(); if(blobOK && rtScene) renderer.setRenderTarget(rtScene);
-    try{ if(renderer.compileAsync) renderer.compileAsync(scene,cam).catch(()=>{}); else renderer.compile(scene,cam); } finally { renderer.setRenderTarget(rt); } }catch(e){ console.warn('warm-up skipped',e); } }
+    const vr=xr.on, rt=renderer.getRenderTarget(); if(!vr && blobOK && rtScene) renderer.setRenderTarget(rtScene);   /* a headset is drawn to directly, with its own lighting set-up, so its programs are a different set: they are prepared the same way on entering it */
+    try{ if(renderer.compileAsync) renderer.compileAsync(scene,cam).catch(()=>{}); else renderer.compile(scene,cam); } finally { if(!vr) renderer.setRenderTarget(rt); } }catch(e){ console.warn('warm-up skipped',e); } }
 // The same for what is only made when it is needed: each layer of armor, the two halves of a plate a blade has split, the bike, the wheelchair, an arrow.
 // One of each is made here, a few at a time between frames so it is never felt, and handed over without ever being shown.
-function warmDyn(){ const jobs=[], done=new Set(), tiny=new THREE.PlaneGeometry(0.001,0.001);
+function warmDyn(){ const vr=xr.on, jobs=[], sent=new Set(), tiny=new THREE.PlaneGeometry(0.001,0.001);
   const cut=(src,n)=>{ const cm=src.clone(); cm.clippingPlanes=Array.from({length:n},()=>FARP.clone()); cm.side=THREE.DoubleSide; cm.defines=Object.assign({},src.defines||{},cm.defines||{},{FH_HOT:1}); const obc=src.onBeforeCompile, key=src.customProgramCacheKey;
     cm.onBeforeCompile=function(sh,r){ obc.call(this,sh,r); sh.uniforms.fhHeat={value:0}; }; cm.customProgramCacheKey=()=>'saw|'+key.call(src); return cm; };   /* built the way sawClip and fragClip build theirs, so it is the same program */
   const send=(obj,plates)=>{ const g=new THREE.Group(); g.add(obj);
-    if(plates) obj.traverse(o=>{ if(!o.isMesh || !o.material || Array.isArray(o.material)) return; const k=o.material.uuid+(o.receiveShadow?'r':''); if(done.has(k)) return; done.add(k);
+    if(plates) obj.traverse(o=>{ if(!o.isMesh || !o.material || Array.isArray(o.material)) return; const k=o.material.uuid+(o.receiveShadow?'r':''); if(sent.has(k)) return; sent.add(k);
       for(const n of [1,2]){ const m=new THREE.Mesh(tiny,cut(o.material,n)); m.receiveShadow=o.receiveShadow; m.castShadow=o.castShadow; g.add(m); } });
-    const rt=renderer.getRenderTarget(); if(blobOK && rtScene) renderer.setRenderTarget(rtScene);
-    try{ if(renderer.compileAsync) renderer.compileAsync(g,cam,scene).catch(()=>{}); else renderer.compile(g,cam,scene); } finally { renderer.setRenderTarget(rt); } };
+    const rt=renderer.getRenderTarget(); if(!vr && blobOK && rtScene) renderer.setRenderTarget(rtScene);
+    try{ if(renderer.compileAsync) renderer.compileAsync(g,cam,scene).catch(()=>{}); else renderer.compile(g,cam,scene); } finally { if(!vr) renderer.setRenderTarget(rt); } };
   for(const [,,make] of ARMOR) jobs.push(()=>{ const m=make(); m.castShadow=true; send(m,true); });
   jobs.push(()=>send(bikeModel()),()=>send(chairModel()),()=>send(arrowMesh(false)),()=>send(arrowMesh(true)));
-  let worst=0; const run=()=>{ if(xr.on) return; const idle=t0===null||paused||done||dead, t=performance.now(); let n=0;   /* before he first moves (and on any pause, death or finish) it works quickly; during play, one small job at a time */
+  let worst=0; const run=()=>{ if(xr.on!==vr) return; const idle=!vr && (t0===null||paused||done||dead),   /* (this list was once shadowing the game's own 'finished' flag, which made it always hurry) */ t=performance.now(); let n=0;   /* before he first moves (and on any pause, death or finish) it works quickly; during play, one small job at a time */
     while(jobs.length && (n<1 || (idle && performance.now()-t<6))){ const j0=performance.now(); try{ jobs.shift()(); }catch(e){} worst=Math.max(worst,performance.now()-j0); n++; }
     if(jobs.length) setTimeout(run,idle?24:260); else window.__warmDone={worst:+worst.toFixed(1),programs:renderer.info.programs.length}; }; window.__warmJobs=jobs.length; run(); }
 function frameBody(now){
   if(introOn) keys.clear();   /* nothing he presses moves the bunny while the opening is up */
   if(warmN<4 && !xr.on && ++warmN===4){ warmUp(); setTimeout(warmDyn,600); }
+  if(xr.on && xr.warm>0 && --xr.warm===0){ warmUp(); setTimeout(warmDyn,800); }
   pollPad();
   if(paused){ last=now; if(xr.on){ xrFrame(0.016); draw(); } else if(now-pauseDraw>300){ pauseDraw=now; draw(); } nextFrame(); return; }   /* a headset has to be given a picture every frame, paused or not */ // frozen: the clock, physics, replays and the level timer all wait
   if(now>4000 && now-last<1000 && t0!==null) worstMs=Math.max(worstMs,now-last);   /* the longest single frame of this run, shown beside the frame rate */
