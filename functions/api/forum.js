@@ -168,7 +168,7 @@ const setup = (db) => (ready ??= db.batch([
   ...STAFFERS.map((x) => db.prepare("INSERT INTO fm_members (handle, kind, terr, town, age, work, ride, car, self, story, sig, joined, likes, life, rig) SELECT ?, 'staff', 2, 'Ann Arbor', ?, ?, ?, ?, 'I', ?, '', ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM fm_members WHERE handle = ?)").bind(x[0], x[2], x[1], x[3], x[4], x[6], Date.now(), x[5], x[7], x[8], x[0])),
 ]));
 let cols = null;
-const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT', 'looks TEXT', 'addr TEXT', 'salt TEXT', 'otc TEXT', 'otc_ts INTEGER', 'newbie INTEGER DEFAULT 0', 'avp INTEGER', 'tok2 TEXT', 'owner INTEGER DEFAULT 0', 'humor TEXT', 'money TEXT', 'curio TEXT'].map((c) => 'fm_members ADD COLUMN ' + c).concat(['fm_meets ADD COLUMN hold INTEGER DEFAULT 0']).map((c) => db.prepare('ALTER TABLE ' + c).run().catch(() => {}))));
+const addCols = (db) => (cols ??= Promise.all(['av TEXT', 'rig TEXT', 'seen INTEGER', 'life TEXT', 'hook TEXT', 'reads TEXT', 'looks TEXT', 'addr TEXT', 'salt TEXT', 'otc TEXT', 'otc_ts INTEGER', 'newbie INTEGER DEFAULT 0', 'avp INTEGER', 'tok2 TEXT', 'owner INTEGER DEFAULT 0', 'humor TEXT', 'money TEXT', 'curio TEXT', 'hist TEXT'].map((c) => 'fm_members ADD COLUMN ' + c).concat(['fm_meets ADD COLUMN hold INTEGER DEFAULT 0']).map((c) => db.prepare('ALTER TABLE ' + c).run().catch(() => {}))));
 const today = () => new Date().toISOString().slice(0, 10);
 async function ipHash(db, request) {
   const day = today(); let row = await db.prepare('SELECT v FROM salt WHERE day = ?').bind(day).first();
@@ -221,7 +221,7 @@ Sense of self: ${m.self === 'we' ? 'interdependent; says "we" and "my family" an
 Temperament: curious ${lv(m.o, 'no, likes what is known', 'yes, likes the new')}; careful ${lv(m.c, 'no, loose with details', 'yes, exact about details')}; talkative ${lv(m.e, 'no, posts short and rarely', 'yes, chatty')}; agreeable ${lv(m.a, 'no, blunt, will argue', 'yes, warm, smooths things over')}; worrier ${lv(m.n, 'no, steady', 'yes, anxious, expects trouble')}.
 On rules: ${m.rules >= 4 ? 'thinks the rules are there for a reason and follows them' : m.rules <= 2 ? 'bends rules and resents being watched' : 'follows rules and grumbles'}.
 The story they tell about themselves: ${m.story}
-How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.${m.humor ? `\nSense of humor: ${m.humor}.\nMoney: ${m.money}.\nWith other people: ${m.curio}.` : ''}${m.humor && PAST[m.terr] ? `\nWhat your part of the country carries: ${PAST[m.terr]}` : ''}${m.life ? `\n\nYOUR LIFE (yours alone; nobody on the board knows it unless you have told them):\n${m.life}` : ''}${m.reads ? `\n\nYOUR READING (what you carry around from the magazines):\n${m.reads}` : ''}${m.addr ? `\n\nYOUR ADDRESS (you know your own street; you never post the house number): ${m.addr}` : ''}`;
+How they write: ${m.voice || 'plainly'}. Signature: ${m.sig || 'none'}.${m.humor ? `\nSense of humor: ${m.humor}.\nMoney: ${m.money}.\nWith other people: ${m.curio}.` : ''}${m.humor && PAST[m.terr] ? `\nWhat your part of the country carries: ${PAST[m.terr]}` : ''}${m.life ? `\n\nYOUR LIFE (yours alone; nobody on the board knows it unless you have told them):\n${m.life}` : ''}${m.hist ? `\n\nTHE BIG YEARS AS YOU LIVED THEM (your own memory of what the whole country went through; these come up when a thread touches them, one at a time, as your own small piece of the day and never as an account of the event):\n${m.hist}` : ''}${m.reads ? `\n\nYOUR READING (what you carry around from the magazines):\n${m.reads}` : ''}${m.addr ? `\n\nYOUR ADDRESS (you know your own street; you never post the house number): ${m.addr}` : ''}`;
 }
 
 // ---- an AI member fills out the form -------------------------------------------------------------------------------
@@ -366,7 +366,7 @@ async function tick(env, request, db, force) {
   if (!got.meta.changes) return { skipped: 'not due' };
   const bots = (await db.prepare("SELECT COUNT(*) AS n FROM fm_members WHERE kind = 'bot'").first()).n;
   if (bots < BOT_TARGET) { const h = await signUp(env, db); return { joined: h }; }
-  { const l = await writeLife(env, db).catch(() => null) || await writeReads(env, request, db).catch(() => null); if (l) return { wrote: l.life || l.reads || l.failed }; }
+  { const l = await writeLife(env, db).catch(() => null) || await writeReads(env, request, db).catch(() => null) || await writeHist(env, db).catch(() => null); if (l) return { wrote: l.life || l.reads || l.hist || l.failed }; }
   { const d = await daily(env, request, db).catch((e) => ({ daily_error: e.message })); if (d) return d; }
   if (await count(db, 'bot') >= BOT_DAY) return { skipped: 'daily cap' };
   const r = await turn(env, request, db); if (r) await logit(db, 'bot'); return r || { skipped: 'no post' };
@@ -418,6 +418,35 @@ async function writeLife(env, db, lane) {
   if (!hm || life.length < 900 || bad) return { failed: m.handle, n: raw.length, bad: bad && bad[0] };
   await db.prepare('UPDATE fm_members SET life = ?, hook = ? WHERE id = ?').bind(life, clean(hm[1], 260), m.id).run();
   return { life: m.handle, id: m.id, hook: clean(hm[1], 260), text: life };
+}
+
+// ---- what each member remembers of the country's big years ---------------------------------------------------------------
+// Only events already in the approved history. [year, what happened as people speak of it, territories it weighs on most (0 = everyone)]
+const YEARS_OF = [
+  [2095, 'the dry counties west of the hundredth meridian dissolved and seven states gave up their plains: the Commons', [7, 4, 5]],
+  [2103, 'the law that set an end date for hand-flying over cities', [0]],
+  [2104, 'Saturday, May 17, 2104: the day of the pilots. One of the three years nobody explains', [0]],
+  [2106, 'July 1, 2106: the Automation Mandate, and Class X carved out as the one exemption for people who operate their own vehicle', [0]],
+  [2126, 'the Reissue: ten old dollars turned in for one new', [0]],
+  [2129, 'the "04 We Remember" print, twenty-five years after 2104', [0]],
+  [2141, 'Monday, February 6, 2141: Milwaukee. One of the three years nobody explains. Afterwards: scales at every pad, freight on fixed corridors, city centers closed to flight, the districts became territories, territory plates, stamps at crossings', [0, 2]],
+  [2146, 'Ledger, the wrist band people keep their dream-notes on, went on sale', [0]],
+  [2155, 'Durant was founded; its Star went on sale in 2158', [2]],
+  [2163, 'Roy Dahlin built the road at Hollow Oak', [2]],
+  [2168, 'Great Lakes permit holders voted on the color of their plate', [2]],
+  [2175, 'MG brought back the Midget', [0]],
+];
+async function writeHist(env, db, lane) {
+  const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND id != 1 AND banned = 0 AND life IS NOT NULL AND life != '' AND (hist IS NULL OR hist = '')" + (lane >= 0 && lane < 4 ? ' AND id % 4 = ' + lane : '') + ' ORDER BY id LIMIT 1').first(); if (!m) return null;
+  const born = 2178 - m.age, lived = YEARS_OF.filter((y) => y[0] - born >= 5), told = YEARS_OF.filter((y) => y[0] - born < 5 && [2104, 2141, 2095].includes(y[0]));
+  const line = (y) => `${y[0]} (you were ${y[0] - born}): ${y[1]}${y[2].includes(m.terr) ? ' [this one weighs on your territory]' : ''}`;
+  const sys = `You are writing what one member of the readers' board of Xar and Driver remembers of the years the whole country lived through. It is early 2178. This is a work of fiction set in a grounded future; it is not science fiction.\n\n${CANON}\n${WORLD2}\n\nRULES FOR THIS MEMORY.\n1. A memory is where this person was and what it did to them: the room, the hour, who was there, what an adult said or would not say, what changed in the house or at work afterwards, what they still do or cannot do because of it. It is never an account of the event. For 2104 and 2141 especially, people give the year and their own small piece and nothing else; write no cause, no mechanism, no numbers and no explanation.\n2. Good and bad both. Some of these years were the best thing that happened to this family (a permit that became possible, a job that came out of it, a town that filled up, money that finally made sense, a car they could afford); some were the worst. Do not make every memory a wound.\n3. Children remember like children: at five to nine it is one picture and one sentence. Teenagers remember what it did to their plans. Adults remember what it cost or paid.\n4. It must agree with YOUR LIFE below in every name, place, job and year. Use the people already in that life; add no new relatives.\n5. Invent no public facts: no new laws, agencies, events, death counts or causes. Every car is electric; nobody has flown by hand since 2104; never write of the hours 'going up'.\n6. All arithmetic must hold: this person was born in ${born}.`;
+  const usr = `THE MEMBER:\n${card({ ...m, hist: '', reads: '', addr: '' })}\n\nWhat this member's part of the country carries: ${PAST[m.terr] || ''}\n\nYEARS THEY WERE OLD ENOUGH TO REMEMBER (age five and up):\n${lived.map(line).join('\n') || '(none yet; they are young)'}\n\nYEARS THEY ONLY KNOW FROM WHAT THE FAMILY SAID:\n${told.map((y) => `${y[0]}: ${y[1]}`).join('\n') || '(none)'}\n\nWrite in plain second person ("You were nine..."). One short paragraph per remembered year, each starting with the year and a colon, 25 to 60 words each, in order. Skip a year only if this person truly had no way to notice it. Then, if there are years they only know from the family, one closing paragraph starting "TOLD:" of under 60 words: what a named relative from YOUR LIFE said about it, or pointedly never said. No headings, no list marks, nothing before or after.`;
+  const raw = await ask(env, sys, usr, 9000, env.LIFE_MODEL || LIFE_MODEL), hist = clean(raw, 3600);
+  const bad = hist.match(/\b(gas|gasoline|petrol|diesel|fuel|engine|clutch|tailpipe|exhaust|airline|hours went up)\b/i);
+  if (hist.length < (lived.length ? 200 : 60) || bad || !/^\s*(21|20|TOLD)/.test(hist)) return { failed: m.handle, n: raw.length, bad: bad && bad[0] };
+  await db.prepare('UPDATE fm_members SET hist = ? WHERE id = ?').bind(hist, m.id).run();
+  return { hist: m.handle, id: m.id, text: hist };
 }
 
 // ---- what each member has read -----------------------------------------------------------------------------------------
@@ -758,6 +787,7 @@ export async function onRequestPost(ctx) {
   if (op === 'life') { await db.prepare("UPDATE fm_members SET life = replace(life, 'You say \"when the hours went up\" and nothing else.', 'You say \"when Dad could not do it anymore\" and nothing else.') WHERE life LIKE '%when the hours went up%'").run(); const r = await writeLife(env, db, new URL(request.url).searchParams.has('lane') ? +new URL(request.url).searchParams.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'reads') { const u = new URL(request.url).searchParams;
     if (!(await db.prepare("SELECT COUNT(*) AS n FROM fm_log WHERE kind = 'readsfix'").first()).n) { await logit(db, 'readsfix'); await db.prepare("UPDATE fm_members SET reads = '' WHERE kind = 'bot' AND (ride LIKE 'I hold%' OR ride LIKE 'Federal%')").run(); } const r = await writeReads(env, request, db, u.has('lane') ? +u.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
+  if (op === 'hist') { const u = new URL(request.url).searchParams, r = await writeHist(env, db, u.has('lane') ? +u.get('lane') : -1).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'addr') { const r = await writeAddrs(env, db).catch((e) => ({ error: e.message })); return json(r || { done: true }); }
   if (op === 'dress') { // one AI member at a time picks an avatar and writes a signature block, until all have one
     const m = await db.prepare("SELECT * FROM fm_members WHERE kind = 'bot' AND banned = 0 AND (rig IS NULL OR rig = '') ORDER BY id LIMIT 1").first();
