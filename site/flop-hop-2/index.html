@@ -49,6 +49,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 #intro::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 0 clamp(4px,.8vw,9px) #e84fc4,inset 0 0 90px rgba(0,0,0,.55)}
 #intro{--ls:clamp(40px,min(16vw,30vh),170px)}
 @media (max-height:480px){#inLogo{top:7%!important}#inBar{top:calc(7% + var(--ls) + 8px)!important}#inStart{top:19vh!important}}
+/* tracers on the words. The game's own tracer works on the 3D picture and cannot see these, which are page text laid over it; so each letter carries two
+   bright afterimages of itself that arrive late: they streak back along the way it came in, and collapse into it over the second after it lands */
+#inLogo span,#coma span{position:relative}
+.tr span::before,.tr span::after{content:attr(data-t);position:absolute;left:0;top:0;color:#fffbe0;text-shadow:var(--trS);pointer-events:none;opacity:0;animation:var(--trA) 1.2s cubic-bezier(.12,.55,.3,1) both;animation-delay:inherit}
+.tr span::after{animation-duration:1.9s;filter:blur(2.5px)}
+#inLogo{--trA:trIn;--trS:0 -.07em .05em rgba(255,240,160,.9),0 -.18em .1em rgba(255,228,135,.6),0 -.34em .16em rgba(255,214,120,.36),0 -.55em .24em rgba(255,200,110,.18)}
+#coma{--trA:trOut;--trS:0 .07em .05em rgba(255,240,160,.9),0 .18em .1em rgba(255,228,135,.6),0 .34em .16em rgba(255,214,120,.36),0 .55em .24em rgba(255,200,110,.18)}
+@keyframes trIn{0%{opacity:0;transform:translateY(-1em) scaleY(1.6)}22%{opacity:1}100%{opacity:0;transform:none}}
+@keyframes trOut{0%{opacity:0;transform:translateY(.9em) scale(1.3)}22%{opacity:1}100%{opacity:0;transform:none}}
 #intro.dark{background:#000}
 #intro.dark>*,#intro.dark::after{display:none}
 #intro.out{opacity:0;pointer-events:none}
@@ -95,8 +104,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 </div>
 <div id="pz"><div><b>Paused</b><button id="pzGo">Resume</button></div></div>
 <div id="lb"><div id="lbIn"></div></div>
-<div id="intro"><div id="inLogo"><span style="animation-delay:0.12s">F</span><span style="animation-delay:0.23s">L</span><span style="animation-delay:0.34s">O</span><span style="animation-delay:0.45s">P</span><i></i><span style="animation-delay:0.67s">H</span><span style="animation-delay:0.78s">O</span><span style="animation-delay:0.89s">P</span></div><div id="inBar"></div><button id="inStart" disabled>LOADING</button><div id="inSub">TRASK VISUAL</div></div>
-<script>if(navigator.webdriver && !/[?&]intro/.test(location.search)) document.getElementById("intro").remove();   /* automated test runs go straight to the game */
+<div id="intro"><div id="inLogo" class="tr"><span style="animation-delay:0.12s">F</span><span style="animation-delay:0.23s">L</span><span style="animation-delay:0.34s">O</span><span style="animation-delay:0.45s">P</span><i></i><span style="animation-delay:0.67s">H</span><span style="animation-delay:0.78s">O</span><span style="animation-delay:0.89s">P</span></div><div id="inBar"></div><button id="inStart" disabled>LOADING</button><div id="inSub">TRASK VISUAL</div></div>
+<script>document.querySelectorAll("#inLogo span").forEach(function(e){ e.setAttribute("data-t",e.textContent); });
+if(navigator.webdriver && !/[?&]intro/.test(location.search)) document.getElementById("intro").remove();   /* automated test runs go straight to the game */
 addEventListener("error",()=>{ const e=document.getElementById("intro"); if(e && !window.__loaded) e.remove(); });</script>
 <div id="msg"><div id="msgIn"><b>Loading…</b><span id="load">Fetching physics engine</span></div></div>
 
@@ -314,7 +324,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261231-1831'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261231-1927'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -4653,8 +4663,8 @@ window.__comaSound=comaSound;
 let party=null;
 function partyStop(){ if(!party) return; if(party.bg) party.bg.remove(); cancelAnimationFrame(party.raf); clearTimeout(party.to); party.tm.forEach(clearTimeout); removeEventListener('pointerdown',party.tap,true); removeEventListener('keydown',party.tap,true); if(party.hint) party.hint.remove(); party.cv.remove(); party.tx.remove(); party=null; applyMusic(); }
 function partyStart(after){ partyStop();
-  const cv=document.createElement('canvas'); cv.id='party'; const tx=document.createElement('div'); tx.id='coma';
-  tx.innerHTML=['YOU','WOKE','UP','<br>','FROM','THE','COMA!'].map((w,i)=>w==='<br>'?w:`<span style="animation-delay:${(0.2+i*0.24).toFixed(2)}s">${w}</span>`).join('');
+  const cv=document.createElement('canvas'); cv.id='party'; const tx=document.createElement('div'); tx.id='coma'; tx.className='tr';
+  tx.innerHTML=['YOU','WOKE','UP','<br>','FROM','THE','COMA!'].map((w,i)=>w==='<br>'?w:`<span data-t="${w}" style="animation-delay:${(0.2+i*0.24).toFixed(2)}s">${w}</span>`).join('');
   document.body.append(cv,tx);
   { const w=tx.scrollWidth, lim=innerWidth*0.96; if(w>lim) tx.style.fontSize=(parseFloat(getComputedStyle(tx).fontSize)*lim/w).toFixed(1)+'px'; }   /* on a device without the narrow display face the fallback is wider: the words are fitted to the screen */
   // the photograph: brought in once it has loaded, a moment after the first words land. If it cannot be fetched the party simply plays over the game, as before
@@ -4812,7 +4822,7 @@ let introOn=false;
     if(barAt!=null){ const t=T+barAt, n=c.createBufferSource(); n.buffer=nb; const f=c.createBiquadFilter(); f.type='bandpass'; f.Q.value=2.2; f.frequency.setValueAtTime(350,t); f.frequency.exponentialRampToValueAtTime(3400,t+0.42); const g=G(0); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.28,t+0.25); g.gain.exponentialRampToValueAtTime(0.0001,t+0.5); n.connect(f); f.connect(g); g.connect(comp); n.start(t); n.stop(t+0.55); } };
   window.__logoSound=logoSound;
   // play the letters in again: each starts 'gap' seconds after the one before and takes 'dur' to land. Returns when the last has landed, in seconds
-  const slam=(gap,dur)=>{ const lands=[]; spans.forEach((sp,i)=>{ sp.style.animation='none'; void sp.offsetWidth; sp.style.animation=''; sp.style.animationDuration=dur+'s'; sp.style.animationDelay=(0.04+i*gap).toFixed(3)+'s'; lands.push(0.04+i*gap+dur*0.58); });
+  const slam=(gap,dur)=>{ const lands=[], lg=$('inLogo'); lg.classList.remove('tr'); void lg.offsetWidth; lg.classList.add('tr');   /* (the afterimages start over with the letters) */ spans.forEach((sp,i)=>{ sp.style.animation='none'; void sp.offsetWidth; sp.style.animation=''; sp.style.animationDuration=dur+'s'; sp.style.animationDelay=(0.04+i*gap).toFixed(3)+'s'; lands.push(0.04+i*gap+dur*0.58); });
     const bar=$('inBar'); if(bar){ bar.style.animation='none'; void bar.offsetWidth; bar.style.animation=''; bar.style.animationDelay=(lands[lands.length-1]+0.1).toFixed(2)+'s'; }
     try{ if(ac){ ac.resume&&ac.resume(); logoSound(ac,ac.destination,ac.currentTime+0.03,lands,lands[lands.length-1]+0.1); } }catch(e){} return lands[lands.length-1]; };
   const begin=()=>{ if(went) return; went=true; muted=false; sndB.style.opacity=1; try{localStorage.setItem('flophop2-mute','0');}catch(e){}
