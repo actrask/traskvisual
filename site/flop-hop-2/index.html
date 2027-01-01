@@ -172,7 +172,7 @@ body.edgy #vcr{display:block}
 #comaBg.on{opacity:1}
 #comaBg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 8%;transform-origin:50% 22%;animation:comaZoom 70s linear forwards}
 @keyframes comaZoom{from{transform:scale(1)}to{transform:scale(1.32)}}
-#coma{position:fixed;left:0;right:0;top:13%;z-index:7;text-align:center;pointer-events:none;font:900 clamp(34px,min(11.5vw,21vh),190px)/1 Impact,"Haettenschweiler","Arial Narrow Bold","Arial Black",system-ui,sans-serif;color:#f0e6a2;text-shadow:.035em .035em 0 #e84fc4,.07em .07em 0 #07060f,0 0 .5em rgba(255,214,110,.6);transform-origin:50% 0;transition:top .7s cubic-bezier(.3,1.2,.5,1),transform .7s cubic-bezier(.3,1.2,.5,1),opacity .5s}
+#coma{position:fixed;left:0;right:0;top:13%;z-index:7;text-align:center;pointer-events:none;font:900 clamp(38px,min(13.2vw,24vh),218px)/1 Impact,"Haettenschweiler","Arial Narrow Bold","Arial Black",system-ui,sans-serif;color:#f0e6a2;text-shadow:.035em .035em 0 #e84fc4,.07em .07em 0 #07060f,0 0 .5em rgba(255,214,110,.6);transform-origin:50% 0;transition:top .7s cubic-bezier(.3,1.2,.5,1),transform .7s cubic-bezier(.3,1.2,.5,1),opacity .5s}
 #coma{white-space:nowrap}
 #coma span{display:inline-block;margin:0 .11em;opacity:0;animation:comaIn .55s cubic-bezier(.2,1.6,.4,1) forwards}
 @keyframes comaIn{0%{opacity:0;transform:translateY(.5em) scale(2.8) rotate(-9deg)}55%{opacity:1}100%{opacity:1;transform:none}}
@@ -314,7 +314,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261231-1820'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261231-1831'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -2624,7 +2624,7 @@ function startReplay(){ if(window.__norp){ pending=null; return; }
       // is there anything solid between it and him? The place with the clearest view wins, the blow itself counting most; between equals, the low
       // three-quarter view from the side is preferred. (In the shaft, or beside a wall, the side views are blocked and it ends up above or along the track.)
       const at=i=>{ const f=frames[Math.max(0,Math.min(L,i))], o=f.map.get(T.mesh); return o===undefined?null:[f.d[o],f.d[o+1],f.d[o+2]]; }, sd=replay.sd, im=replay.imp;
-      const C=[[-3.4*sd,0.5,6.6,1],[3.4*sd,0.5,6.6,0.95],[0,2.6,7.6,0.8],[-4.8,1.3,3.4,im?1.2:0.7],[4.8,1.3,3.4,im?0.2:0.7],[0,5.2,4.6,0.5],[-2.2,3.4,2.2,0.4],[2.2,3.4,2.2,0.4]];
+      const C=[[-4.6*sd,1.1,9.6,1],[4.6*sd,1.1,9.6,0.95],[0,3.6,10.6,0.8],[-7,2.2,5.2,im?1.2:0.7],[7,2.2,5.2,im?0.2:0.7],[0,7.4,6.6,0.5],[-3.4,5.2,3.6,0.4],[3.4,5.2,3.6,0.4]];   /* (all of them half as far again as they were: it was too close to see what was happening) */
       let best=C[0], bs=-1; const solid=c=>{ if(harmlessCols.has(c.handle)) return false; const b=c.parent(); return !b || !b.isDynamic(); };   /* the unseen walls along the track's edges are not in the way of anything */
       try{ for(const c of C){ let sc=c[3]; for(const [di,wt] of [[-14,1],[-6,1.5],[0,4],[4,2],[12,1],[26,1]]){ const p=at(hit+di); if(!p) continue;
             const ox=p[0]+c[0], oy=Math.max(p[1]+c[1],gy(p[0]+c[0])+0.3), oz=p[2]+c[2], dx=p[0]-ox, dy=p[1]-oy, dz=p[2]-oz, d=Math.hypot(dx,dy,dz);
@@ -2669,7 +2669,7 @@ function replayFrame(dt){
   { const F=r.focus, sd=r.imp?-1:r.sd, away=r.imp?1:0, u=Math.min(1,(r.t-S.a)/Math.max(1,S.b-S.a)), since=(nowMs-r.impT)/1000; let px,py,pz,fov,roll,ly=0.2;   /* impaled: every camera stays on the open side, up the track, so the wall is behind him and not in the way */
     if(S.cam===3){ const push=Math.exp(-r.t/55); if(r.imp){ px=F.x-6.5+Math.sin(r.ang)*1.2; py=F.y+2.3; pz=F.z+6.5; } else { px=F.x+Math.sin(r.ang)*(3.6+1.2*push); py=F.y+1.7+0.6*push; pz=F.z+8.2+2.2*push; } fov=cam.fov; roll=0; }   // the headset's: the long slow look it had before
     else { const o=r.off, k=Math.max(0,Math.min(1,(r.t-(r.hit-6))/5.5)), e=1-Math.pow(1-k,3), aft=Math.min(1,Math.max(0,(r.t-r.hit-8)/40)), back=aft*aft*(3-2*aft), d=1+0.22*back;   // the chosen place: it leans in as the blow comes, and eases back out after
-      px=F.x+o[0]*d+Math.sin(r.ang)*0.6; py=F.y+o[1]*d; pz=F.z+o[2]*d; fov=Math.max(18,Math.min(46,2*Math.atan(2.3/Math.hypot(o[0],o[1],o[2]))*57.3))*(1-0.2*e+0.1*back)+(since<0.3?Math.sin(since*42)*1.8*(1-since/0.3):0); roll=sd*0.1*(1-back); ly=0.3; }
+      px=F.x+o[0]*d+Math.sin(r.ang)*0.6; py=F.y+o[1]*d; pz=F.z+o[2]*d; fov=Math.max(20,Math.min(50,2*Math.atan(4.1/Math.hypot(o[0],o[1],o[2]))*57.3))*(1-0.09*e+0.06*back)+(since<0.3?Math.sin(since*42)*1.8*(1-since/0.3):0); roll=sd*0.1*(1-back); ly=0.3; }
     if(since<0.42){ const k=1-since/0.42, A=0.22*k*k*fov/30; px+=(Math.random()-0.5)*2*A; py+=(Math.random()-0.5)*2*A; }                       // the camera takes the blow too
     py=Math.max(py,gy(px)+0.3);
     ly-=xr.on?0:0.2*Math.hypot(px-F.x,py-F.y,pz-F.z)*Math.tan(fov*Math.PI/360);   /* aimed a little under him, so he sits above the word along the bottom */
@@ -2678,12 +2678,7 @@ function replayFrame(dt){
     if(!xr.on){ const cl=renderer.domElement.classList, ms=nowMs-r.impT, L=$('rpL');
       const fr=r.impF=(ms<5000?(r.impF||0)+1:0), neg=ms<55 || fr===1, bw=!neg && (ms<120 || fr===2);   /* each is on screen for at least one drawn frame, however slow the device */
       cl.toggle('rpNeg',neg); cl.toggle('rpBW',bw); cl.toggle('rpCut',false); cl.toggle('rpPost',r.end>0); $('rpP').style.opacity=r.end>0?1:0;
-      // lines rushing in on him: with his speed on the way in, all at once on contact, and held through the near-stop of the last take
-      let spd=0; { const o=f.map.get(T.mesh), h=r.frames[Math.max(0,i0-3)], o2=h.map.get(T.mesh); if(o!==undefined && o2!==undefined && h!==f) spd=Math.hypot(f.d[o]-h.d[o2],f.d[o+1]-h.d[o2+1],f.d[o+2]-h.d[o2+2])*60/Math.max(1,f.step-h.step); }
-      const op=r.end>0?0:Math.max(r.t<r.hit?Math.min(1,Math.max(0,(spd-4)/9))*0.7:0, ms<700?1-ms/700:0, S.cam===4 && Math.abs(r.t-r.hit)<5?0.5:0);
-      L.style.opacity=op.toFixed(2);
-      if(op>0.01){ rpV.copy(F).project(cam); L.style.setProperty('--cx',((rpV.x*0.5+0.5)*100).toFixed(1)+'%'); L.style.setProperty('--cy',((0.5-rpV.y*0.5)*100).toFixed(1)+'%');
-        const v=Math.floor(nowMs/85)%3; if(v!==r.lv){ r.lv=v; L.style.backgroundImage=rpLines()[v]; } } } }
+      L.style.opacity=0; } }   /* (there were white lines rushing in on him here, drawn over the picture. Taken out: they got in the way of seeing it) */
   sun.position.set(r.focus.x+KEY[0],r.focus.y+KEY[1],r.focus.z+KEY[2]); sun.target.position.copy(r.focus);
   if(r.end>0){ r.end-=dt; if(r.end<=0) r.skip=true; }
   if(r.skip) endReplay();
@@ -4661,6 +4656,7 @@ function partyStart(after){ partyStop();
   const cv=document.createElement('canvas'); cv.id='party'; const tx=document.createElement('div'); tx.id='coma';
   tx.innerHTML=['YOU','WOKE','UP','<br>','FROM','THE','COMA!'].map((w,i)=>w==='<br>'?w:`<span style="animation-delay:${(0.2+i*0.24).toFixed(2)}s">${w}</span>`).join('');
   document.body.append(cv,tx);
+  { const w=tx.scrollWidth, lim=innerWidth*0.96; if(w>lim) tx.style.fontSize=(parseFloat(getComputedStyle(tx).fontSize)*lim/w).toFixed(1)+'px'; }   /* on a device without the narrow display face the fallback is wider: the words are fitted to the screen */
   // the photograph: brought in once it has loaded, a moment after the first words land. If it cannot be fetched the party simply plays over the game, as before
   const bg=document.createElement('div'); bg.id='comaBg'; const im=new Image(); im.alt=''; im.onload=async()=>{ try{ if(im.decode) await im.decode(); }catch(e){} if(party && party.bg===bg){ bg.appendChild(im); document.body.appendChild(bg); const on=()=>{ if(party && party.bg===bg){ bg.classList.add('on'); party.photo=true; } }; party.tm.push(setTimeout(on,Math.max(60,900-(performance.now()-t00)))); } }; const t00=performance.now(); im.src='coma.jpg?v=2';
   const g=cv.getContext('2d'), R=(a,b)=>a+Math.random()*(b-a), COL=['#ff4f9a','#19c9c0','#ffd166','#b98cff','#ffffff','#ff8a3a','#7fe9e2'];
@@ -4674,12 +4670,12 @@ function partyStart(after){ partyStop();
   const pop=side=>{ const x=side<0?W*0.06:W*0.94, y=H-8, aim=-Math.PI/2+side*-0.5, n=P.nPop++<6?80:44;   // a popper goes off: paper in a cone up and in, and a few long streamers
     for(let i=0;i<n && P.conf.length<460;i++){ const a=aim+R(-0.42,0.42), v=R(520,1350)*K; P.conf.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,w:R(6,13)*K,h:R(4,8)*K,r:R(0,6.3),vr:R(-9,9),ph:R(0,6.3),c:COL[(Math.random()*COL.length)|0],tail:null}); }
     for(let i=0;i<5;i++){ const a=aim+R(-0.3,0.3), v=R(800,1300)*K; P.conf.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,w:3*K,h:3*K,r:0,vr:0,ph:R(0,6.3),c:COL[(Math.random()*COL.length)|0],tail:[]}); }
-    noise(0.09,5200,900,0.5,'bandpass',0.8); tone(0.12,420,120,0.3,'square'); };
+    if(P.t<4 || P.t-(P.popS||0)>9){ P.popS=P.t; noise(0.08,3200,700,P.t<4?0.3:0.14,'bandpass',0.8); tone(0.1,260,90,P.t<4?0.16:0.07,'sine'); } };   /* the opening volley is heard; after that a popper is heard only now and then, quietly */
   const boom=()=>{ const x=R(0.14,0.86)*W, y=R(0.1,0.46)*H, c=COL[(Math.random()*COL.length)|0], n=44; P.fw.push({x,y,c,t:0,flash:1,s:Array.from({length:n},(_,i)=>{ const a=i/n*6.283+R(-0.07,0.07), v=R(130,340)*K; return {x,y,px:x,py:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:R(1,1.6)}; })});
-    tone(0.35,150,50,0.22,'sine'); noise(0.5,3800,1200,0.1,'bandpass',0.7); };
+    if(P.t-(P.boomS||-9)>(P.t<8?2.6:7)){ P.boomS=P.t; tone(0.5,82,36,0.13,'sine'); noise(0.45,1600,500,0.04,'lowpass',0.7); } };   /* most fireworks are silent now: a soft, low thump for one in a few, and fewer still once the fanfare is over */
   const loop=now=>{ if(party!==P) return; P.raf=requestAnimationFrame(loop); const dt=Math.min(0.05,(now-P.last)/1000); P.last=now; P.t+=dt; const t=P.t;
     if(cv.width!==Math.round(innerWidth*dpr) || cv.height!==Math.round(innerHeight*dpr)) fit();
-    while(P.popAt.length && t>=P.popAt[0]){ P.popAt.shift(); pop(P.nPop%2?1:-1); } if(!P.popAt.length && t>5) P.popAt.push(t+R(1.6,2.8));
+    while(P.popAt.length && t>=P.popAt[0]){ P.popAt.shift(); pop(P.nPop%2?1:-1); } if(!P.popAt.length && t>5) P.popAt.push(t+R(2.6,4.4));
     if(t>=P.fwAt){ boom(); P.fwAt=t+(t<8?R(0.5,1.1):R(1.5,2.6)); }
     if(t>=P.balAt && P.bal.length<26){ P.balAt=t+(t<3?0.14:0.7); const r=R(26,44)*K; P.bal.push({x:R(0.04,0.96)*W,y:H+r*2+R(0,60),r,vy:-R(70,125)*K,ph:R(0,6.3),c:COL[(Math.random()*4)|0]}); }
     while(P.sp.length<46) P.sp.push({x:R(0,W),y:R(0,H*0.8),t:R(-0.8,0),l:R(0.5,1.1),s:R(5,13)*K});
