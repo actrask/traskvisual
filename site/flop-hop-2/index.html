@@ -324,7 +324,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261231-1948'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261231-1950'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -4700,7 +4700,7 @@ function partyStart(after){ partyStop();
     if(cv.width!==Math.round(innerWidth*dpr) || cv.height!==Math.round(innerHeight*dpr)) fit();
     while(P.popAt.length && t>=P.popAt[0]){ P.popAt.shift(); pop(P.nPop%2?1:-1); } if(!P.popAt.length && t>5) P.popAt.push(t+R(2.6,4.4));
     if(t>=P.fwAt){ boom(); P.fwAt=t+(t<8?R(0.5,1.1):R(1.5,2.6)); }
-    if(t>=P.balAt && P.bal.length<26){ P.balAt=t+(t<3?0.14:0.7); const r=R(26,44)*K; P.bal.push({x:R(0.04,0.96)*W,y:H+r*2+R(0,60),r,vy:-R(70,125)*K,ph:R(0,6.3),c:COL[(Math.random()*4)|0]}); }
+    if(t>=P.balAt && P.bal.length<26){ P.balAt=t+(t<3?0.14:0.7); const r=(15+43.5*Math.pow(Math.random(),1.25))*K; P.bal.push({x:R(0.04,0.96)*W,y:H+r*2+R(0,60),r,vy:-R(70,125)*K*(1.25-0.45*(r/K-15)/43.5),   /* sizes from small (15) up to a third bigger than the biggest used to be (58.5, was 26 to 44); the big ones rise more slowly */ph:R(0,6.3),c:COL[(Math.random()*4)|0]}); }
     while(P.sp.length<46) P.sp.push({x:R(0,W),y:R(0,H*0.8),t:R(-0.8,0),l:R(0.5,1.1),s:R(5,13)*K});
     g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H); P.pk=(P.pk||0)+((P.photo?1:0)-(P.pk||0))*Math.min(1,dt*0.6); g.fillStyle='rgba(14,6,34,'+(Math.min(1,t/0.6)*(0.38-0.22*P.pk)).toFixed(3)+')'; g.fillRect(0,0,W,H);   /* (pk: how far the photograph has come in. The veil thins, and the balloons turn to tinted glass, so it is not hidden) */
     // fireworks and glitter are light: they add
