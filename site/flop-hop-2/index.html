@@ -314,7 +314,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20261231-1814'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20261231-1820'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
@@ -4800,10 +4800,31 @@ function introCrash(c,out,T){ const sr=c.sampleRate, nb=c.createBuffer(1,sr*2,sr
 window.__introCrash=introCrash;
 let introOn=false;
 { window.__loaded=1; const el=$('intro'), btn=$('inStart'); let went=false;
+  // The letters land with a sound each. The notes are the screen's own colors: light is a vibration too, far too fast to hear, and brought down forty octaves
+  // the cream yellow of the letters is about 470 Hz, and the magenta of their shadows (which is red and violet light together) is 419 Hz and 649 Hz. Each
+  // letter is a thud with one of those three notes on top, climbing; the last lands on all three at once over a deep boom. Then the bar sweeps across.
+  // No browser will play a sound before the first touch, so the letters arrive silently when the page opens. They slam in again, with the sound, when
+  // START is pressed (just before the dark), and a tap anywhere else on the screen plays them again too.
+  const spans=[...el?el.querySelectorAll('#inLogo span'):[]], NOTES=[209.5,235,324.5,470,419,470,649];
+  const logoSound=(c,out,T,lands,barAt)=>{ const G=v=>{ const g=c.createGain(); g.gain.value=v; return g; }, comp=c.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; comp.attack.value=0.003; comp.release.value=0.2; const m=G(0.6); comp.connect(m); m.connect(out);
+    const nb=c.createBuffer(1,c.sampleRate*0.6,c.sampleRate), nd=nb.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i]=Math.random()*2-1;
+    const osc=(type,hz,t,d)=>{ const o=c.createOscillator(); o.type=type; o.frequency.value=hz; o.start(t); o.stop(t+d+0.05); return o; }, env=(g,t,v,d)=>{ g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+d); };
+    lands.forEach((dt,i)=>{ const t=T+dt, last=i===lands.length-1;
+      { const o=osc('sine',120,t,0.5), g=G(0); o.frequency.setValueAtTime(last?105:125,t); o.frequency.exponentialRampToValueAtTime(last?34:50,t+(last?0.42:0.16)); env(g,t,last?1.25:0.8,last?0.75:0.24); o.connect(g); g.connect(comp); }          // the thud
+      { const n=c.createBufferSource(); n.buffer=nb; const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=last?1400:900; const g=G(0); env(g,t,last?0.5:0.3,last?0.16:0.06); n.connect(f); f.connect(g); g.connect(comp); n.start(t); n.stop(t+0.3); } // the knock of it landing
+      for(const [hz,v] of last?[[419,0.16],[470,0.2],[649,0.16],[940,0.1],[1298,0.06]]:[[NOTES[i],0.2],[NOTES[i]*2,0.05]]){ const o=osc('triangle',hz,t,last?1.5:0.32), o2=osc('square',hz,t,last?1.5:0.32), f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=hz*3; const g=G(0), g2=G(0.22); env(g,t,v,last?1.4:0.3); o.connect(g); o2.connect(f); f.connect(g2); g2.connect(g); g.connect(comp); } });
+    if(barAt!=null){ const t=T+barAt, n=c.createBufferSource(); n.buffer=nb; const f=c.createBiquadFilter(); f.type='bandpass'; f.Q.value=2.2; f.frequency.setValueAtTime(350,t); f.frequency.exponentialRampToValueAtTime(3400,t+0.42); const g=G(0); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.28,t+0.25); g.gain.exponentialRampToValueAtTime(0.0001,t+0.5); n.connect(f); f.connect(g); g.connect(comp); n.start(t); n.stop(t+0.55); } };
+  window.__logoSound=logoSound;
+  // play the letters in again: each starts 'gap' seconds after the one before and takes 'dur' to land. Returns when the last has landed, in seconds
+  const slam=(gap,dur)=>{ const lands=[]; spans.forEach((sp,i)=>{ sp.style.animation='none'; void sp.offsetWidth; sp.style.animation=''; sp.style.animationDuration=dur+'s'; sp.style.animationDelay=(0.04+i*gap).toFixed(3)+'s'; lands.push(0.04+i*gap+dur*0.58); });
+    const bar=$('inBar'); if(bar){ bar.style.animation='none'; void bar.offsetWidth; bar.style.animation=''; bar.style.animationDelay=(lands[lands.length-1]+0.1).toFixed(2)+'s'; }
+    try{ if(ac){ ac.resume&&ac.resume(); logoSound(ac,ac.destination,ac.currentTime+0.03,lands,lands[lands.length-1]+0.1); } }catch(e){} return lands[lands.length-1]; };
   const begin=()=>{ if(went) return; went=true; muted=false; sndB.style.opacity=1; try{localStorage.setItem('flophop2-mute','0');}catch(e){}
-    unlock(); applyMusic(); el.classList.add('dark'); keys.clear();
-    let len=5.75; try{ if(ac){ ac.resume&&ac.resume(); len=introCrash(ac,ac.destination,ac.currentTime+0.35); } }catch(e){}
-    setTimeout(()=>{ el.classList.add('out'); introOn=false; keys.clear(); startMusic(); setTimeout(()=>el.remove(),1900); },(0.35+len-1.5)*1000); };   /* the black starts to lift while the last of it is still settling */
+    unlock(); applyMusic(); keys.clear(); btn.style.visibility='hidden'; const wait=slam(0.085,0.36)+0.75;          // the letters hit once more, with their sound; then the dark
+    setTimeout(()=>{ el.classList.add('dark');
+      let len=5.75; try{ if(ac){ len=introCrash(ac,ac.destination,ac.currentTime+0.35); } }catch(e){}
+      setTimeout(()=>{ el.classList.add('out'); introOn=false; keys.clear(); startMusic(); setTimeout(()=>el.remove(),1900); },(0.35+len-1.5)*1000); },wait*1000); };   /* the black starts to lift while the last of it is still settling */
+  if(el) el.addEventListener('pointerdown',e=>{ if(went || e.target===btn || btn.disabled) return; unlock(); slam(0.11,0.62); });
   if(el){ introOn=true; $('msg').style.display='none'; btn.disabled=false; btn.textContent='START'; btn.onclick=begin;
     const onKey=e=>{ if(e.key==='Enter'||e.key===' '){ removeEventListener('keydown',onKey,true); begin(); } }; addEventListener('keydown',onKey,true); }
   else { muted=true; sndB.style.opacity=0.4; $('msg').style.display='none'; } }
