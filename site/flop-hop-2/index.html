@@ -180,7 +180,7 @@ body.edgy #vcr{display:block}
 /* behind the party, the game fades away into a photograph, which drifts slowly closer for as long as it is up */
 #comaBg{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none;background:#05030a;opacity:0;transition:opacity 3s ease-in-out}
 #comaBg.on{opacity:1}
-#comaBg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 8%;transform-origin:50% 22%;animation:comaZoom 70s linear forwards}
+#comaBg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transform-origin:50% 50%;animation:comaZoom 70s linear forwards}
 @keyframes comaZoom{from{transform:scale(1)}to{transform:scale(1.32)}}
 #coma{position:fixed;left:0;right:0;top:13%;z-index:7;text-align:center;pointer-events:none;font:900 clamp(35px,min(12.3vw,22.3vh),203px)/1 Impact,"Haettenschweiler","Arial Narrow Bold","Arial Black",system-ui,sans-serif;color:#f0e6a2;text-shadow:.035em .035em 0 #e84fc4,.07em .07em 0 #07060f,0 0 .5em rgba(255,214,110,.6);transform-origin:50% 0;transition:top .7s cubic-bezier(.3,1.2,.5,1),transform .7s cubic-bezier(.3,1.2,.5,1),opacity .5s}
 #coma{white-space:nowrap}
@@ -324,7 +324,7 @@ const failWord = ()=>pg()?'Retries ':'Deaths ';
 const edgy=()=>{ if(PGLOCK) P.edge=0; document.body.classList.toggle('edgy',!pg()); document.body.classList.toggle('pg',pg()); for(const o of sharp) o.visible=!pg(); for(const o of soft) o.visible=pg(); $('modeB').textContent=pg()?'PG: on':'PG: off'; $('modeT').textContent=pg()?'· PG':'· Regular'; document.title='Flop Hop · '+(pg()?'PG':'Regular'); let f=0; try{ f=fails; }catch(e){} $('fails').textContent=failWord()+f; }; edgy();
 $('defB').onclick=()=>{P={...DEF};syncSliders();saveP();applyGravity();edgy();};
 $('sillyB').onclick=()=>{Object.assign(P,{limbK:12,limbD:0.8,earK:1,upright:40,hover:0.6});syncSliders();saveP();};
-const BUILD='20270101-1814'; // on the public site there is nothing to sync, so only the build number shows
+const BUILD='20270101-1939'; // on the public site there is nothing to sync, so only the build number shows
 if(/(^|\.)traskvisual\.art$/.test(location.hostname)) $('syncA').style.display='none';
 $('tuneB').onclick=()=>$('tune').classList.toggle('open');
 $('tuneX').onclick=()=>$('tune').classList.remove('open');
